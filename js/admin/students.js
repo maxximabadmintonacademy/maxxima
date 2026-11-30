@@ -643,9 +643,10 @@ Object.assign(ACTIONS, {
    Sesi trial, dimaafkan dan pelajar dikecualikan yuran tidak dikira. */
 const CONSUME = ['present', 'late', 'absent', 'late_cancel'];
 const UNPAID_FROM = '2026-01-01';   // sesi 2025 tidak dikejar (resit 2025 diabaikan) — disembunyikan
+// Kehadiran dengan nota semakan bermula "[Sembunyi]" juga disembunyikan (admin semak kemudian)
 export function unpaidSessions(id) {
   const s = byId('students', id); if (!s || s.fee_exempt) return [];
-  return T('attendance').filter(a => a.student_id === id && CONSUME.includes(a.status) && (a.session_date || '') >= UNPAID_FROM && (a.session_date || '') <= todayISO()).map(a => {
+  return T('attendance').filter(a => a.student_id === id && CONSUME.includes(a.status) && (a.session_date || '') >= UNPAID_FROM && (a.session_date || '') <= todayISO() && !String(a.review_note || '').startsWith('[Sembunyi]')).map(a => {
     const cs = byId('class_sessions', a.session_id), c = cs && byId('classes', cs.class_id);
     if (cs?.status === 'cancelled') return null;
     const p = a.student_package_id && byId('student_packages', a.student_package_id), inv = (p?.invoice_id && byId('invoices', p.invoice_id)) || (a.invoice_id && byId('invoices', a.invoice_id));
