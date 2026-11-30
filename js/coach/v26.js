@@ -66,6 +66,7 @@ ACTIONS['c-asg-no'] = id => openModal({ title: 'Tolak tugasan', submit: 'Hantar'
 
 /* ---------- CHECK IN / CHECK OUT ---------- */
 const fmtT = iso => new Date(iso).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit' });
+const ckOpen = () => Number((T('settings').find(x => x.key === 'checkin')?.value || {}).open_min) || 20;   // check in dibuka N minit sebelum sesi
 const myChecks = sid => T('coach_checkins').filter(k => k.session_id === sid && k.staff_id === me()?.id);
 /** Jalur check-in di bawah kad sesi (hari ini sahaja). */
 export function checkStrip({ s, c, date }) {
@@ -76,7 +77,7 @@ export function checkStrip({ s, c, date }) {
   if (date !== todayISO()) return `<div class="ck-strip quiet"><span></span>${coverBtn}</div>`;
   const ins = s ? myChecks(s.id).find(k => k.kind === 'in') : null, out = s ? myChecks(s.id).find(k => k.kind === 'out') : null, id = s ? s.id : `${c.id}|${date}`;
   const ckBy = (() => { const t0 = String(s?.start_time || c.start_time || '00:00').slice(0, 5).split(':').map(Number), m0 = t0[0] * 60 + t0[1] - 10; return `${String(Math.floor(m0 / 60)).padStart(2, '0')}:${String(m0 % 60).padStart(2, '0')}`; })();
-  if (!ins) return `<div class="ck-strip"><span>📍 Check in sebelum <b>${ckBy}</b> (10 min awal)</span><span class="ck-btns">${coverBtn}<button class="btn sm primary" data-action="c-checkin" data-id="${id}|in">Check in</button></span></div>`;
+  if (!ins) return `<div class="ck-strip"><span>📍 Check in <b>di dalam court & berkasut</b> sebelum <b>${ckBy}</b> (dibuka ${ckOpen()} min sebelum sesi)</span><span class="ck-btns">${coverBtn}<button class="btn sm primary" data-action="c-checkin" data-id="${id}|in">Check in</button></span></div>`;
   const early = -ins.late_min, lbl = ins.late_min > 0 ? `<b style="color:var(--bad)">lewat ${ins.late_min} min</b>` : `awal ${early} min`;
   return `<div class="ck-strip ok"><span>✓ Masuk ${fmtT(ins.at)} (${lbl})${out ? ` · ✓ Keluar ${fmtT(out.at)}` : ''}</span>${out ? '' : `<button class="btn sm" data-action="c-checkin" data-id="${id}|out">Check out</button>`}</div>`;
 }
@@ -93,19 +94,21 @@ ACTIONS['c-checkin'] = async raw => {
   getGeo();
   openModal({ title: kind === 'in' ? 'Check in sesi' : 'Check out sesi', submit: kind === 'in' ? 'Check in' : 'Check out', body: `
     <p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c?.programme_id)?.name || '')}</b> · ${esc(byId('venues', c?.venue_id)?.name || '')} · ${hm(c?.start_time)}–${hm(c?.end_time)}</p>
-    <label class="f full">${kind === 'in' ? '📸 Swafoto di court (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}<input type="file" name="photo" accept="image/*" capture="${kind === 'in' ? 'user' : 'environment'}" ${kind === 'in' ? 'required' : ''}></label>
+    ${kind === 'in' ? `<div class="hint" style="margin-bottom:8px">👟 <b>Masuk court & pakai kasut badminton dahulu.</b> Ambil gambar <b>di dalam court</b> — kasut badminton dan garisan/lantai court mesti kelihatan. Gambar di luar court atau tanpa kasut tidak diterima.</div>` : ''}
+    <label class="f full">${kind === 'in' ? '📸 Gambar di dalam court, berkasut (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}<input type="file" name="photo" accept="image/*" capture="environment" ${kind === 'in' ? 'required' : ''}></label>
     <div id="ck-geo" class="muted" style="font-size:12.5px;margin:8px 0">📍 Mendapatkan lokasi…</div>
     ${kind === 'in' ? `<div class="hint" style="margin-top:6px">📵 <b>Selepas check in, simpan telefon.</b> Ibu bapa memberi maklum balas selepas setiap sesi. Fokus kepada pelajar — kurang menunggu, lebih latihan.</div>
-      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px"><input type="checkbox" name="ok" value="1" style="width:auto;height:auto;margin-top:2px"> Saya sudah sediakan shuttle & peralatan, dan akan ikut SOP sesi.</label>`
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px"><input type="checkbox" name="ok" value="1" style="width:auto;height:auto;margin-top:2px"> Saya sudah <b>berada di dalam court, memakai kasut badminton</b>, sediakan shuttle & peralatan, dan akan ikut SOP sesi.</label>`
     : `<div class="hint">✅ Pastikan kehadiran semua pelajar sudah ditanda dan nota latihan ditulis.</div>`}
     <label class="f full" style="margin-top:8px">Catatan (pilihan)<input name="note" placeholder="cth. court 3 bocor, guna court 5"></label>`,
     onSubmit: async d => {
       if (kind === 'in' && d.ok !== '1') throw new Error('Tandakan pengesahan persediaan & SOP.');
-      if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Swafoto diperlukan untuk check in.');
+      if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Gambar di dalam court (berkasut) diperlukan untuk check in.');
       const m = me(); if (!m) throw new Error('Akaun belum dipautkan kepada rekod coach.');
-      // had masa: check in 2 jam sebelum hingga tamat; check out selepas mula
+      // had masa: check in dibuka ckOpen() minit sebelum hingga tamat; check out selepas mula
       { const sx = sid && byId('class_sessions', sid), dd = sx?.session_date || parts[1] || todayISO(), st0 = new Date(`${dd}T${String(sx?.start_time || c.start_time).slice(0, 5)}:00`), en0 = new Date(`${dd}T${String(sx?.end_time || c.end_time).slice(0, 5)}:00`), now = Date.now();
-        if (S.mode === 'supabase' && kind === 'in' && (now < st0 - 7200000 || now > en0)) throw new Error('Check in hanya dibuka 2 jam sebelum sesi hingga sesi tamat.');
+        if (S.mode === 'supabase' && kind === 'in' && now < st0 - ckOpen() * 60000) throw new Error(`Check in dibuka ${ckOpen()} minit sebelum sesi (${new Date(st0 - ckOpen() * 60000).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit' })}). Masuk court & pakai kasut dahulu.`);
+        if (S.mode === 'supabase' && kind === 'in' && now > en0) throw new Error('Sesi sudah tamat.');
         if (S.mode === 'supabase' && kind === 'out' && now < st0) throw new Error('Check out hanya selepas sesi bermula.'); }
       // lokasi: jika jauh dari dewan, wajib nyatakan sebab
       const ven = byId('venues', (sid && byId('class_sessions', sid)?.venue_id) || c.venue_id), gg = GEO?.state === 'ok' ? GEO : null;
