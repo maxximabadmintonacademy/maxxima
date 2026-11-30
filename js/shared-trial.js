@@ -181,7 +181,7 @@ async function showForm() {
         <label class="f">${tr('Student’s date of birth')}<input name="birth" type="date" max="${localDate()}" required><small>${tr('Used to match the age group.')}</small></label>
         <label class="f">${tr('Training venue')}<select name="venue" required><option value="">${tr('Select a venue')}</option>${(venues || []).map(v => '<option value="' + esc(v.key) + '">' + esc(v.name) + '</option>').join('')}</select></label>
         <label class="f full">${tr('Current badminton level')}<select name="level" required><option value="">${tr('Select a level')}</option>${levelOptions().map(([k,v]) => '<option value="' + k + '">' + esc(v) + '</option>').join('')}</select></label>
-        <label class="f">${tr('Preferred date')} <small>${tr('(optional)')}</small><input name="preferred_date" type="date" min="${localDate()}"></label>
+        <label class="f">${tr('Preferred date')} <small>${tr('(optional)')}</small><input name="preferred_date" type="date" min="${localDate()}" max="${new Date(Date.now() + 120 * 86400000).toISOString().slice(0,10)}"></label>
         <label class="f">${tr('Preferred time')} <small>${tr('(optional, Malaysia time)')}</small><input name="preferred_time" type="time"></label>
       </div>
       <p class="muted">${tr('Closest suitable slots are shown first. Your preference is not a confirmed booking.')}</p>
@@ -214,7 +214,7 @@ async function showForm() {
     }
     list.textContent = tr('Looking for suitable slots…');
     try {
-      const slots = await rpc('shared_trial_slots',{p_birth:fields.birth.value,p_venue:venueId,p_level:fields.level.value});
+      const slots = await rpc('shared_trial_slots',{p_birth:fields.birth.value,p_venue:venueId,p_level:fields.level.value,p_from:fields.preferred_date.value || null});
       if (v !== revision) return;
       choices = rankTrialSlots(slots || [], fields.preferred_date.value, fields.preferred_time.value);
       list.innerHTML = choices.map((s,i) => `<label class="slot-r"><input required type="radio" name="slot" value="${i}"><span>
