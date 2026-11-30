@@ -642,9 +642,10 @@ Object.assign(ACTIONS, {
    • pakejnya belum dibayar (invois masih terbuka / pakej "pending").
    Sesi trial, dimaafkan dan pelajar dikecualikan yuran tidak dikira. */
 const CONSUME = ['present', 'late', 'absent', 'late_cancel'];
+const UNPAID_FROM = '2026-01-01';   // sesi 2025 tidak dikejar (resit 2025 diabaikan) — disembunyikan
 export function unpaidSessions(id) {
   const s = byId('students', id); if (!s || s.fee_exempt) return [];
-  return T('attendance').filter(a => a.student_id === id && CONSUME.includes(a.status) && (a.session_date || '') <= todayISO()).map(a => {
+  return T('attendance').filter(a => a.student_id === id && CONSUME.includes(a.status) && (a.session_date || '') >= UNPAID_FROM && (a.session_date || '') <= todayISO()).map(a => {
     const cs = byId('class_sessions', a.session_id), c = cs && byId('classes', cs.class_id);
     if (cs?.status === 'cancelled') return null;
     const p = a.student_package_id && byId('student_packages', a.student_package_id), inv = (p?.invoice_id && byId('invoices', p.invoice_id)) || (a.invoice_id && byId('invoices', a.invoice_id));
@@ -659,7 +660,7 @@ export function unpaidSessions(id) {
 }
 function unpaidBlock(id) {
   const list = unpaidSessions(id); if (!list.length) return '';
-  const fmtS = x => `${fmtShort(x.a.session_date)} · ${esc(x.c ? progName(x.c.programme_id) : 'Sesi')}${x.a.status !== 'present' ? ' · ' + esc(LABEL[x.a.status] || x.a.status) : ''}`;
+  const fmtS = x => `${fmtShort(x.a.session_date)} ${(x.a.session_date || '').slice(0, 4)} · ${esc(x.c ? progName(x.c.programme_id) : 'Sesi')}${x.a.status !== 'present' ? ' · ' + esc(LABEL[x.a.status] || x.a.status) : ''}`;
   const groups = {}; for (const x of list) (groups[x.why] ||= []).push(x);
   return `<div class="card card-pad" style="margin:16px 0 4px;border:1px solid var(--bad);background:color-mix(in srgb, var(--bad) 6%, transparent)">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="color:var(--bad)">⚠ ${list.length} sesi sudah hadir tetapi belum dibayar</b>
