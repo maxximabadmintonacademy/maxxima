@@ -269,7 +269,10 @@ const AFFECTS = { credit_notes: ['invoices'], attendance: ['student_packages', '
 export async function refresh(names) {
   if (S.mode !== 'supabase') return;
   const since = addDays(todayISO(), -WINDOW_DAYS);
-  await Promise.all([...new Set(names)].map(async n => { S.t[n] = await fetchAll(n, since); }));
+  const ns = [...new Set(names)];
+  await Promise.all(ns.map(async n => { S.t[n] = await fetchAll(n, since); }));
+  // jadual bertingkap dimuat semula hanya 90 hari: rekod lama yang dimuat sebelum ini hilang — muat semula bila perlu
+  if (ns.some(n => WINDOWED.has(n))) { histLoaded.clear(); loadedRanges.length = 0; }
 }
 
 export async function insert(table, rows) {
