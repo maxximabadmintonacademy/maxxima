@@ -96,6 +96,7 @@ const D = {
   "setiap pemain · satu kategori": ["per player · one category", "每位球员 · 一个组别"],
   "Cari lokasi": ["Find the venue", "查看地点"],
   "Daftar & bayar penuh sebelum {d} untuk jersi acara PERCUMA.": ["Register & pay in full by {d} for a FREE event jersey.", "于 {d} 前报名并全额付款可获免费赛事球衣。"],
+  "{n} kategori · kelayakan ikut tahun lahir, bukan tarikh hari jadi.": ["{n} categories · eligibility by birth year, not birthday.", "{n} 个组别 · 按出生年份而非生日判定资格。"],
   "{n} kategori perseorangan · kelayakan ikut tahun lahir, bukan tarikh hari jadi.": ["{n} singles categories · eligibility by birth year, not birthday.", "{n} 个单打组别 · 按出生年份而非生日判定资格。"],
   "{a}/{b} berdaftar": ["{a}/{b} registered", "已报名 {a}/{b}"],
   "Setiap pemain dijamin {m} perlawanan kumpulan.": ["Every player is guaranteed {m} group matches.", "每位球员保证 {m} 场小组赛。"],
