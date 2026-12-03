@@ -68,6 +68,13 @@ function prizeRulesBox(T) {
   return `<h3 style="margin:22px 0 10px;font-size:17px">${t('Syarat hadiah tunai')}</h3><div class="prule">${items.map(([n, u, l, k]) => `<div class="pr-${k}"><b>${n}</b><small>${u}</small><span>${l}</span></div>`).join('')}</div>
   <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Dikira ikut penyertaan yang sudah dibayar dalam setiap kategori semasa pendaftaran tutup.')}</p>`;
 }
+const addDaysISO = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const refEx = () => (String(INFO?.t?.slug || 'TN').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'TN') + '-7K2Q9M';
+/* Penapis kategori: Semua / Perseorangan / Beregu / Open */
+let CF = 'all';
+const PREVIEW = (() => { try { return new URLSearchParams(location.search).get('preview') === '1'; } catch { return false; } })();
+const isOpenCat = c => !c.birth_from && !c.birth_to;
+const catGroup = c => isOpenCat(c) ? 'open' : c.kind === 'doubles' ? 'doubles' : 'singles';
 function countdown(T) {
   if (!isOpen(T) || !T.registration_deadline) return '';
   const ms = new Date(T.registration_deadline + 'T23:59:59+08:00') - Date.now(); if (ms <= 0) return '';
@@ -79,7 +86,7 @@ function page() {
   if (!INFO?.ok) return `<div class="wrap done"><div class="big">🏸</div><h1>${t('Kejohanan tidak dijumpai')}</h1><p class="muted">${t('Pautan mungkin salah atau halaman belum diterbitkan.')}</p></div>`;
   const T = INFO.t, cats = INFO.cats || [], open = isOpen(T), rules = parseRules(tx(T, 'rules'));
   const max = cats.reduce((n, c) => Math.max(n, c.max || 0), 0);
-  const dates = [[T.early_deadline, T.early_fee != null ? t('Akhir harga early bird') : t('Akhir jersi percuma & bayaran penuh')], [T.late_fee != null ? T.late_from : null, t('Yuran lewat bermula')], [T.registration_deadline, t('Tutup pendaftaran (atau lebih awal jika penuh)')], [T.list_date, t('Senarai peserta dikongsi')], [T.protest_end, t('Tempoh bantahan kelayakan tamat')], [T.start_date, t('Hari pertandingan'), 'game']].filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0]));
+  const dates = [[T.early_deadline, T.early_fee != null ? t('Akhir harga early bird') : t('Akhir jersi percuma & bayaran penuh')], [T.late_fee != null ? T.late_from : null, t('Yuran lewat bermula')], [T.registration_deadline, t('Tutup pendaftaran (atau lebih awal jika penuh)')], [T.list_date, t('Senarai peserta dikongsi')], [T.protest_end, t('Tempoh bantahan kelayakan tamat')], [T.list_date ? null : T.start_date && addDaysISO(T.start_date, -1), t('Cabutan & jadual diterbitkan')], [T.start_date, t('Hari pertandingan'), 'game']].filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0]));
   const showRes = RES && (T.draw_public || ['ongoing', 'completed', 'closed'].includes(T.status)) && (RES.matches || []).length;
   const prizes = String(tx(T, 'prizes') || '').split('\n').filter(l => l.trim()).map(l => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : ['', l.trim()]; });
   const TN = tx(T, 'name'), nameParts = String(TN).match(/^(.*?)(\s+(?:\d{4}))?$/) || [TN, TN, ''];
@@ -90,7 +97,7 @@ function page() {
     <div class="langsw2">${LANGS.map(([c, l]) => `<button type="button" class="${c === getLang() ? 'on' : ''}" data-lang="${c}">${l}</button>`).join('')}</div></div></header>
   ${T.notice ? `<div class="notice"><div class="wrap"><span class="tag">${t('NOTIS')}</span><span>${esc(tx(T, 'notice'))}</span>${contact ? `<a href="${contact}" target="_blank" rel="noopener">${t('Hubungi admin')}</a>` : ''}</div></div>` : ''}
   <section class="hero" id="top"><div class="wrap"><div>
-    <div class="chips">${cats.length ? `<span class="chip2">${t('Junior')} ${esc(cats.map(c => (String(c.name).match(/(\d+)/) || [])[1]).filter(Boolean).sort((a, b) => a - b).filter((v, i, a) => i === 0 || i === a.length - 1).map(x => 'U' + x).join('–'))}</span>` : ''}<span class="chip2">${T.format === 'rr_groups' ? t('Round robin perseorangan') : t('Kalah mati')}</span></div>
+    <div class="chips">${cats.some(c => /\d/.test(c.name)) ? `<span class="chip2">${t('Junior')} ${esc(cats.map(c => (String(c.name).match(/(\d+)/) || [])[1]).filter(Boolean).sort((a, b) => a - b).filter((v, i, a) => i === 0 || i === a.length - 1).map(x => 'U' + x).join('–'))}</span>` : ''}${cats.some(isOpenCat) ? `<span class="chip2">Open</span>` : ''}${T.points_to === 30 ? `<span class="chip2">30 ${t('mata')}</span>` : ''}<span class="chip2">${T.format === 'rr_groups' ? t('Round robin perseorangan') : t('Kalah mati')}</span></div>
     <h1>${esc(nameParts[1])}${nameParts[2] ? ` <em>${esc(nameParts[2].trim())}</em>` : ''}</h1>
     ${T.description ? `<p class="lead">${esc(tx(T, 'description'))}</p>` : ''}
     <div class="when"><span>📅 ${fd(T.start_date)}</span>${T.start_time ? `<span>⏰ ${hm(T.start_time)}${T.end_time ? '–' + hm(T.end_time) : ''}</span>` : ''}<span>📍 ${esc(T.venue || '')}${T.venue_area ? ', ' + esc(T.venue_area) : ''}</span></div>
@@ -109,7 +116,8 @@ function page() {
   ${showRes ? `<section class="sec wrap" id="keputusan"><h2>${['ongoing', 'completed'].includes(T.status) ? t('Keputusan & kedudukan langsung') : t('Cabutan kumpulan & jadual')}</h2>${results()}</section>` : ''}
 
   <section class="sec wrap" id="kategori"><h2>${t('Kategori')}</h2><p class="sub">${cats.some(c => c.kind === 'doubles') ? t('{n} kategori · kelayakan ikut tahun lahir, bukan tarikh hari jadi.', { n: cats.length }) : t('{n} kategori perseorangan · kelayakan ikut tahun lahir, bukan tarikh hari jadi.', { n: cats.length })}</p>
-    <div class="cards">${cats.map(c => { const left = c.max ? c.max - c.taken : null, pct = c.max ? Math.min(100, Math.round(c.taken / c.max * 100)) : 0; return `<div class="cat ${left === 0 ? 'full' : ''}"><div class="n">${esc(catName(c.name))}</div><div class="el">${G[c.gender]?.() || ''} · ${eligTxt(c)}</div>
+    ${cats.length > 8 ? `<div class="cfil">${[['all', t('Semua')], ['singles', t('Perseorangan')], ['doubles', t('Beregu')], ['open', 'Open']].filter(([k]) => k === 'all' || cats.some(c => catGroup(c) === k)).map(([k, l]) => `<button type="button" class="${CF === k ? 'on' : ''}" data-cf="${k}">${l} <small>${k === 'all' ? cats.length : cats.filter(c => catGroup(c) === k).length}</small></button>`).join('')}</div>` : ''}
+    <div class="cards">${cats.filter(c => CF === 'all' || catGroup(c) === CF).map(c => { const left = c.max ? c.max - c.taken : null, pct = c.max ? Math.min(100, Math.round(c.taken / c.max * 100)) : 0; return `<div class="cat ${left === 0 ? 'full' : ''}"><div class="n">${esc(catName(c.name))}</div><div class="el">${G[c.gender]?.() || ''} · ${eligTxt(c)}</div>
       ${c.max ? `<div class="bar"><i style="width:${pct}%"></i></div><div class="row"><span>${t('{a}/{b} berdaftar', { a: c.taken, b: c.max })}</span><b>${left > 0 ? t('{n} tempat lagi', { n: left }) : t('Penuh')}</b></div>` : ''}
       <div class="row"><span>${t('Yuran')}</span><b>${RM(c.fee)}</b></div>${open && left !== 0 ? `<button class="b dark" style="justify-content:center" data-pick="${c.id}">${t('Pilih kategori')}</button>` : ''}</div>`; }).join('')}</div>
     ${T.eligibility_note ? `<div class="warn">⚠️ ${esc(tx(T, 'eligibility_note'))}</div>` : ''}</section>
@@ -143,7 +151,7 @@ function page() {
     <div class="cards steps3" style="margin-bottom:16px"><div class="box"><span class="step-n">1</span><div><h3>${t('Isi borang')}</h3><p>${t('Butiran pemain, No. IC / MyKid, kategori, WhatsApp & e-mel penjaga.')}</p></div></div>
       <div class="box"><span class="step-n">2</span><div><h3>${t('Sertai kumpulan')}</h3><p>${t('Kumpulan WhatsApp kejohanan untuk cabutan, jadual & pengumuman.')}</p></div></div>
       <div class="box"><span class="step-n">3</span><div><h3>${t('Bayar & sahkan')}</h3><p>${t('Tempat disahkan selepas penganjur menyemak borang dan bayaran.')}</p></div></div></div>
-    ${open ? `<div class="regbox">${form()}</div>` : `<div class="box"><p>${t('Pendaftaran ditutup.')}</p></div>`}</section>
+    ${open || PREVIEW ? `${PREVIEW && !open ? `<div class="box" style="margin-bottom:10px;background:#fff7e0;border-color:#f5d48a">${t('Pratonton: borang ini belum menerima pendaftaran.')}</div>` : ''}<div class="regbox">${form()}</div>` : `<div class="box"><p><b>${T.status === 'draft' ? t('Pendaftaran akan dibuka tidak lama lagi.') : t('Pendaftaran ditutup.')}</b></p>${T.contact_phone && T.status === 'draft' ? `<p class="muted" style="margin-top:6px">${t('Tanya penganjur melalui WhatsApp')}: <a href="${wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: tx(T, 'name') }))}" target="_blank" rel="noopener">${esc(T.contact_phone)}</a></p>` : ''}</div>`}</section>
 
   <section class="sec wrap" id="peserta"><h2>${t('Portal peserta')}</h2><p class="sub">${t('Log masuk dengan No. rujukan dan No. WhatsApp penjaga untuk lihat kumpulan, jadual & keputusan, dan muat turun sijil.')}</p><div class="regbox">${playerBox()}</div></section>
   <section class="sec wrap" id="semak"><h2>${t('Semak status & bayaran')}</h2><div class="regbox">${lookup()}</div></section>
@@ -213,7 +221,7 @@ function form() {
 
 function lookup() {
   const r = LOOK;
-  return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan, cth. BRBC-7K2Q9M')}" style="flex:1;text-transform:uppercase" value="${esc(r?.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
+  return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}, ${t('cth.')} ${refEx()}" style="flex:1;text-transform:uppercase" value="${esc(r?.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
   ${r ? r.ok ? `<div class="dates" style="margin-top:12px"><div><b>${t('Pemain')}</b><span>${esc(r.player)}</span></div><div><b>${t('Kategori')}</b><span>${esc(r.category)}</span></div>
     <div><b>${t('Bayaran')}</b><span>${{ unpaid: t('Belum bayar'), pending: t('Bukti diterima — menunggu pengesahan'), paid: t('Dibayar ✓'), waived: t('Percuma'), refunded: t('Dipulangkan') }[r.pay_status]} · ${RM(r.amount)}</span></div>
     <div><b>${t('Status')}</b><span>${r.status === 'confirmed' ? t('Disahkan ✓') : r.status === 'withdrawn' ? t('Tarik diri') : t('Berdaftar')}${r.group ? ' · ' + t('Kumpulan') + ' ' + GROUP_NAMES[r.group - 1] : ''}</span></div></div>
@@ -253,7 +261,7 @@ function startFeed() {
 /* ---- Portal peserta ---- */
 const PST = { unpaid: () => t('Belum bayar'), pending: () => t('Bukti diterima — menunggu pengesahan'), paid: () => t('Dibayar ✓'), waived: () => t('Percuma'), refunded: () => t('Dipulangkan') };
 function playerBox() {
-  if (!ME) return `<form id="pl" class="form-grid"><label class="f">${t('No. rujukan')}<input name="ref" style="text-transform:uppercase" placeholder="BR26-…" required></label><label class="f">${t('No. WhatsApp penjaga')}<input name="phone" inputmode="tel" placeholder="012-3456789" required></label>
+  if (!ME) return `<form id="pl" class="form-grid"><label class="f">${t('No. rujukan')}<input name="ref" style="text-transform:uppercase" placeholder="${refEx()}" required></label><label class="f">${t('No. WhatsApp penjaga')}<input name="phone" inputmode="tel" placeholder="012-3456789" required></label>
     <div class="f full"><button class="b dark" style="justify-content:center">${t('Log masuk peserta')}</button></div></form>`;
   const e = ME.entry, T = ME.t, E = new Map((ME.entries || []).map(x => [x.id, x])), nm = id => esc(E.get(id)?.name || '—');
   const my = (ME.matches || []).filter(m => m.entry_a === e.id || m.entry_b === e.id).sort((a, b) => (a.stage === 'final') - (b.stage === 'final') || a.round_no - b.round_no);
@@ -297,6 +305,7 @@ function render() {
   $('#reg').innerHTML = page();
   clearInterval(render._cd); if ($('#cd')) render._cd = setInterval(() => { const el = $('#cd'); if (!el) return; const T = INFO.t, ms = new Date(T.registration_deadline + 'T23:59:59+08:00') - Date.now(); if (ms <= 0) return; const v = [Math.floor(ms / 864e5), Math.floor(ms % 864e5 / 36e5), Math.floor(ms % 36e5 / 6e4)]; el.querySelectorAll('b').forEach((b, i) => { b.textContent = v[i]; }); }, 30000);
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { readForm(); setLang(b.dataset.lang); render(); }));
+  document.querySelectorAll('[data-cf]').forEach(b => b.addEventListener('click', () => { CF = b.dataset.cf; readForm(); render(); $('#kategori').scrollIntoView(); }));
   document.querySelectorAll('[data-reg]').forEach(b => b.addEventListener('click', () => track('register_click')));
   document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { F.category_id = b.dataset.pick; const c = INFO.cats.find(x => x.id === b.dataset.pick); if (c?.gender === 'boys') F.gender = 'boy'; if (c?.gender === 'girls') F.gender = 'girl'; F.step = 1; F.done = null; track('register_click'); render(); $('#daftar').scrollIntoView({ behavior: 'smooth' }); }));
   const f = $('#tnf');
