@@ -53,6 +53,21 @@ const catName = nm => { const s = String(nm || ''), n = (s.match(/(\d+)/) || [])
 /* Yuran semasa paling rendah (untuk butang "Daftar") + label peringkat */
 const minFee = (cats, T) => { const f = (cats || []).map(c => Number(c.fee)).filter(x => !isNaN(x)); return f.length ? Math.min(...f) : Number(T.entry_fee || 0); };
 const TIERL = () => ({ early: t('Harga early bird'), normal: t('Harga biasa'), late: t('Harga lewat') });
+/* Hadiah dalam bentuk jadual: baris "Kategori | Juara | Naib juara | Separuh akhir" (baris pertama = tajuk); baris tanpa | = nota */
+function prizeTable(T) {
+  const L = String(tx(T, 'prizes') || '').split('\n').map(x => x.trim()).filter(Boolean), rows = L.filter(x => x.includes('|')).map(x => x.split('|').map(y => y.trim()));
+  if (rows.length < 2) return '';
+  const [h, ...b] = rows, notes = L.filter(x => !x.includes('|'));
+  return `<div class="ptbl">${b.map((r, i) => `<div class="pcard ${/24\+/.test(r[0]) ? 'boost' : ''}"><div class="pc-h">${esc(r[0])}</div><div class="pc-r">${r.slice(1).map((v, j) => `<div class="${j === 0 ? 'pg' : j === 1 ? 'ps' : 'pb'}"><small>${esc(h[j + 1] || '')}</small><b>${esc(v)}</b></div>`).join('')}</div></div>`).join('')}</div>${notes.map(n => `<p class="muted" style="font-size:13px;margin-top:8px">${esc(n)}</p>`).join('')}`;
+}
+/* Syarat hadiah (dari prize_rules) dalam kotak berasingan */
+function prizeRulesBox(T) {
+  const r = T.prize_rules; if (!r || !r.full) return '';
+  const items = [[`${r.full}+`, t('penyertaan'), t('Hadiah tunai penuh'), 'ok'], r.half ? [`${r.half}–${r.full - 1}`, t('penyertaan'), t('50% hadiah tunai'), 'half'] : null,
+    r.medal ? [`${r.medal}–${(r.half || r.full) - 1}`, t('penyertaan'), t('Medal sahaja, tiada tunai'), 'medal'] : null, r.medal ? [`≤${r.medal - 1}`, t('penyertaan'), t('Kategori digabung'), 'merge'] : null].filter(Boolean);
+  return `<h3 style="margin:22px 0 10px;font-size:17px">${t('Syarat hadiah tunai')}</h3><div class="prule">${items.map(([n, u, l, k]) => `<div class="pr-${k}"><b>${n}</b><small>${u}</small><span>${l}</span></div>`).join('')}</div>
+  <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Dikira ikut penyertaan yang sudah dibayar dalam setiap kategori semasa pendaftaran tutup.')}</p>`;
+}
 function countdown(T) {
   if (!isOpen(T) || !T.registration_deadline) return '';
   const ms = new Date(T.registration_deadline + 'T23:59:59+08:00') - Date.now(); if (ms <= 0) return '';
@@ -104,7 +119,7 @@ function page() {
       <div class="box"><span class="step-n">2</span><h3>${t('Pusingan akhir round robin')}</h3><p>${t('4 juara kumpulan bermain {m} lagi perlawanan setiap seorang. Kedudukan akhir menentukan tempat 1 hingga 4.', { m: 3 })}</p></div></div>` : ''}
     <div class="box" style="margin-top:12px"><h3>🏸 ${t('Pemarkahan')}</h3><p>${esc(tx(T, 'scoring_note') || t('Satu game hingga {p} mata.', { p: T.points_to }))}</p></div></section>
 
-  ${prizes.length ? `<section class="sec wrap" id="hadiah"><h2>${t('Hadiah setiap kategori')}</h2><div class="prizes">${prizes.map(([a, b], i) => `<div class="prize ${i === 0 ? 'p1' : i === 1 ? 'p2' : ''}">${a ? `<b>${esc(a)}</b>` : ''}<span>${esc(b)}</span></div>`).join('')}</div></section>` : ''}
+  ${prizes.length ? `<section class="sec wrap" id="hadiah"><h2>${t('Hadiah setiap kategori')}</h2>${prizeTable(T) || `<div class="prizes">${prizes.map(([a, b], i) => `<div class="prize ${i === 0 ? 'p1' : i === 1 ? 'p2' : ''}">${a ? `<b>${esc(a)}</b>` : ''}<span>${esc(b)}</span></div>`).join('')}</div>`}${prizeRulesBox(T)}</section>` : ''}
 
   ${(T.shirt_sizes || []).length ? `<section class="sec wrap" id="jersi"><h2>${t('Jersi acara')}</h2><div class="jer"><div>
       <div class="box"><p>${T.shirt_free && T.early_deadline ? t('Satu jersi untuk setiap penyertaan yang didaftar DAN dibayar penuh sebelum {d}, 11:59 malam. Pendaftaran selepas tarikh ini tidak mendapat jersi.', { d: fd(T.early_deadline) }) : t('Jersi acara tersedia.')}</p>
