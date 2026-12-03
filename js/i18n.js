@@ -417,6 +417,8 @@ const D = {
   "Tema": ["Theme", "主题"],
   "Teruskan": ["Continue", "继续"],
   "Semak profil anak": ["Check your child's profile", "核对孩子资料"],
+  "Menyimpan…": ["Saving…", "正在保存…"],
+  "Sambungan lambat. Sila muat semula halaman dan cuba lagi.": ["Slow connection. Please reload the page and try again.", "网络较慢，请重新加载页面后再试。"],
   "Tarikh lahir digunakan untuk kategori umur dalam sesi kumpulan. Maklumat kesihatan membantu coach menjaga keselamatan anak.": ["Date of birth is used for age categories in group sessions. Health information helps coaches keep your child safe.", "出生日期用于团体课的年龄组别。健康信息帮助教练保障孩子安全。"],
   "Tarikh lahir": ["Date of birth", "出生日期"],
   "Jantina": ["Gender", "性别"],

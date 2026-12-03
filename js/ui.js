@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v119';
+export const APP_VERSION = 'v120';
 // Pembantu UI dikongsi: ikon, format, lencana, modal, toast, borang.
 import { t, getLang } from './i18n.js';
 export const $ = (s, r = document) => r.querySelector(s);
@@ -266,6 +266,10 @@ export async function run(fn) {
 }
 
 /* Lukis semula selepas kemas kini langsung — ditangguhkan jika pengguna sedang menaip dalam borang halaman. */
+if (typeof window !== 'undefined' && !window.__lrPtr) { window.__lrPtr = true;
+  window.addEventListener('pointerdown', () => { liveRender._down = true; }, true);
+  window.addEventListener('pointerup', () => { liveRender._down = false; }, true);
+  window.addEventListener('pointercancel', () => { liveRender._down = false; }, true); }
 export function liveRender(fn) {
   /* Borang (modal) sedang dibuka → tangguh sehingga ditutup, supaya kemas kini langsung tidak mengganggu pengisian borang */
   const md = document.getElementById('modal');
@@ -274,8 +278,11 @@ export function liveRender(fn) {
     ob.observe(md, { attributes: true, attributeFilter: ['class'] }); } return; }
   const a = document.activeElement, view = document.getElementById('view');
   if (a && view && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio') {
-    a.addEventListener('blur', () => setTimeout(() => liveRender(fn), 50), { once: true }); return;
+    a.addEventListener('blur', () => setTimeout(() => liveRender(fn), 400), { once: true }); return;
   }
+  /* Jari/tetikus sedang menekan (cth. butang "Simpan" selepas menaip) → tunggu klik selesai dahulu,
+     supaya butang tidak diganti di tengah-tengah klik dan isian borang tidak hilang */
+  if (liveRender._down) { liveRender._fn = fn; if (!liveRender._pw) { liveRender._pw = true; window.addEventListener('pointerup', () => setTimeout(() => { liveRender._pw = false; const f2 = liveRender._fn; liveRender._fn = null; f2 && liveRender(f2); }, 400), { once: true }); } return; }
   const y = window.scrollY; fn(); window.scrollTo(0, y);
 }
 

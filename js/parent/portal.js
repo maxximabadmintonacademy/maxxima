@@ -80,9 +80,9 @@ export async function enterParent() {
   renderShell(); app.render = render; app.relang = () => { renderShell(); render(); };
   $('#view').innerHTML = `<div class="boot">${t('Memuatkan data anak anda…')}</div>`;
   try { await loadParent(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
-  subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); liveRender(render); });
+  subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); if (!UI.ob) liveRender(render); });
   subscribeTables(['announcements', 'invoices', 'payments', 'booking_requests', 'attendance', 'class_sessions', 'student_packages', 'progress_records', 'class_offers',
-    'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { liveRender(render); if (!UI.ob) setTimeout(() => showAnnPopup(t), 600); });
+    'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { if (UI.ob) return; liveRender(render); if (!UI.ob) setTimeout(() => showAnnPopup(t), 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   if (needsOnboard()) { UI.ob = S.profile.must_change_pw ? 1 : 2; }
   render(); gwReturn();
@@ -383,7 +383,10 @@ Object.assign(ACTIONS, {
     try {
       if (S.mode === 'supabase') {
         if (em) { await rpc('set_my_login_email', { p_email: em }); S.profile.email = em; }
-        await setPassword(a);
+        try { await setPassword(a); }
+        catch (e) { if (!(e?.code === 'same_password' || /different from the old password/i.test(e?.message || ''))) throw e; }   // kata laluan ini sudah ditetapkan sebelum ini — teruskan
+        try { await rpc('self_pw_changed'); } catch (e) { console.warn(e); }
+        S.profile.must_change_pw = false;
       }
       if (em) toast(t('Disimpan. Log masuk seterusnya: ') + em);
       UI.ob = 2; render();
@@ -391,14 +394,17 @@ Object.assign(ACTIONS, {
   },
   'ob-next': () => { UI.ob = 3; render(); },
   'ob-kids': async () => {
+    const btn = document.querySelector('[data-action="ob-kids"]'); if (btn?.disabled) return;
+    if (btn) { btn.disabled = true; btn.textContent = t('Menyimpan…'); }
+    const withTimeout = pr => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(t('Sambungan lambat. Sila muat semula halaman dan cuba lagi.'))), 20000))]);
     try {
       for (const el of document.querySelectorAll('[data-kid]')) {
         const id = el.dataset.kid, g = n => el.querySelector(`[name=${n}]`).value;
-        if (S.mode === 'supabase') await rpc('parent_update_child', { p_student: id, p_birth: g('birth') || null, p_gender: g('gender') || null, p_medical: g('medical') || null, p_emergency: g('emergency') || null });
-        Object.assign(byId('students', id), { birth_date: g('birth') || byId('students', id).birth_date, gender: g('gender') || byId('students', id).gender, medical_notes: g('medical') || null, emergency_contact: g('emergency') || null });
+        if (S.mode === 'supabase') await withTimeout(rpc('parent_update_child', { p_student: id, p_birth: g('birth') || null, p_gender: g('gender') || null, p_medical: g('medical') || null, p_emergency: g('emergency') || null }));
+        if (byId('students', id)) Object.assign(byId('students', id), { birth_date: g('birth') || byId('students', id).birth_date, gender: g('gender') || byId('students', id).gender, medical_notes: g('medical') || null, emergency_contact: g('emergency') || null });
       }
       UI.ob = 4; render();
-    } catch (e) { toast(friendlyError(e), true); }
+    } catch (e) { console.error(e); toast(friendlyError(e), true); if (btn) { btn.disabled = false; btn.textContent = t('Simpan & teruskan'); } }
   },
   'ob-done': async () => {
     if (!$('#obTc').checked) return toast(t('Sila tandakan persetujuan Terma & Syarat.'), true);
