@@ -194,3 +194,6 @@ alter table public.expenses add column if not exists tournament_budget_id uuid r
 
 -- 13) Jenama acara sendiri (cth. FLYTE) untuk halaman awam & sijil — tanpa nama akademi
 alter table public.tournaments add column if not exists brand_name text, add column if not exists brand_logo_path text;
+
+-- 14) Ambang hadiah ikut bilangan penyertaan setiap kategori
+alter table public.tournaments add column if not exists prize_rules jsonb;   -- {"full":16,"half":8,"medal":5}

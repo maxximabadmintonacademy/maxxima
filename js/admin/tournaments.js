@@ -53,6 +53,9 @@ const tnForm = t => `<div class="form-grid">
   ${F('Yuran lewat perseorangan (RM)', 'late_fee', { type: 'number', step: '0.01', min: 0, value: t?.late_fee ?? '', ph: 'kosong = tiada' })}
   ${F('Yuran lewat beregu (RM)', 'late_fee_doubles', { type: 'number', step: '0.01', min: 0, value: t?.late_fee_doubles ?? '', ph: 'kosong = tiada' })}
   ${F('Yuran lewat bermula', 'late_from', { type: 'date', value: t?.late_from })}
+  ${F('Tunai penuh jika ≥ (penyertaan)', 'pr_full', { type: 'number', min: 1, value: t?.prize_rules?.full ?? '', ph: 'cth. 16 — kosong = tiada peraturan' })}
+  ${F('50% tunai jika ≥', 'pr_half', { type: 'number', min: 1, value: t?.prize_rules?.half ?? '', ph: 'cth. 8' })}
+  ${F('Medal sahaja jika ≥ (kurang = digabung)', 'pr_medal', { type: 'number', min: 1, value: t?.prize_rules?.medal ?? '', ph: 'cth. 5' })}
   ${F('Had jumlah penyertaan', 'max_total', { type: 'number', min: 1, value: t?.max_total ?? '', ph: 'tanpa had' })}
   ${F('Status', 'status', { value: t?.status || 'draft', opts: STATUS_ORDER.map(s => [s, LABEL[s]]) })}
   ${F('Format', 'format', { value: t?.format || 'knockout', opts: [['rr_groups', 'Round robin berkumpulan + akhir round robin'], ['knockout', 'Kalah mati (knockout)']] })}
@@ -109,7 +112,7 @@ const tnPatch = d => ({ name: d.name.trim(), venue_id: val(d.venue_id), venue_no
   shirt_free: d.shirt_free === '1', shirt_sizes: String(d.shirt_sizes || '').split(',').map(x => x.trim()).filter(Boolean), prizes: val(d.prizes), rules: val(d.rules), pay_note: val(d.pay_note), contact_phone: val(d.contact_phone), contact_email: val(d.contact_email),
   size_chart: textToChart(d.size_chart_txt), notice: val(d.notice), eligibility_note: val(d.eligibility_note), scoring_note: val(d.scoring_note), group_link: val(d.group_link), live_feed: d.live_feed === '1', draw_public: d.draw_public === '1', cert_ready: d.cert_ready === '1',
   series: val(String(d.series || '').trim()), default_lang: val(d.default_lang), entry_fee_doubles: num(d.entry_fee_doubles), early_fee: num(d.early_fee), early_fee_doubles: num(d.early_fee_doubles),
-  late_fee: num(d.late_fee), late_fee_doubles: num(d.late_fee_doubles), late_from: val(d.late_from), max_total: num(d.max_total), i18n: i18nPatch(d), brand_name: val(String(d.brand_name || '').trim()), brand_logo_path: val(String(d.brand_logo_path || '').trim()) });
+  late_fee: num(d.late_fee), late_fee_doubles: num(d.late_fee_doubles), late_from: val(d.late_from), max_total: num(d.max_total), i18n: i18nPatch(d), brand_name: val(String(d.brand_name || '').trim()), brand_logo_path: val(String(d.brand_logo_path || '').trim()), prize_rules: num(d.pr_full) ? { full: num(d.pr_full), half: num(d.pr_half) ?? num(d.pr_full), medal: num(d.pr_medal) ?? 1 } : null });
 const i18nPatch = d => { const o = {}; ['zh', 'en', 'ms'].forEach(L => ['name', 'description', 'prizes', 'rules', 'notice', 'eligibility_note'].forEach(k => { const v = String(d[`i18n_${L}_${k}`] || '').trim(); if (v) (o[L] ||= {})[k] = v; })); return Object.keys(o).length ? o : null; };
 const withPoster = async (d, row) => {
   if (d.poster && d.poster.size) row.poster_path = await uploadMedia('public-media', 'tournament', d.poster, { maxMB: 10 });
@@ -152,10 +155,16 @@ function detail(id) {
 
 function tabCategories(t, cats) {
   return `<div class="card"><div class="card-head"><h3>Kategori Pertandingan</h3><button class="btn sm primary" data-action="cat-add" data-id="${t.id}">${ic('plus', 'sm')} Tambah Kategori</button></div>
-  <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Jenis</th><th>Jantina</th><th>Umur</th><th>Peserta</th><th></th></tr></thead>
-  <tbody>${cats.map(c => { const n = entriesOf(c.id).filter(e => e.status !== 'withdrawn').length; return `<tr><td><b>${esc(c.name)}</b></td><td>${LABEL[c.kind]}</td><td>${LABEL[c.gender]}</td><td>${esc(c.age_group || '—')}${c.birth_from || c.birth_to ? `<br><span class="muted" style="font-size:11.5px">lahir ${c.birth_from || '…'}–${c.birth_to || '…'}</span>` : ''}</td><td class="num">${n}${c.max_entries ? ' / ' + c.max_entries : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-action="cat-edit" data-id="${c.id}">${ic('edit', 'sm')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">Belum ada kategori. Contoh: <i>Perseorangan Lelaki B12</i>, <i>Beregu Perempuan B14</i>.</td></tr>`}</tbody></table></div></div>`;
+  <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Jenis</th><th>Jantina</th><th>Umur</th><th>Peserta</th>${t.prize_rules ? '<th>Status hadiah</th>' : ''}<th></th></tr></thead>
+  <tbody>${cats.map(c => { const n = entriesOf(c.id).filter(e => e.status !== 'withdrawn').length; return `<tr><td><b>${esc(c.name)}</b></td><td>${LABEL[c.kind]}</td><td>${LABEL[c.gender]}</td><td>${esc(c.age_group || '—')}${c.birth_from || c.birth_to ? `<br><span class="muted" style="font-size:11.5px">lahir ${c.birth_from || '…'}–${c.birth_to || '…'}</span>` : ''}</td><td class="num">${n}${c.max_entries ? ' / ' + c.max_entries : ''}</td>${t.prize_rules ? `<td>${prizeBadge(t, c)}</td>` : ''}<td style="white-space:nowrap"><button class="btn sm" data-action="cat-edit" data-id="${c.id}">${ic('edit', 'sm')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">Belum ada kategori. Contoh: <i>Perseorangan Lelaki B12</i>, <i>Beregu Perempuan B14</i>.</td></tr>`}</tbody></table></div></div>`;
 }
 
+/* Status hadiah ikut bilangan penyertaan dibayar: tunai penuh / 50% / medal sahaja / perlu digabung */
+export function prizeStatus(t, n) { const r = t.prize_rules || {}; if (!t.prize_rules) return null;
+  return n >= (r.full ?? 16) ? ['Tunai penuh', 'b-ok'] : n >= (r.half ?? 8) ? ['50% tunai', 'b-info'] : n >= (r.medal ?? 5) ? ['Medal sahaja', 'b-warn'] : ['Perlu digabung', 'b-bad']; }
+function prizeBadge(t, c) { const es = entriesOf(c.id).filter(e => e.status !== 'withdrawn'), paid = es.filter(e => ['paid', 'waived'].includes(e.pay_status) || (e.student_id && byId('invoices', e.invoice_id)?.status === 'paid')).length;
+  const [l, k] = prizeStatus(t, paid); const r = t.prize_rules, next = paid < (r.medal ?? 5) ? r.medal ?? 5 : paid < (r.half ?? 8) ? r.half ?? 8 : paid < (r.full ?? 16) ? r.full ?? 16 : null;
+  return `<span class="badge ${k}">${l}</span><div class="muted" style="font-size:11px">${paid} dibayar${next ? ` · perlu ${next - paid} lagi` : ''}</div>`; }
 const PAY = { unpaid: ['Belum bayar', 'b-bad'], pending: ['Bukti diterima', 'b-warn'], paid: ['Dibayar', 'b-ok'], waived: ['Percuma', 'b-muted'], refunded: ['Dipulangkan', 'b-muted'] };
 function tabEntries(t, cat) {
   const q = (UI.tnQ || '').toLowerCase(), pf = UI.tnPay || '';
@@ -197,7 +206,7 @@ function tabSummary(t, cats) {
   <div class="grid g-2"><div class="card card-pad mb"><h3 style="font-size:14.5px">Analitik laman (tanpa data peribadi)</h3>
     <div class="kv-mini" style="margin-top:10px"><div><b>${views}</b><small>Lawatan</small></div><div><b>${clicks}</b><small>Klik "Daftar"</small></div><div><b>${subs}</b><small>Pendaftaran online</small></div><div><b>${views ? Math.round(subs / views * 1000) / 10 : 0}%</b><small>Kadar penukaran</small></div></div>
     ${days.length ? `<div class="bars" style="margin-top:14px">${days.map(d => { const v = st.filter(x => x.day === d && x.kind === 'view').reduce((n, x) => n + Number(x.n), 0); return `<div style="height:${Math.round(v / maxV * 100)}%" title="${d}: ${v} lawatan"><span>${d.slice(8)}</span></div>`; }).join('')}</div><p class="muted" style="font-size:11.5px;margin-top:18px">Lawatan harian (21 hari terakhir)</p>` : '<p class="muted" style="font-size:12.5px;margin-top:10px">Belum ada data lawatan.</p>'}</div>
-    <div class="card card-pad mb"><h3 style="font-size:14.5px">Isian kategori</h3>${cats.map(c => { const n = entriesOf(c.id).filter(e => e.status !== 'withdrawn').length, mx = c.max_entries || Math.max(n, 1); return `<div style="margin-top:10px;font-size:13px"><div style="display:flex;justify-content:space-between"><span>${esc(c.name)}</span><b>${n}${c.max_entries ? '/' + c.max_entries : ''}</b></div><div class="bar"><span style="width:${Math.min(100, n / mx * 100)}%;background:${n >= mx ? 'var(--bad)' : 'var(--ok)'}"></span></div></div>`; }).join('') || '<p class="muted">Belum ada kategori.</p>'}
+    <div class="card card-pad mb"><h3 style="font-size:14.5px">Isian kategori</h3>${cats.map(c => { const n = entriesOf(c.id).filter(e => e.status !== 'withdrawn').length, mx = c.max_entries || Math.max(n, 1); return `<div style="margin-top:10px;font-size:13px"><div style="display:flex;justify-content:space-between"><span>${esc(c.name)}</span><b>${n}${c.max_entries ? '/' + c.max_entries : ''}</b></div>${t.prize_rules ? `<div style="margin:2px 0 4px">${prizeBadge(t, c)}</div>` : ''}<div class="bar"><span style="width:${Math.min(100, n / mx * 100)}%;background:${n >= mx ? 'var(--bad)' : 'var(--ok)'}"></span></div></div>`; }).join('') || '<p class="muted">Belum ada kategori.</p>'}
     ${Object.keys(sizes).length ? `<h3 style="font-size:14px;margin-top:16px">Saiz jersi</h3><p style="font-size:13px">${Object.entries(sizes).map(([k, v]) => `${esc(k)}: <b>${v}</b>`).join(' · ')}</p>` : ''}</div></div>`;
 }
 
