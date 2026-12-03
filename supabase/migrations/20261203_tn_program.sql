@@ -197,3 +197,10 @@ alter table public.tournaments add column if not exists brand_name text, add col
 
 -- 14) Ambang hadiah ikut bilangan penyertaan setiap kategori
 alter table public.tournaments add column if not exists prize_rules jsonb;   -- {"full":16,"half":8,"medal":5}
+
+-- 15) Maklumat tahap pemain untuk seeding (borang awam)
+alter table public.tournament_entries
+  add column if not exists state_player boolean, add column if not exists bam_id text,
+  add column if not exists partner_state_player boolean, add column if not exists partner_bam_id text,
+  add column if not exists achievements text;
+-- public_tn_register dikemas kini di pangkalan data untuk menyimpan medan di atas (migrasi tn_register_seeding_info)
