@@ -37,6 +37,8 @@ function list() {
 const tnForm = t => `<div class="form-grid">
   ${F('Nama kejohanan', 'name', { value: t?.name, req: true, full: true, ph: 'cth. FLYTE Junior Open – Series 1' })}
   ${F('Siri / program', 'series', { value: t?.series, ph: 'cth. FLYTE Badminton Series 2027' })}
+  ${F('Jenama di halaman awam (kosong = nama akademi)', 'brand_name', { value: t?.brand_name, ph: 'cth. FLYTE' })}
+  ${F('Logo jenama (laluan / URL)', 'brand_logo_path', { value: t?.brand_logo_path, ph: 'cth. assets/flyte-logo.svg' })}
   ${F('Bahasa asal halaman awam', 'default_lang', { value: t?.default_lang || '', opts: [['', 'Ikut pilihan pelawat (BM)'], ['en', 'English'], ['zh', '中文'], ['ms', 'Bahasa Malaysia']] })}
   ${F('Lokasi', 'venue_id', { value: t?.venue_id || '', opts: [['', '— Lain / belum pasti —'], ...T('venues').map(v => [v.id, v.name])] })}
   ${F('Nota lokasi', 'venue_note', { value: t?.venue_note, ph: 'jika bukan lokasi akademi' })}
@@ -107,7 +109,7 @@ const tnPatch = d => ({ name: d.name.trim(), venue_id: val(d.venue_id), venue_no
   shirt_free: d.shirt_free === '1', shirt_sizes: String(d.shirt_sizes || '').split(',').map(x => x.trim()).filter(Boolean), prizes: val(d.prizes), rules: val(d.rules), pay_note: val(d.pay_note), contact_phone: val(d.contact_phone), contact_email: val(d.contact_email),
   size_chart: textToChart(d.size_chart_txt), notice: val(d.notice), eligibility_note: val(d.eligibility_note), scoring_note: val(d.scoring_note), group_link: val(d.group_link), live_feed: d.live_feed === '1', draw_public: d.draw_public === '1', cert_ready: d.cert_ready === '1',
   series: val(String(d.series || '').trim()), default_lang: val(d.default_lang), entry_fee_doubles: num(d.entry_fee_doubles), early_fee: num(d.early_fee), early_fee_doubles: num(d.early_fee_doubles),
-  late_fee: num(d.late_fee), late_fee_doubles: num(d.late_fee_doubles), late_from: val(d.late_from), max_total: num(d.max_total), i18n: i18nPatch(d) });
+  late_fee: num(d.late_fee), late_fee_doubles: num(d.late_fee_doubles), late_from: val(d.late_from), max_total: num(d.max_total), i18n: i18nPatch(d), brand_name: val(String(d.brand_name || '').trim()), brand_logo_path: val(String(d.brand_logo_path || '').trim()) });
 const i18nPatch = d => { const o = {}; ['zh', 'en', 'ms'].forEach(L => ['name', 'description', 'prizes', 'rules', 'notice', 'eligibility_note'].forEach(k => { const v = String(d[`i18n_${L}_${k}`] || '').trim(); if (v) (o[L] ||= {})[k] = v; })); return Object.keys(o).length ? o : null; };
 const withPoster = async (d, row) => {
   if (d.poster && d.poster.size) row.poster_path = await uploadMedia('public-media', 'tournament', d.poster, { maxMB: 10 });

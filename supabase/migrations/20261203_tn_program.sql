@@ -191,3 +191,6 @@ $function$;
 
 -- 12) Perbelanjaan sebenar dipadankan dengan baris bajet
 alter table public.expenses add column if not exists tournament_budget_id uuid references public.tournament_budget(id) on delete set null;
+
+-- 13) Jenama acara sendiri (cth. FLYTE) untuk halaman awam & sijil — tanpa nama akademi
+alter table public.tournaments add column if not exists brand_name text, add column if not exists brand_logo_path text;

@@ -70,7 +70,7 @@ function page() {
   const TN = tx(T, 'name'), nameParts = String(TN).match(/^(.*?)(\s+(?:\d{4}))?$/) || [TN, TN, ''];
   const contact = T.contact_phone ? wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: TN })) : '';
   return `
-  <header class="topbar"><div class="wrap"><a class="brand" href="#top"><img src="assets/logo.png" alt=""><span>${esc(T.academy || 'Maxxima')}</span></a>
+  <header class="topbar"><div class="wrap"><a class="brand" href="#top">${T.brand_name ? (T.brand_logo_path ? `<img src="${/^assets\//.test(T.brand_logo_path) ? T.brand_logo_path : pubUrl(T.brand_logo_path)}" alt="${esc(T.brand_name)}" style="width:auto;height:30px">` : `<span>${esc(T.brand_name)}</span>`) : `<img src="assets/logo.png" alt=""><span>${esc(T.academy || 'Maxxima')}</span>`}</a>
     <nav><a href="#kategori">${t('Kategori')}</a>${(T.shirt_sizes || []).length ? `<a href="#jersi">${t('Jersi')}</a>` : ''}${T.pay_note || T.pay_qr_path ? `<a href="#bayaran">${t('Bayaran')}</a>` : ''}<a href="#format">${t('Format')}</a>${rules.length ? `<a href="#peraturan">${t('Peraturan')}</a>` : ''}${showRes ? `<a href="#keputusan">${T.status === 'open' || T.status === 'closed' ? t('Cabutan') : t('Keputusan')}</a>` : ''}<a href="#peserta">${t('Portal peserta')}</a><a href="#semak">${t('Semak status')}</a>${open ? `<a class="cta" href="#daftar" data-reg>${t('Daftar')}</a>` : ''}</nav>
     <div class="langsw2">${LANGS.map(([c, l]) => `<button type="button" class="${c === getLang() ? 'on' : ''}" data-lang="${c}">${l}</button>`).join('')}</div></div></header>
   ${T.notice ? `<div class="notice"><div class="wrap"><span class="tag">${t('NOTIS')}</span><span>${esc(tx(T, 'notice'))}</span>${contact ? `<a href="${contact}" target="_blank" rel="noopener">${t('Hubungi admin')}</a>` : ''}</div></div>` : ''}
@@ -84,7 +84,7 @@ function page() {
     ${T.poster_path ? `<div class="poster"><img src="${pubUrl(T.poster_path)}" alt="${esc(TN)}"></div>` : '<div></div>'}</div></section>
 
   <div class="wrap facts"><div class="grid">
-    <div class="fact"><b>${cats.length}</b><span>${t('kategori junior')}</span></div>
+    <div class="fact"><b>${cats.length}</b><span>${cats.some(c => !c.birth_from && !c.birth_to) ? t('kategori pertandingan') : t('kategori junior')}</span></div>
     ${max ? `<div class="fact"><b>${max}</b><span>${t('pemain setiap kategori')}</span></div>` : ''}
     <div class="fact"><b>${RM(minFee(cats, T))}</b><span>${cats[0]?.fee_tier && (cats[0].fee_early != null || cats[0].fee_late != null) ? TIERL()[cats[0].fee_tier] : t('setiap pemain · satu kategori')}</span></div>
     ${T.registration_deadline ? `<div class="fact"><b>${fd(T.registration_deadline).replace(/ \d{4}$/, '')}</b><span>${t('tutup pendaftaran')}</span></div>` : ''}
@@ -169,7 +169,7 @@ function form() {
     <p class="muted" style="font-size:13px">${t('Simpan nombor ini untuk semak status dan muat naik bukti bayaran.')}</p>
     ${payBox(F.done.ref, F.done.fee)}
     <div class="btns" style="justify-content:center;margin-top:14px">${F.done.group_link || T.group_link ? `<a class="b lime" href="${esc(F.done.group_link || T.group_link)}" target="_blank" rel="noopener">${t('Sertai kumpulan WhatsApp')}</a>` : ''}<a class="b dark" href="#semak" data-goref="${esc(F.done.ref)}">${t('Muat naik bukti bayaran')}</a><button class="b out" data-new>${t('Daftar pemain lain')}</button></div></div>`;
-  const years = []; for (let y = new Date().getFullYear(); y >= 2000; y--) years.push(y);
+  const years = []; for (let y = new Date().getFullYear(); y >= 1950; y--) years.push(y);
   let body = '';
   if (s === 1) body = `<div class="form-grid">
     <label class="f full">${t('Nama penuh pemain (seperti dalam MyKid / IC)')}<input name="player_name" value="${esc(v.player_name || '')}" maxlength="120"></label>
@@ -268,8 +268,8 @@ async function openCert(P) {
   const e = P.entry, T = P.t, place = placeOf(P);
   let cfg = {}; try { cfg = (await rpc('public_cert_info')) || {}; } catch { /* abaikan */ }
   const winPlain = place && (cfg.winner_mode || 'plain') === 'plain';
-  openDoc(certDoc([{ name: e.name, cat: catName(P.cat.name), place: winPlain ? 0 : place, ref: e.ref }], { event: tx(T, 'name'), dates: fd(T.start_date), venue: T.venue, academy: 'Maxxima Badminton Academy',
-    logo: new URL('assets/logo.png', location.href).href, cfg, imgUrl: p => (/^https?:/.test(p) ? p : `${CONFIG.SUPABASE_URL}/storage/v1/object/public/public-media/${p.split('/').map(encodeURIComponent).join('/')}`) }), `sijil-${e.ref}.html`);
+  openDoc(certDoc([{ name: e.name, cat: catName(P.cat.name), place: winPlain ? 0 : place, ref: e.ref }], { event: tx(T, 'name'), dates: fd(T.start_date), venue: T.venue, academy: T.brand_name || 'Maxxima Badminton Academy',
+    logo: new URL(T.brand_name && /^assets\//.test(T.brand_logo_path || '') ? T.brand_logo_path : 'assets/logo.png', location.href).href, cfg, imgUrl: p => (/^https?:/.test(p) ? p : `${CONFIG.SUPABASE_URL}/storage/v1/object/public/public-media/${p.split('/').map(encodeURIComponent).join('/')}`) }), `sijil-${e.ref}.html`);
 }
 async function plLogin(ref, phone, silent) {
   try { const r = await rpc('public_tn_player', { p_ref: ref, p_phone: phone }); if (!r?.ok) { if (!silent) toast(r?.error || t('Tidak dijumpai'), true); ME = null; return; }

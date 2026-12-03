@@ -92,6 +92,7 @@ const D = {
   "Daftar pemain": ["Register a player", "报名球员"],
   "Lihat peraturan": ["View rules", "查看规则"],
   "kategori junior": ["junior categories", "青少年组别"],
+  "kategori pertandingan": ["categories", "比赛组别"],
   "setiap pemain · satu kategori": ["per player · one category", "每位球员 · 一个组别"],
   "Cari lokasi": ["Find the venue", "查看地点"],
   "Daftar & bayar penuh sebelum {d} untuk jersi acara PERCUMA.": ["Register & pay in full by {d} for a FREE event jersey.", "于 {d} 前报名并全额付款可获免费赛事球衣。"],
