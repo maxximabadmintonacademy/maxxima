@@ -7,6 +7,7 @@ import { buildDraw, nextSlot } from './bracket.js';
 import { makeGroups, roundRobin, standings, GROUP_NAMES } from '../tn-core.js';
 import { uploadMedia, publicUrl } from '../media.js';
 import { rpc } from '../data.js';
+import { tabFlow, tabDocs, tabFinance, feeFor, feeSummary, seedProgram } from './tn-program.js';
 
 const STATUS_ORDER = ['draft', 'open', 'closed', 'ongoing', 'completed'];
 const catsOf = tid => T('tournament_categories').filter(c => c.tournament_id === tid);
@@ -23,31 +24,40 @@ function list() {
   const ts = T('tournaments').filter(t => !!t.archived_at === !!UI.tnArch).sort((a, b) => (b.start_date || '9999').localeCompare(a.start_date || '9999'));
   return `
   ${pageHead('Kejohanan', 'Anjur kejohanan akademi: kategori, pendaftaran peserta, cabutan dan keputusan.', `${arch || UI.tnArch ? `<button class="btn" data-action="tn-showarch">${UI.tnArch ? '← Kejohanan aktif' : `Arkib (${arch})`}</button> ` : ''}<button class="btn primary" data-action="tn-add">${ic('plus', 'sm')} Kejohanan Baharu</button>`)}
-  <div class="grid g-3">${ts.map(t => {
+  ${[...new Set(ts.map(t => t.series || ''))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b)).map(sr => `${sr || ts.some(t => t.series) ? `<h3 style="font-size:15px;margin:14px 0 8px">${esc(sr || 'Kejohanan lain')}</h3>` : ''}<div class="grid g-3 mb">${ts.filter(t => (t.series || '') === sr).map(t => {
     const cats = catsOf(t.id), n = sum(cats, c => entriesOf(c.id).filter(e => e.status !== 'withdrawn').length);
     return `<a href="#kejohanan/${t.id}" class="card coach-card tn-card">
       <div class="coach-top"><div class="kpi-ico t-purple" style="display:grid;width:44px;height:44px">${ic('trophy')}</div><div style="flex:1;min-width:0"><h4>${esc(t.name)}</h4><div class="muted" style="font-size:12.5px">${t.start_date ? fmtDate(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' – ' + fmtDate(t.end_date) : '') : 'Tarikh belum ditetapkan'}</div></div></div>
       <div style="display:flex;gap:8px;align-items:center;font-size:13px">${ic('pin', 'sm')} ${esc(t.venue_id ? venueName(t.venue_id) : t.venue_note || 'Lokasi belum ditetapkan')}</div>
-      <div class="stats3"><div><b>${cats.length}</b><small>Kategori</small></div><div><b>${n}</b><small>Peserta</small></div><div><b>${t.entry_fee ? RM(t.entry_fee) : 'Percuma'}</b><small>Yuran</small></div></div>
+      <div class="stats3"><div><b>${cats.length}</b><small>Kategori</small></div><div><b>${n}</b><small>Peserta</small></div><div><b>${t.entry_fee ? RM(cats.length ? feeFor(t, cats[0]).fee : t.entry_fee) : 'Percuma'}</b><small>Yuran kini</small></div></div>
       <div style="display:flex;justify-content:space-between;align-items:center">${badge(t.status)}${t.registration_deadline && t.status === 'open' ? `<span class="muted" style="font-size:12px">tutup ${fmtShort(t.registration_deadline)}</span>` : ''}</div>
-    </a>`; }).join('') || `<div class="card empty" style="grid-column:1/-1">Belum ada kejohanan. Klik <b>Kejohanan Baharu</b> untuk bermula.</div>`}</div>`;
+    </a>`; }).join('')}</div>`).join('') || `<div class="card empty">Belum ada kejohanan. Klik <b>Kejohanan Baharu</b> untuk bermula.</div>`}`;
 }
 
 const tnForm = t => `<div class="form-grid">
-  ${F('Nama kejohanan', 'name', { value: t?.name, req: true, full: true, ph: 'cth. Bukit Raja Badminton Challenge 2026' })}
+  ${F('Nama kejohanan', 'name', { value: t?.name, req: true, full: true, ph: 'cth. FLYTE Junior Open – Series 1' })}
+  ${F('Siri / program', 'series', { value: t?.series, ph: 'cth. FLYTE Badminton Series 2027' })}
+  ${F('Bahasa asal halaman awam', 'default_lang', { value: t?.default_lang || '', opts: [['', 'Ikut pilihan pelawat (BM)'], ['en', 'English'], ['zh', '中文'], ['ms', 'Bahasa Malaysia']] })}
   ${F('Lokasi', 'venue_id', { value: t?.venue_id || '', opts: [['', '— Lain / belum pasti —'], ...T('venues').map(v => [v.id, v.name])] })}
   ${F('Nota lokasi', 'venue_note', { value: t?.venue_note, ph: 'jika bukan lokasi akademi' })}
   ${F('Tarikh mula', 'start_date', { type: 'date', value: t?.start_date })}
   ${F('Tarikh tamat', 'end_date', { type: 'date', value: t?.end_date })}
   ${F('Masa mula', 'start_time', { type: 'time', value: hm(t?.start_time) })}
   ${F('Masa tamat', 'end_time', { type: 'time', value: hm(t?.end_time) })}
-  ${F('Yuran penyertaan (RM / pemain)', 'entry_fee', { type: 'number', step: '0.01', min: 0, value: t?.entry_fee ?? 0 })}
+  ${F('Yuran biasa perseorangan (RM)', 'entry_fee', { type: 'number', step: '0.01', min: 0, value: t?.entry_fee ?? 0 })}
+  ${F('Yuran biasa beregu (RM / pasangan)', 'entry_fee_doubles', { type: 'number', step: '0.01', min: 0, value: t?.entry_fee_doubles ?? '', ph: 'kosong = sama' })}
+  ${F('Early bird perseorangan (RM)', 'early_fee', { type: 'number', step: '0.01', min: 0, value: t?.early_fee ?? '', ph: 'kosong = tiada' })}
+  ${F('Early bird beregu (RM)', 'early_fee_doubles', { type: 'number', step: '0.01', min: 0, value: t?.early_fee_doubles ?? '', ph: 'kosong = tiada' })}
+  ${F('Yuran lewat perseorangan (RM)', 'late_fee', { type: 'number', step: '0.01', min: 0, value: t?.late_fee ?? '', ph: 'kosong = tiada' })}
+  ${F('Yuran lewat beregu (RM)', 'late_fee_doubles', { type: 'number', step: '0.01', min: 0, value: t?.late_fee_doubles ?? '', ph: 'kosong = tiada' })}
+  ${F('Yuran lewat bermula', 'late_from', { type: 'date', value: t?.late_from })}
+  ${F('Had jumlah penyertaan', 'max_total', { type: 'number', min: 1, value: t?.max_total ?? '', ph: 'tanpa had' })}
   ${F('Status', 'status', { value: t?.status || 'draft', opts: STATUS_ORDER.map(s => [s, LABEL[s]]) })}
   ${F('Format', 'format', { value: t?.format || 'knockout', opts: [['rr_groups', 'Round robin berkumpulan + akhir round robin'], ['knockout', 'Kalah mati (knockout)']] })}
   ${F('Pemain setiap kumpulan', 'group_size', { type: 'number', min: 3, max: 8, value: t?.group_size ?? 4 })}
   ${F('Mata satu game', 'points_to', { type: 'number', min: 11, max: 31, value: t?.points_to ?? 21 })}
   <div class="full"><b style="font-size:13px">Tarikh penting</b></div>
-  ${F('Akhir daftar awal (jersi percuma)', 'early_deadline', { type: 'date', value: t?.early_deadline })}
+  ${F('Akhir early bird / daftar awal', 'early_deadline', { type: 'date', value: t?.early_deadline })}
   ${F('Tutup pendaftaran', 'registration_deadline', { type: 'date', value: t?.registration_deadline })}
   ${F('Senarai peserta dikongsi', 'list_date', { type: 'date', value: t?.list_date })}
   ${F('Tempoh bantahan tamat', 'protest_end', { type: 'date', value: t?.protest_end })}
@@ -77,6 +87,10 @@ Bahu | 13 | 13.5 | 15 | ...">${esc(chartToText(t?.size_chart))}</textarea>
   ${F('WhatsApp penganjur', 'contact_phone', { value: t?.contact_phone })}
   ${F('E-mel penganjur', 'contact_email', { type: 'email', value: t?.contact_email })}
   ${F('Keterangan ringkas', 'description', { type: 'textarea', value: t?.description, full: true })}
+  <details class="full" ${t?.i18n?.zh || t?.i18n?.en ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:13px">Terjemahan halaman awam (中文 / English / BM)</summary>
+    <p class="muted" style="font-size:12px;margin:6px 0">Teks di atas ialah bahasa asal. Isi versi lain — pelawat tukar bahasa di halaman awam. Kosong = guna teks asal.</p>
+    <div class="form-grid">${['zh', 'en', 'ms'].map(L => [['name', 'Nama'], ['description', 'Keterangan'], ['prizes', 'Hadiah'], ['rules', 'Peraturan'], ['notice', 'Notis'], ['eligibility_note', 'Nota kelayakan']].map(([k, l]) =>
+      F(`${l} (${{ zh: '中文', en: 'English', ms: 'BM' }[L]})`, `i18n_${L}_${k}`, { type: ['name'].includes(k) ? 'text' : 'textarea', value: t?.i18n?.[L]?.[k] || '', full: true })).join('')).join('')}</div></details>
 </div>`;
 const QD04_TXT = 'Saiz | 4XS | 3XS | 2XS | XS | S | M | L | XL | 2XL | 3XL | 5XL | 7XL\nBahu | 13 | 13.5 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 24 | 26\nDada | 31 | 33 | 34 | 36 | 38 | 40 | 42 | 44 | 46 | 48 | 52 | 56\nLengan | 6 | 6.5 | 7 | 7.5 | 8 | 8.5 | 9 | 9.5 | 10 | 10.5 | 11.5 | 12\nPanjang | 19 | 20.5 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 35';
 function chartToText(c) { return c && (c.head || []).length ? [['Saiz', ...c.head], ...(c.rows || [])].map(r => r.join(' | ')).join('\n') : ''; }
@@ -91,7 +105,10 @@ const tnPatch = d => ({ name: d.name.trim(), venue_id: val(d.venue_id), venue_no
   registration_deadline: val(d.registration_deadline), entry_fee: num(d.entry_fee) || 0, status: d.status, description: val(d.description), format: d.format || 'knockout', group_size: num(d.group_size) || 4, points_to: num(d.points_to) || 21,
   early_deadline: val(d.early_deadline), list_date: val(d.list_date), protest_end: val(d.protest_end), public_page: d.public_page === '1', slug: val(String(d.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '')),
   shirt_free: d.shirt_free === '1', shirt_sizes: String(d.shirt_sizes || '').split(',').map(x => x.trim()).filter(Boolean), prizes: val(d.prizes), rules: val(d.rules), pay_note: val(d.pay_note), contact_phone: val(d.contact_phone), contact_email: val(d.contact_email),
-  size_chart: textToChart(d.size_chart_txt), notice: val(d.notice), eligibility_note: val(d.eligibility_note), scoring_note: val(d.scoring_note), group_link: val(d.group_link), live_feed: d.live_feed === '1', draw_public: d.draw_public === '1', cert_ready: d.cert_ready === '1' });
+  size_chart: textToChart(d.size_chart_txt), notice: val(d.notice), eligibility_note: val(d.eligibility_note), scoring_note: val(d.scoring_note), group_link: val(d.group_link), live_feed: d.live_feed === '1', draw_public: d.draw_public === '1', cert_ready: d.cert_ready === '1',
+  series: val(String(d.series || '').trim()), default_lang: val(d.default_lang), entry_fee_doubles: num(d.entry_fee_doubles), early_fee: num(d.early_fee), early_fee_doubles: num(d.early_fee_doubles),
+  late_fee: num(d.late_fee), late_fee_doubles: num(d.late_fee_doubles), late_from: val(d.late_from), max_total: num(d.max_total), i18n: i18nPatch(d) });
+const i18nPatch = d => { const o = {}; ['zh', 'en', 'ms'].forEach(L => ['name', 'description', 'prizes', 'rules', 'notice', 'eligibility_note'].forEach(k => { const v = String(d[`i18n_${L}_${k}`] || '').trim(); if (v) (o[L] ||= {})[k] = v; })); return Object.keys(o).length ? o : null; };
 const withPoster = async (d, row) => {
   if (d.poster && d.poster.size) row.poster_path = await uploadMedia('public-media', 'tournament', d.poster, { maxMB: 10 });
   if (d.pay_qr && d.pay_qr.size) row.pay_qr_path = await uploadMedia('public-media', 'tournament', d.pay_qr, { maxMB: 5 });
@@ -110,7 +127,7 @@ function detail(id) {
   const cats = catsOf(id), tab = UI.tnTab || 'ringkasan';
   if (!cats.find(c => c.id === UI.tnCat)) UI.tnCat = cats[0]?.id;
   const cat = byId('tournament_categories', UI.tnCat);
-  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan']];
+  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan']];
   const catPicker = cats.length ? `<label class="field" style="max-width:340px">${ic('list', 'sm') || ''}<select data-on-change="tn-cat">${cats.map(c => `<option value="${c.id}" ${c.id === UI.tnCat ? 'selected' : ''}>${esc(c.name)} (${entriesOf(c.id).filter(e => e.status !== 'withdrawn').length})</option>`).join('')}</select></label>` : '';
 
   return `
@@ -120,14 +137,15 @@ function detail(id) {
       ${t.poster_path ? `<img src="${publicUrl(t.poster_path)}" alt="" style="width:84px;border-radius:10px">` : `<div class="kpi-ico t-purple" style="display:grid;width:52px;height:52px">${ic('trophy')}</div>`}
       <div style="flex:1;min-width:220px"><h1 style="font-size:21px;font-weight:800;letter-spacing:-.02em">${esc(t.name)}</h1>
         <div class="muted" style="margin-top:2px">${t.start_date ? fmtDate(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' – ' + fmtDate(t.end_date) : '') : 'Tarikh belum ditetapkan'} · ${esc(t.venue_id ? venueName(t.venue_id) : t.venue_note || 'lokasi belum ditetapkan')}</div>
-        <div class="muted" style="font-size:12.5px;margin-top:2px">Yuran penyertaan: <b style="color:var(--ink)">${t.entry_fee ? RM(t.entry_fee) : 'Percuma'}</b>${t.registration_deadline ? ' · tutup pendaftaran ' + fmtDate(t.registration_deadline) : ''}</div>
+        ${t.series ? `<div style="font-size:12px;font-weight:700;color:var(--brand);margin-top:2px">${esc(t.series)}</div>` : ''}
+        <div class="muted" style="font-size:12.5px;margin-top:2px">Yuran: ${t.entry_fee ? feeSummary(t) : '<b style="color:var(--ink)">Percuma</b>'}${t.registration_deadline ? ' · tutup pendaftaran ' + fmtDate(t.registration_deadline) : ''}</div>
         ${t.description ? `<p style="margin-top:8px;font-size:13px">${esc(t.description)}</p>` : ''}</div>
       <div class="actions"><label class="field"><select data-on-change="tn-status">${STATUS_ORDER.map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${LABEL[s]}</option>`).join('')}</select></label>
         <button class="btn" data-action="tn-arch" data-id="${id}">${t.archived_at ? 'Keluarkan dari arkib' : 'Arkib'}</button> <button class="btn" data-action="tn-edit" data-id="${id}">${ic('edit', 'sm')} Edit</button></div>
     </div>
   </div>
   <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="tn-tab" data-id="${k}">${l}</button>`).join('')}</div>
-  ${tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
+  ${tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
 }
 
 function tabCategories(t, cats) {
@@ -152,7 +170,7 @@ function tabEntries(t, cat) {
     <td style="font-size:12.5px">${esc(e.guardian_name || s?.guardian_name || '')}${e.guardian_phone || s?.guardian_phone ? `<br><a target="_blank" rel="noopener" href="https://wa.me/${String(e.guardian_phone || s?.guardian_phone).replace(/\D/g, '').replace(/^0/, '60')}">${esc(e.guardian_phone || s?.guardian_phone)}</a>` : ''}${e.guardian_email ? '<br>' + esc(e.guardian_email) : ''}</td>
     <td><input class="seed-in" type="number" min="1" value="${e.seed ?? ''}" placeholder="—" data-on-change="ent-seed" data-key="${e.id}" ${locked ? 'disabled' : ''}></td>
     <td><select class="att-select" data-on-change="ent-status" data-key="${e.id}">${['registered', 'confirmed', 'withdrawn'].map(x => `<option value="${x}" ${e.status === x ? 'selected' : ''}>${LABEL[x]}</option>`).join('')}</select></td>
-    <td>${e.student_id && inv ? badge(invStatus(inv)) : `<span class="badge ${pt}">${pl}</span>${e.amount ? ' <span class="muted" style="font-size:12px">' + RM(e.amount) + '</span>' : ''}`}
+    <td>${e.student_id && inv ? badge(invStatus(inv)) : `<span class="badge ${pt}">${pl}</span>${e.amount ? ' <span class="muted" style="font-size:12px">' + RM(e.amount) + (e.fee_tier && e.fee_tier !== 'normal' ? ' · ' + (e.fee_tier === 'early' ? 'early bird' : 'lewat') : '') + '</span>' : ''}`}
       ${e.proof_path ? `<br><button class="btn sm" data-action="ent-proof" data-id="${e.id}">Bukti</button>` : ''}${!e.student_id && !['paid', 'waived'].includes(e.pay_status) ? ` <button class="btn sm primary" data-action="ent-paid" data-id="${e.id}">Sahkan bayaran</button>` : ''}
       ${e.status === 'withdrawn' && (e.refund_amount || e.withdraw_reason) ? `<div style="font-size:11.5px;color:var(--muted);margin-top:3px">${e.refund_amount ? `↩ ${RM(e.refund_amount)}${e.refund_method ? ' · ' + esc(e.refund_method) : ''}${e.refunded_at ? ' · ' + fmtShort(e.refunded_at) : ''}` : 'Tiada pulangan'}${e.withdraw_reason ? '<br>' + esc(e.withdraw_reason) : ''}</div>` : ''}
       ${e.student_id && !inv && (cat.fee ?? t.entry_fee) > 0 ? `<button class="btn sm" data-action="ent-invoice" data-id="${e.id}">Keluarkan invois</button>` : ''}</td>
@@ -245,7 +263,7 @@ Object.assign(INPUTS, {
 
 Object.assign(ACTIONS, {
   'tn-tab': id => { UI.tnTab = id; app.render(); },
-  'tn-add': () => openModal({ title: 'Kejohanan Baharu', submit: 'Cipta Kejohanan', wide: true, body: tnForm(), onSubmit: async d => { const r = await insert('tournaments', await withPoster(d, tnPatch(d))); toast('Kejohanan dicipta'); UI.tnTab = 'kategori'; location.hash = 'kejohanan/' + r.id; app.render(); } }),
+  'tn-add': () => openModal({ title: 'Kejohanan Baharu', submit: 'Cipta Kejohanan', wide: true, body: tnForm(), onSubmit: async d => { const r = await insert('tournaments', await withPoster(d, tnPatch(d))); try { await seedProgram(r); } catch (e) { console.warn(e); } toast('Kejohanan dicipta — aliran kerja, dokumen & bajet standard dijana'); UI.tnTab = 'kategori'; location.hash = 'kejohanan/' + r.id; app.render(); } }),
   'tn-edit': id => openModal({
     title: 'Edit Kejohanan', wide: true, body: tnForm(byId('tournaments', id)) + `<div style="margin-top:14px"><button type="button" class="btn sm danger-o" data-action="tn-del" data-id="${id}">${ic('trash', 'sm')} Padam kejohanan</button></div>`,
     onSubmit: async d => { await update('tournaments', id, await withPoster(d, tnPatch(d))); toast('Kejohanan dikemas kini'); app.render(); },
@@ -271,7 +289,7 @@ Object.assign(ACTIONS, {
         ${F(cat.kind === 'doubles' ? 'Pemain 1' : 'Pelajar', 'student_id', { req: true, opts: opt('— Pilih pelajar —'), full: cat.kind !== 'doubles' })}
         ${cat.kind === 'doubles' ? F('Pemain 2 (pasangan)', 'partner_id', { req: true, opts: opt('— Pilih pasangan —') }) : ''}
         ${F('Status', 'status', { value: 'registered', opts: [['registered', 'Berdaftar'], ['confirmed', 'Disahkan']], full: true })}
-        ${t.entry_fee > 0 ? `<label class="f full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="invoice" value="1" checked style="width:auto;height:auto"> Keluarkan invois yuran penyertaan (${RM(t.entry_fee)})</label>` : ''}
+        ${feeFor(t, cat).fee > 0 ? `<label class="f full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="invoice" value="1" checked style="width:auto;height:auto"> Keluarkan invois yuran penyertaan (${RM(feeFor(t, cat).fee)})</label>` : ''}
       </div><p class="muted" style="font-size:12.5px;margin-top:10px">Kategori: ${LABEL[cat.gender]}${cat.age_group ? ' · ' + esc(cat.age_group) : ''}. Pastikan pelajar layak mengikut umur/jantina.</p>`,
       onSubmit: async d => {
         if (cat.kind === 'doubles' && d.student_id === d.partner_id) throw new Error('Pemain 1 dan pasangan mesti berbeza.');
@@ -381,8 +399,8 @@ Object.assign(ACTIONS, {
 });
 
 async function issueEntryInvoice(e, t, cat) {
-  const inv = await insert('invoices', { student_id: e.student_id, kind: 'tournament', description: `Penyertaan ${t.name} — ${cat.name}`, amount: cat.fee ?? t.entry_fee, issued_on: todayISO(), due_date: t.registration_deadline && t.registration_deadline >= todayISO() ? t.registration_deadline : addDays(todayISO(), 7), status: 'issued' });
-  await update('tournament_entries', e.id, { invoice_id: inv.id });
+  const inv = await insert('invoices', { student_id: e.student_id, kind: 'tournament', description: `Penyertaan ${t.name} — ${cat.name}`, amount: feeFor(t, cat).fee, issued_on: todayISO(), due_date: t.registration_deadline && t.registration_deadline >= todayISO() ? t.registration_deadline : addDays(todayISO(), 7), status: 'issued' });
+  await update('tournament_entries', e.id, { invoice_id: inv.id, amount: feeFor(t, cat).fee, fee_tier: feeFor(t, cat).tier });
 }
 
 const catForm = c => `<div class="form-grid">

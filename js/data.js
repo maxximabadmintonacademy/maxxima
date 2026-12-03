@@ -16,7 +16,7 @@ export const S = {
 export const ADMIN_TABLES = [
   'settings', 'venues', 'programmes', 'packages', 'student_packages', 'notifications', 'staff', 'profiles', 'parent_tax_info', 'invoice_items', 'expenses', 'leads', 'trials', 'students',
   'classes', 'class_enrolments', 'class_sessions', 'attendance', 'progress_records', 'invoices', 'payments', 'credit_notes', 'guardians', 'student_programmes',
-  'leave_requests', 'tournaments', 'tournament_categories', 'tournament_entries', 'tournament_matches', 'session_groups', 'booking_requests', 'announcements', 'tournament_stats', 'tournament_draw_log', 'billing_adjustments', 'jersey_batches', 'jersey_orders', 'content_items', 'events', 'class_offers', 'courses', 'course_lessons', 'lesson_plans', 'waitlist', 'gateway_bills', 'feedback', 'package_requests', 'staff_private', 'coach_checkins', 'session_assignments', 'site_stats', 'cover_requests', 'coach_penalties', 'session_import',
+  'leave_requests', 'tournaments', 'tournament_categories', 'tournament_entries', 'tournament_matches', 'session_groups', 'booking_requests', 'announcements', 'tournament_stats', 'tournament_draw_log', 'billing_adjustments', 'jersey_batches', 'jersey_orders', 'content_items', 'events', 'class_offers', 'courses', 'course_lessons', 'lesson_plans', 'waitlist', 'gateway_bills', 'feedback', 'package_requests', 'staff_private', 'coach_checkins', 'session_assignments', 'site_stats', 'cover_requests', 'coach_penalties', 'session_import', 'tournament_tasks', 'tournament_docs', 'tournament_budget',
 ];
 const WINDOWED = new Set(['class_sessions', 'attendance']);   // hanya 90 hari terakhir + akan datang
 const WINDOW_DAYS = 90;
@@ -211,7 +211,8 @@ const CHILDREN = {
   leads: [['trials', 'lead_id', 'cascade'], ['students', 'lead_id', 'null']],
   invoices: [['invoice_items', 'invoice_id', 'cascade'], ['credit_notes', 'invoice_id', 'restrict'], ['payments', 'invoice_id', 'cascade'], ['tournament_entries', 'invoice_id', 'null'], ['student_packages', 'invoice_id', 'null']],
   staff: [['classes', 'coach_id', 'null'], ['trials', 'coach_id', 'null'], ['leave_requests', 'staff_id', 'cascade'], ['class_sessions', 'coach_id', 'null'], ['session_groups', 'coach_id', 'null']],
-  tournaments: [['tournament_categories', 'tournament_id', 'cascade']],
+  tournaments: [['tournament_categories', 'tournament_id', 'cascade'], ['tournament_tasks', 'tournament_id', 'cascade'], ['tournament_docs', 'tournament_id', 'cascade'], ['tournament_budget', 'tournament_id', 'cascade'], ['expenses', 'tournament_id', 'null']],
+  tournament_budget: [['expenses', 'tournament_budget_id', 'null']],
   tournament_categories: [['tournament_entries', 'category_id', 'cascade'], ['tournament_matches', 'category_id', 'cascade']],
   tournament_entries: [['tournament_matches', 'entry_a', 'null'], ['tournament_matches', 'entry_b', 'null'], ['tournament_matches', 'winner', 'null']],
   venues: [['expenses', 'venue_id', 'null'], ['classes', 'venue_id', 'cascade'], ['trials', 'venue_id', 'null'], ['leads', 'venue_id', 'null'], ['students', 'venue_id', 'null'], ['tournaments', 'venue_id', 'null']],

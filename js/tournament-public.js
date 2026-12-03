@@ -46,10 +46,13 @@ const mapUrl = T => `https://www.google.com/maps/search/?api=1&query=${encodeURI
 const tx = (T, f) => { const v = T?.i18n?.[getLang()]?.[f]; return v != null && v !== '' ? v : T?.[f]; };
 /* Nama kategori ikut bahasa (cth. "Boys' Singles Under 12" → "Perseorangan Lelaki Bawah 12" / "男子单打 12岁以下") */
 const catName = nm => { const s = String(nm || ''), n = (s.match(/(\d+)/) || [])[1]; if (!n) return s;
-  const g = /girl|perempuan|女/i.test(s) && !/boys?\s*&|&\s*girls?|lelaki\s*&/i.test(s) ? 'g' : /boy|lelaki|男/i.test(s) && !/&/.test(s) ? 'b' : 'm', L = getLang();
-  if (L === 'zh') return g === 'b' ? `男子单打 ${n}岁以下` : g === 'g' ? `女子单打 ${n}岁以下` : `${n}岁以下单打（男女）`;
-  if (L === 'en') return g === 'b' ? `Boys' Singles Under ${n}` : g === 'g' ? `Girls' Singles Under ${n}` : `Singles Under ${n} (Boys & Girls)`;
-  return g === 'b' ? `Perseorangan Lelaki Bawah ${n}` : g === 'g' ? `Perseorangan Perempuan Bawah ${n}` : `Perseorangan Bawah ${n} (Lelaki & Perempuan)`; };
+  const g = /girl|perempuan|女/i.test(s) && !/boys?\s*&|&\s*girls?|lelaki\s*&/i.test(s) ? 'g' : /boy|lelaki|男/i.test(s) && !/&/.test(s) ? 'b' : 'm', L = getLang(), dbl = /double|beregu|双/i.test(s);
+  if (L === 'zh') { const k = dbl ? '双打' : '单打'; return g === 'b' ? `男子${k} ${n}岁以下` : g === 'g' ? `女子${k} ${n}岁以下` : `${n}岁以下${k}（男女）`; }
+  if (L === 'en') { const k = dbl ? 'Doubles' : 'Singles'; return g === 'b' ? `Boys' ${k} Under ${n}` : g === 'g' ? `Girls' ${k} Under ${n}` : `${k} Under ${n} (Boys & Girls)`; }
+  const k = dbl ? 'Beregu' : 'Perseorangan'; return g === 'b' ? `${k} Lelaki Bawah ${n}` : g === 'g' ? `${k} Perempuan Bawah ${n}` : `${k} Bawah ${n} (Lelaki & Perempuan)`; };
+/* Yuran semasa paling rendah (untuk butang "Daftar") + label peringkat */
+const minFee = (cats, T) => { const f = (cats || []).map(c => Number(c.fee)).filter(x => !isNaN(x)); return f.length ? Math.min(...f) : Number(T.entry_fee || 0); };
+const TIERL = () => ({ early: t('Harga early bird'), normal: t('Harga biasa'), late: t('Harga lewat') });
 function countdown(T) {
   if (!isOpen(T) || !T.registration_deadline) return '';
   const ms = new Date(T.registration_deadline + 'T23:59:59+08:00') - Date.now(); if (ms <= 0) return '';
@@ -61,11 +64,11 @@ function page() {
   if (!INFO?.ok) return `<div class="wrap done"><div class="big">🏸</div><h1>${t('Kejohanan tidak dijumpai')}</h1><p class="muted">${t('Pautan mungkin salah atau halaman belum diterbitkan.')}</p></div>`;
   const T = INFO.t, cats = INFO.cats || [], open = isOpen(T), rules = parseRules(tx(T, 'rules'));
   const max = cats.reduce((n, c) => Math.max(n, c.max || 0), 0);
-  const dates = [[T.early_deadline, t('Akhir jersi percuma & bayaran penuh')], [T.registration_deadline, t('Tutup pendaftaran (atau lebih awal jika penuh)')], [T.list_date, t('Senarai peserta dikongsi')], [T.protest_end, t('Tempoh bantahan kelayakan tamat')], [T.start_date, t('Hari pertandingan'), 'game']].filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0]));
+  const dates = [[T.early_deadline, T.early_fee != null ? t('Akhir harga early bird') : t('Akhir jersi percuma & bayaran penuh')], [T.late_fee != null ? T.late_from : null, t('Yuran lewat bermula')], [T.registration_deadline, t('Tutup pendaftaran (atau lebih awal jika penuh)')], [T.list_date, t('Senarai peserta dikongsi')], [T.protest_end, t('Tempoh bantahan kelayakan tamat')], [T.start_date, t('Hari pertandingan'), 'game']].filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0]));
   const showRes = RES && (T.draw_public || ['ongoing', 'completed', 'closed'].includes(T.status)) && (RES.matches || []).length;
   const prizes = String(tx(T, 'prizes') || '').split('\n').filter(l => l.trim()).map(l => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : ['', l.trim()]; });
-  const nameParts = String(T.name).match(/^(.*?)(\s+(?:\d{4}))?$/) || [T.name, T.name, ''];
-  const contact = T.contact_phone ? wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: T.name })) : '';
+  const TN = tx(T, 'name'), nameParts = String(TN).match(/^(.*?)(\s+(?:\d{4}))?$/) || [TN, TN, ''];
+  const contact = T.contact_phone ? wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: TN })) : '';
   return `
   <header class="topbar"><div class="wrap"><a class="brand" href="#top"><img src="assets/logo.png" alt=""><span>${esc(T.academy || 'Maxxima')}</span></a>
     <nav><a href="#kategori">${t('Kategori')}</a>${(T.shirt_sizes || []).length ? `<a href="#jersi">${t('Jersi')}</a>` : ''}${T.pay_note || T.pay_qr_path ? `<a href="#bayaran">${t('Bayaran')}</a>` : ''}<a href="#format">${t('Format')}</a>${rules.length ? `<a href="#peraturan">${t('Peraturan')}</a>` : ''}${showRes ? `<a href="#keputusan">${T.status === 'open' || T.status === 'closed' ? t('Cabutan') : t('Keputusan')}</a>` : ''}<a href="#peserta">${t('Portal peserta')}</a><a href="#semak">${t('Semak status')}</a>${open ? `<a class="cta" href="#daftar" data-reg>${t('Daftar')}</a>` : ''}</nav>
@@ -76,14 +79,14 @@ function page() {
     <h1>${esc(nameParts[1])}${nameParts[2] ? ` <em>${esc(nameParts[2].trim())}</em>` : ''}</h1>
     ${T.description ? `<p class="lead">${esc(tx(T, 'description'))}</p>` : ''}
     <div class="when"><span>📅 ${fd(T.start_date)}</span>${T.start_time ? `<span>⏰ ${hm(T.start_time)}${T.end_time ? '–' + hm(T.end_time) : ''}</span>` : ''}<span>📍 ${esc(T.venue || '')}${T.venue_area ? ', ' + esc(T.venue_area) : ''}</span></div>
-    <div class="btns">${open ? `<a class="b lime" href="#daftar" data-reg>${t('Daftar pemain')} · ${RM(T.entry_fee)}</a>` : `<span class="b ghost">${t('Pendaftaran ditutup')}</span>`}${rules.length ? `<a class="b ghost" href="#peraturan">${t('Lihat peraturan')}</a>` : ''}</div>
+    <div class="btns">${open ? `<a class="b lime" href="#daftar" data-reg>${t('Daftar pemain')} · ${cats.some(c => Number(c.fee) !== minFee(cats, T)) ? t('dari') + ' ' : ''}${RM(minFee(cats, T))}</a>` : `<span class="b ghost">${t('Pendaftaran ditutup')}</span>`}${rules.length ? `<a class="b ghost" href="#peraturan">${t('Lihat peraturan')}</a>` : ''}</div>
     ${countdown(T)}</div>
-    ${T.poster_path ? `<div class="poster"><img src="${pubUrl(T.poster_path)}" alt="${esc(T.name)}"></div>` : '<div></div>'}</div></section>
+    ${T.poster_path ? `<div class="poster"><img src="${pubUrl(T.poster_path)}" alt="${esc(TN)}"></div>` : '<div></div>'}</div></section>
 
   <div class="wrap facts"><div class="grid">
     <div class="fact"><b>${cats.length}</b><span>${t('kategori junior')}</span></div>
     ${max ? `<div class="fact"><b>${max}</b><span>${t('pemain setiap kategori')}</span></div>` : ''}
-    <div class="fact"><b>${RM(T.entry_fee)}</b><span>${t('setiap pemain · satu kategori')}</span></div>
+    <div class="fact"><b>${RM(minFee(cats, T))}</b><span>${cats[0]?.fee_tier && (cats[0].fee_early != null || cats[0].fee_late != null) ? TIERL()[cats[0].fee_tier] : t('setiap pemain · satu kategori')}</span></div>
     ${T.registration_deadline ? `<div class="fact"><b>${fd(T.registration_deadline).replace(/ \d{4}$/, '')}</b><span>${t('tutup pendaftaran')}</span></div>` : ''}
   </div>
   <div class="box" style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>📍 ${esc(T.venue || '')}</b><div class="muted" style="font-size:13px">${esc(T.venue_area || '')}</div></div><a class="b out" href="${mapUrl(T)}" target="_blank" rel="noopener">${t('Cari lokasi')}</a>${T.shirt_free && T.early_deadline ? `<div style="flex-basis:100%;font-size:13px;color:#7a5b00;background:#fff7e0;border-radius:10px;padding:8px 10px">👕 ${t('Daftar & bayar penuh sebelum {d} untuk jersi acara PERCUMA.', { d: fd(T.early_deadline) })}</div>` : ''}</div></div>
@@ -115,7 +118,8 @@ function page() {
   ${rules.length ? `<section class="sec wrap rules" id="peraturan"><h2>${t('Peraturan')}</h2><div class="jump">${rules.map((r, i) => `<a href="#r${i}">${esc(r.h)}</a>`).join('')}</div>${rules.map((r, i) => `<details id="r${i}" ${i === 0 ? 'open' : ''}><summary>${esc(r.h)}</summary><ul>${r.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}</section>` : ''}
 
   ${T.pay_note || T.pay_qr_path ? `<section class="sec wrap" id="bayaran"><h2>${t('Yuran & bayaran')}</h2><div class="jer"><div class="box">
-    <div class="fees">${[...new Set((INFO.cats || []).map(c => Number(c.fee || 0)))].length > 1 ? (INFO.cats || []).map(c => `<div><span>${esc(catName(c.name))}</span><b>${RM(c.fee)}</b></div>`).join('') : `<div><span>${t('Yuran penyertaan setiap kategori')}</span><b>${RM((INFO.cats || [])[0]?.fee ?? T.entry_fee)}</b></div>`}</div>
+    ${(INFO.cats || []).some(c => c.fee_early != null || c.fee_late != null) ? `<div class="fees">${[...new Map((INFO.cats || []).map(c => [c.kind || 'singles', c])).values()].map(c => `<div><span><b>${c.kind === 'doubles' ? t('Beregu (sepasang)') : t('Perseorangan')}</b><br><small>${c.fee_early != null ? `${t('Early bird')} ${RM(c.fee_early)}${T.early_deadline ? ' (' + t('hingga') + ' ' + fd(T.early_deadline) + ')' : ''} · ` : ''}${t('Biasa')} ${RM(c.fee_base)}${c.fee_late != null ? ` · ${t('Lewat')} ${RM(c.fee_late)}${T.late_from ? ' (' + t('mulai') + ' ' + fd(T.late_from) + ')' : ''}` : ''}</small></span><b>${RM(c.fee)}</b></div>`).join('')}</div><p class="muted" style="font-size:12.5px;margin-top:6px">${t('Yuran dikira ikut tarikh pendaftaran.')}</p>` :
+    `<div class="fees">${[...new Set((INFO.cats || []).map(c => Number(c.fee || 0)))].length > 1 ? (INFO.cats || []).map(c => `<div><span>${esc(catName(c.name))}</span><b>${RM(c.fee)}</b></div>`).join('') : `<div><span>${t('Yuran penyertaan setiap kategori')}</span><b>${RM((INFO.cats || [])[0]?.fee ?? T.entry_fee)}</b></div>`}</div>`}
     <ol class="paysteps"><li>${t('Daftar dan simpan no. rujukan anda.')}</li><li>${t('Bayar ke akaun di sebelah — guna no. rujukan sebagai rujukan bayaran.')}</li><li>${t('Muat naik bukti bayaran di "Semak status & bayaran".')}</li></ol>
     ${T.registration_deadline ? `<p class="muted" style="font-size:13px;margin-top:8px">${t('Pendaftaran & bayaran ditutup {d}.', { d: fd(T.registration_deadline) })}</p>` : ''}</div>
     <div>${payBox('', null)}</div></div></section>` : ''}
@@ -128,7 +132,7 @@ function page() {
 
   <section class="sec wrap" id="peserta"><h2>${t('Portal peserta')}</h2><p class="sub">${t('Log masuk dengan No. rujukan dan No. WhatsApp penjaga untuk lihat kumpulan, jadual & keputusan, dan muat turun sijil.')}</p><div class="regbox">${playerBox()}</div></section>
   <section class="sec wrap" id="semak"><h2>${t('Semak status & bayaran')}</h2><div class="regbox">${lookup()}</div></section>
-  <footer><div class="wrap" style="display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#fff">${esc(T.name)}</b><br>${fd(T.start_date)} · ${esc(T.venue || '')}</div>
+  <footer><div class="wrap" style="display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#fff">${esc(TN)}</b><br>${fd(T.start_date)} · ${esc(T.venue || '')}</div>
     <div>${T.contact_phone ? `WhatsApp: <a href="${contact}" target="_blank" rel="noopener">${esc(T.contact_phone)}</a><br>` : ''}${T.contact_email ? `${t('E-mel')}: <a href="mailto:${esc(T.contact_email)}">${esc(T.contact_email)}</a>` : ''}</div>
     <div style="flex-basis:100%;font-size:11.5px;opacity:.7">${t('Halaman ini hanya mengira lawatan tanpa maklumat peribadi.')} ${t('No. IC penuh tidak disimpan — hanya 4 digit terakhir untuk semakan.')}</div></div></footer>`;
 }
@@ -173,6 +177,11 @@ function form() {
     <label class="f">${t('Jantina')}<select name="gender"><option value="">—</option><option value="boy" ${v.gender === 'boy' ? 'selected' : ''}>${t('Lelaki')}</option><option value="girl" ${v.gender === 'girl' ? 'selected' : ''}>${t('Perempuan')}</option></select></label>
     <label class="f">${t('Tahun lahir')}<select name="birth_year"><option value="">—</option>${years.map(y => `<option ${Number(v.birth_year) === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
     <label class="f full">${t('Kategori')}<select name="category_id"><option value="">${v.birth_year && v.gender ? (elig.length ? t('Pilih kategori yang layak') : t('Tiada kategori yang layak / kosong')) : t('Pilih tahun lahir & jantina dahulu')}</option>${elig.map(c => `<option value="${c.id}" ${v.category_id === c.id ? 'selected' : ''}>${esc(catName(c.name))} · ${RM(c.fee)}</option>`).join('')}</select></label>
+    ${cats.find(c => c.id === v.category_id)?.kind === 'doubles' ? `<div class="full" style="font-weight:800;font-size:14px;margin-top:6px">${t('Pasangan beregu')}</div>
+    <label class="f full">${t('Nama penuh pasangan (seperti dalam MyKid / IC)')}<input name="partner_name" value="${esc(v.partner_name || '')}" maxlength="120"></label>
+    <label class="f">${t('Jantina pasangan')}<select name="partner_gender"><option value="">—</option><option value="boy" ${v.partner_gender === 'boy' ? 'selected' : ''}>${t('Lelaki')}</option><option value="girl" ${v.partner_gender === 'girl' ? 'selected' : ''}>${t('Perempuan')}</option></select></label>
+    <label class="f">${t('Tahun lahir pasangan')}<select name="partner_birth_year"><option value="">—</option>${years.map(y => `<option ${Number(v.partner_birth_year) === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+    <label class="f full">${t('No. IC / MyKid pasangan (pilihan)')}<input name="partner_ic" inputmode="numeric" maxlength="14" value="${esc(v.partner_ic || '')}"></label>` : ''}
     <label class="f full">${t('Akademi / kelab / sekolah (pilihan)')}<input name="club" value="${esc(v.club || '')}" maxlength="120"></label></div>`;
   if (s === 2) body = `<div class="form-grid">
     <label class="f full">${t('Nama penjaga')}<input name="guardian_name" value="${esc(v.guardian_name || '')}" maxlength="120"></label>
@@ -180,7 +189,7 @@ function form() {
     <label class="f">${t('E-mel (untuk sijil digital)')}<input name="guardian_email" type="email" value="${esc(v.guardian_email || '')}"></label></div>`;
   if (s === 3) body = (T.shirt_sizes || []).length ? `<p class="muted" style="font-size:13px;margin-bottom:10px">${T.shirt_free && T.early_deadline ? t('Jersi percuma untuk pendaftaran yang lengkap dan dibayar penuh sebelum {d}.', { d: fd(T.early_deadline) }) + ' ' : ''}${t('Saiz muktamad selepas dihantar.')}${T.size_chart_path ? ` <a href="${pubUrl(T.size_chart_path)}" target="_blank" rel="noopener">${t('Lihat carta saiz')}</a>` : ''}</p><div class="sizes">${T.shirt_sizes.map(z => `<label><input type="radio" name="shirt_size" value="${esc(z)}" ${v.shirt_size === z ? 'checked' : ''}><span>${esc(z)}</span></label>`).join('')}</div>${sizeChart(v.shirt_size)}` : `<p class="muted">${t('Tiada jersi untuk kejohanan ini.')}</p>`;
   if (s === 4) { const c = cats.find(x => x.id === v.category_id); body = `<div class="dates">
-    <div><b>${t('Pemain')}</b><span>${esc(v.player_name)} · ${v.birth_year} · ${v.gender === 'boy' ? t('Lelaki') : t('Perempuan')}${v.ic ? ' · IC ******-**-' + esc(String(v.ic).replace(/\D/g, '').slice(-4)) : ''}</span></div><div><b>${t('Kategori')}</b><span>${esc(c?.name || '')} · ${RM(c?.fee)}</span></div>
+    <div><b>${t('Pemain')}</b><span>${esc(v.player_name)} · ${v.birth_year} · ${v.gender === 'boy' ? t('Lelaki') : t('Perempuan')}${v.ic ? ' · IC ******-**-' + esc(String(v.ic).replace(/\D/g, '').slice(-4)) : ''}</span></div>${c?.kind === 'doubles' ? `<div><b>${t('Pasangan')}</b><span>${esc(v.partner_name || '')} · ${v.partner_birth_year || ''}</span></div>` : ''}<div><b>${t('Kategori')}</b><span>${esc(catName(c?.name || ''))} · ${RM(c?.fee)}${c?.fee_tier && (c.fee_early != null || c.fee_late != null) ? ' (' + TIERL()[c.fee_tier] + ')' : ''}</span></div>
     <div><b>${t('Penjaga')}</b><span>${esc(v.guardian_name || '')} · ${esc(v.guardian_phone)}${v.guardian_email ? ' · ' + esc(v.guardian_email) : ''}</span></div>${v.shirt_size ? `<div><b>${t('Jersi')}</b><span>${esc(v.shirt_size)}</span></div>` : ''}</div>
     ${T.pay_note || T.pay_qr_path ? `<h4 style="margin:16px 0 4px;font-size:14px">${t('Bayaran selepas hantar')}</h4>${payBox('', c?.fee)}` : ''}
     <label class="consent" style="display:flex;gap:8px;margin-top:14px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${v.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label>`; }
@@ -259,7 +268,7 @@ async function openCert(P) {
   const e = P.entry, T = P.t, place = placeOf(P);
   let cfg = {}; try { cfg = (await rpc('public_cert_info')) || {}; } catch { /* abaikan */ }
   const winPlain = place && (cfg.winner_mode || 'plain') === 'plain';
-  openDoc(certDoc([{ name: e.name, cat: catName(P.cat.name), place: winPlain ? 0 : place, ref: e.ref }], { event: T.name, dates: fd(T.start_date), venue: T.venue, academy: 'Maxxima Badminton Academy',
+  openDoc(certDoc([{ name: e.name, cat: catName(P.cat.name), place: winPlain ? 0 : place, ref: e.ref }], { event: tx(T, 'name'), dates: fd(T.start_date), venue: T.venue, academy: 'Maxxima Badminton Academy',
     logo: new URL('assets/logo.png', location.href).href, cfg, imgUrl: p => (/^https?:/.test(p) ? p : `${CONFIG.SUPABASE_URL}/storage/v1/object/public/public-media/${p.split('/').map(encodeURIComponent).join('/')}`) }), `sijil-${e.ref}.html`);
 }
 async function plLogin(ref, phone, silent) {
@@ -268,7 +277,7 @@ async function plLogin(ref, phone, silent) {
   catch (err) { if (!silent) toast(err.message || String(err), true); }
 }
 
-function readForm() { const f = $('#tnf'); if (!f) return; const d = new FormData(f); for (const [k, v] of d.entries()) F[k] = k === 'birth_year' ? (v ? Number(v) : '') : v; if (f.agree) F.agree = f.agree.checked; }
+function readForm() { const f = $('#tnf'); if (!f) return; const d = new FormData(f); for (const [k, v] of d.entries()) F[k] = k === 'birth_year' || k === 'partner_birth_year' ? (v ? Number(v) : '') : v; if (f.agree) F.agree = f.agree.checked; }
 function render() {
   $('#reg').innerHTML = page();
   clearInterval(render._cd); if ($('#cd')) render._cd = setInterval(() => { const el = $('#cd'); if (!el) return; const T = INFO.t, ms = new Date(T.registration_deadline + 'T23:59:59+08:00') - Date.now(); if (ms <= 0) return; const v = [Math.floor(ms / 864e5), Math.floor(ms % 864e5 / 36e5), Math.floor(ms % 36e5 / 6e4)]; el.querySelectorAll('b').forEach((b, i) => { b.textContent = v[i]; }); }, 30000);
@@ -278,12 +287,13 @@ function render() {
   const f = $('#tnf');
   if (f) {
     f.querySelectorAll('input[name=shirt_size]').forEach(x => x.addEventListener('change', () => { readForm(); const c = f.querySelector('.szc'); if (c) c.outerHTML = sizeChart(F.shirt_size); }));
-    f.querySelectorAll('select[name=birth_year],select[name=gender]').forEach(x => x.addEventListener('change', () => { readForm(); render(); $('#tnf').scrollIntoView({ block: 'center' }); }));
+    f.querySelectorAll('select[name=birth_year],select[name=gender],select[name=category_id]').forEach(x => x.addEventListener('change', () => { readForm(); render(); $('#tnf').scrollIntoView({ block: 'center' }); }));
     f.querySelector('input[name=ic]')?.addEventListener('change', e => { const d = e.target.value.replace(/\D/g, ''); if (d.length === 12) { const yy = Number(d.slice(0, 2)), y = (yy > (new Date().getFullYear() % 100) ? 1900 : 2000) + yy; readForm(); F.ic = d; F.birth_year = y; if (!F.gender) F.gender = Number(d.slice(-1)) % 2 ? 'boy' : 'girl'; render(); } });
     f.querySelector('[data-back]')?.addEventListener('click', () => { readForm(); F.step--; render(); $('#daftar').scrollIntoView(); });
     f.addEventListener('submit', async e => {
       e.preventDefault(); readForm();
       if (F.step === 1 && (!String(F.player_name || '').trim() || !F.birth_year || !F.gender || !F.category_id)) return toast(t('Lengkapkan nama, tahun lahir, jantina dan kategori.'), true);
+      if (F.step === 1 && INFO.cats.find(c => c.id === F.category_id)?.kind === 'doubles' && (!String(F.partner_name || '').trim() || !F.partner_birth_year || !F.partner_gender)) return toast(t('Lengkapkan nama, jantina dan tahun lahir pasangan.'), true);
       if (F.step === 1 && F.ic) { const d = String(F.ic).replace(/\D/g, ''); if (d.length !== 12) return toast(t('No. IC / MyKid mesti 12 digit.'), true); if (Number(d.slice(0, 2)) !== Number(F.birth_year) % 100) return toast(t('Tahun lahir tidak sepadan dengan No. IC / MyKid.'), true); }
       if (F.step === 2 && String(F.guardian_phone || '').replace(/\D/g, '').length < 9) return toast(t('Isi no. WhatsApp penjaga yang sah.'), true);
       if (F.step === 3 && (INFO.t.shirt_sizes || []).length && !F.shirt_size) return toast(t('Pilih saiz jersi.'), true);
@@ -291,7 +301,7 @@ function render() {
       if (!F.agree) return toast(t('Sila tanda pengesahan.'), true);
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       try {
-        const r = await rpc('public_tn_register', { p_slug: slug, p: { player_name: F.player_name, ic: F.ic, birth_year: F.birth_year, gender: F.gender, category_id: F.category_id, club: F.club, guardian_name: F.guardian_name, guardian_phone: F.guardian_phone, guardian_email: F.guardian_email, shirt_size: F.shirt_size } });
+        const r = await rpc('public_tn_register', { p_slug: slug, p: { player_name: F.player_name, ic: F.ic, birth_year: F.birth_year, gender: F.gender, category_id: F.category_id, club: F.club, guardian_name: F.guardian_name, guardian_phone: F.guardian_phone, guardian_email: F.guardian_email, shirt_size: F.shirt_size, partner_name: F.partner_name, partner_gender: F.partner_gender, partner_birth_year: F.partner_birth_year, partner_ic: F.partner_ic } });
         F = { step: 1, done: { ...r, group_link: r.group_link || INFO.t.group_link } }; LOOK = null; INFO = await rpc('public_tn_info', { p_slug: slug }); render(); $('#daftar').scrollIntoView();
       } catch (err) { toast(err.message || String(err), true); btn.disabled = false; }
     });
@@ -343,7 +353,9 @@ function demoRpc(fn, a) {
   try {
     if (!demo) { const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'); client = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: false } }); }
     INFO = await rpc('public_tn_info', { p_slug: slug });
-    if (INFO?.ok) { document.title = INFO.t.name; track('view'); try { RES = await rpc('public_tn_results', { p_slug: slug }); } catch { RES = null; }
+    if (INFO?.ok) { let chosen = false; try { chosen = !!localStorage.getItem('mx_lang') || !!new URLSearchParams(location.search).get('lang'); } catch { /* abaikan */ }
+      if (!chosen && INFO.t.default_lang) { setLang(INFO.t.default_lang); try { localStorage.removeItem('mx_lang'); } catch { /* abaikan */ } }
+      document.title = tx(INFO.t, 'name'); track('view'); try { RES = await rpc('public_tn_results', { p_slug: slug }); } catch { RES = null; }
       try { FEED = (await rpc('public_tn_recent', { p_slug: slug })) || []; } catch { FEED = []; }
       try { const sv = JSON.parse(sessionStorage.getItem('tn_pl') || 'null'); if (sv) await plLogin(sv.ref, sv.phone, true); } catch { /* abaikan */ } }
     render(); startFeed();
