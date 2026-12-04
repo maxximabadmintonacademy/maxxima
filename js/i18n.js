@@ -510,6 +510,10 @@ const D = {
   "Permintaan kecemasan dihantar. Admin akan semak.": ["Emergency request sent. Admin will review.", "紧急请求已提交，管理员将审核。"],
 
   "Tempah": ["Book", "预订"],
+  "— Pilih slot baharu —": ["— Choose a new slot —", "— 选择新时段 —"],
+  "<b>Kelas tetap</b> = slot mingguan anak (tak perlu tempah). Tekan <b>Ubah / Batal</b> untuk tukar ke slot lain atau batal sesi. Batal sekurang-kurangnya {h} jam sebelum kelas supaya sesi tidak ditolak.": ["<b>Fixed class</b> = your child's weekly slot (no booking needed). Tap <b>Change / Cancel</b> to move to another slot or cancel. Cancel at least {h} hours before class so the session is not deducted.", "<b>固定班</b> = 孩子每周的固定时段（无需预约）。点击<b>更改 / 取消</b>可换到其他时段或取消。请至少在上课前 {h} 小时取消，以免扣除课时。"],
+  "Tempahan ini baru dibuat / hasil reschedule — boleh dibatalkan tanpa caj. Jika ia reschedule, slot asal dipulihkan.": ["This booking was just made / came from a reschedule — it can be cancelled free of charge. If it was a reschedule, the original slot is restored.", "此预约刚刚建立/来自改期——可免费取消。如为改期，将恢复原时段。"],
+  "Reschedule dibatalkan. Slot asal dipulihkan.": ["Reschedule cancelled. Original slot restored.", "已取消改期，原时段已恢复。"],
   "Memuatkan slot…": ["Loading slots…", "正在加载时段…"],
   "Semua lokasi": ["All locations", "所有地点"],
   "Semua program": ["All programmes", "所有课程"],
