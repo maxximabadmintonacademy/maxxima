@@ -2,7 +2,7 @@
 import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove } from '../data.js';
 import { ic, esc, F, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, hm, todayISO, addDays, parseISO, iso, fmtShort, monthKey, monthLabel, DAYS, LABEL, barColor, $, waLink } from '../ui.js';
-import { T, byId, venueName, progName, staffName, studentName, progColor, enrolledIn, classLabel, attRate, activeStudents, livePackages, pkgRemaining } from './helpers.js';
+import { T, byId, venueName, progName, staffName, studentName, progColor, enrolledIn, bookedIn, seatCount, activeEnrolledIds, classLabel, attRate, activeStudents, livePackages, pkgRemaining } from './helpers.js';
 import { ageGroups, langWarn, langGap, langName, calItems, sTime, sCoach, sCourt, groupsOf, rosterOf, syncCoCoaches, coachIds, trialsOf } from './sessions.js';
 import { msgTrialCancel } from './messages.js';
 
@@ -29,7 +29,8 @@ VIEWS.jadual = () => {
   const persNames = c => { const ids = new Set(enrolledIn(c.id).map(e => e.student_id)); T('class_sessions').filter(s => s.class_id === c.id && s.session_date >= t0 && s.session_date <= t14).forEach(s => T('attendance').filter(a => a.session_id === s.id).forEach(a => ids.add(a.student_id))); return [...ids].map(studentName); };
   const persActive = c => !c.active && byId('programmes', c.programme_id)?.kind === 'personal' && T('class_sessions').some(s => s.class_id === c.id && s.status !== 'cancelled' && s.session_date >= t0 && s.session_date <= t14);
   const classes = T('classes').filter(c => c.active && (!vf || c.venue_id === vf));
-  const seats = classes.reduce((t, c) => t + enrolledIn(c.id).length, 0), cap = classes.reduce((t, c) => t + c.capacity, 0);
+  const nextOn = wd => addDays(t0, (wd - today + 7) % 7);
+  const seats = classes.reduce((t, c) => t + seatCount(c.id, nextOn(c.weekday)), 0), cap = classes.reduce((t, c) => t + c.capacity, 0);
   return `
   ${pageHead('Jadual Kelas', `${classes.length} kelas seminggu · penggunaan kapasiti ${cap ? Math.round(seats / cap * 100) : 0}%`, `<a class="btn" href="#kalendar">${ic('calendar', 'sm')} Kalendar Sesi</a><button class="btn primary" data-action="class-add">${ic('plus', 'sm')} Tambah Kelas</button>`)}
   <div class="toolbar card" style="margin-bottom:14px;border-radius:var(--radius)">
@@ -44,7 +45,7 @@ VIEWS.jadual = () => {
     const cs = classes.filter(c => c.active && c.weekday === d).sort((a, b) => a.start_time.localeCompare(b.start_time));
     return `<div class="day-col ${d === today ? 'today' : ''}">
       <div class="day-head"><b>${DAYS[d]}</b>${d === today ? '<span class="tag">Hari ini</span>' : `<span class="muted" style="font-size:11.5px">${cs.length} kelas</span>`}</div>
-      <div class="day-body">${[...cs.map(c => ({ c, t: hm(c.start_time) })), ...pSlots.map(x => ({ c: x.c, x, t: sTime(x.s, x.c)[0] }))].sort((a, b) => a.t.localeCompare(b.t)).map(({ c, x }) => { const n = enrolledIn(c.id).length; if (x) { const [a, b] = sTime(x.s, x.c), dates = pers.filter(y => y.c.id === c.id && sTime(y.s, y.c).join('-') === [a, b].join('-')).map(y => fmtShort(y.date)); return `
+      <div class="day-body">${[...cs.map(c => ({ c, t: hm(c.start_time) })), ...pSlots.map(x => ({ c: x.c, x, t: sTime(x.s, x.c)[0] }))].sort((a, b) => a.t.localeCompare(b.t)).map(({ c, x }) => { const nd = nextOn(c.weekday), nb = bookedIn(c.id, nd).length, n = activeEnrolledIds(c.id).length + nb; if (x) { const [a, b] = sTime(x.s, x.c), dates = pers.filter(y => y.c.id === c.id && sTime(y.s, y.c).join('-') === [a, b].join('-')).map(y => fmtShort(y.date)); return `
         <button class="slot" data-action="sess-open" data-id="${x.s.id}" style="border-left-color:${progColor(c.programme_id)};border-left-style:dashed">
           <b>${a}–${b}</b>
           <div style="font-weight:600">${esc(c.title || persNames(c).join(', ') || progName(c.programme_id))}</div>
@@ -57,7 +58,7 @@ VIEWS.jadual = () => {
           <div class="meta">${c.title ? esc(progName(c.programme_id)) + ' · ' : ''}${esc([c.coach_id, ...(c.extra_coach_ids || [])].filter(Boolean).map(staffName).join(', ') || 'tiada coach')}</div>
           ${(c.categories || []).length ? `<div class="meta">${c.categories.map(esc).join(' · ')}</div>` : ''}
           ${!c.coach_id || !c.court ? `<div class="warnline">${ic('alert', 'sm')} ${[!c.coach_id && 'tiada coach', !c.court && 'tiada court'].filter(Boolean).join(' · ')}</div>` : langGap(c.coach_id, c.venue_id).length ? `<div class="warnline">${ic('alert', 'sm')} bahasa coach</div>` : ''}
-          <div class="meta">${vf ? '' : esc(venueName(c.venue_id)) + '<br>'}${esc(c.court || '')} · <span style="color:${n >= c.capacity ? 'var(--warn)' : 'inherit'};font-weight:600">${n}/${c.capacity}</span></div>
+          <div class="meta">${vf ? '' : esc(venueName(c.venue_id)) + '<br>'}${esc(c.court || '')} · <span style="color:${n >= c.capacity ? 'var(--warn)' : 'inherit'};font-weight:600">${n}/${c.capacity}</span>${nb ? ` <span class="muted">(${nb} tempahan ${fmtShort(nd)})</span>` : ''}</div>
         </button>`; }).join('') || '<div class="muted" style="font-size:12px;padding:6px">Tiada kelas</div>'}</div>
     </div>`; }).join('')}</div>`;
 };
@@ -137,6 +138,9 @@ Object.assign(ACTIONS, {
       body: `<div class="muted" style="margin-bottom:14px">${esc(classLabel(c))}<br>${esc(staffName(c.coach_id))}${c.court ? ' · ' + esc(c.court) : ''}</div>
       <h4 style="font-size:13.5px;margin-bottom:6px">Pelajar (${roster.length}/${c.capacity})</h4>
       <ul class="list" style="margin:0 -20px">${roster.map(e => { const s = byId('students', e.student_id); return s ? `<li class="list-item" style="padding:9px 20px">${avatar(s.full_name)}<div class="li-main"><div class="li-title">${esc(s.full_name)}</div><div class="li-sub">${esc(s.guardian_name || '')}${hasPkgFor(s.id, c) ? '' : ' <span class="badge b-warn">tiada pakej</span>'}</div></div>${hasPkgFor(s.id, c) ? '' : `<button type="button" class="btn sm" data-action="class-sell" data-id="${s.id}|${id}" title="Jual pakej & keluarkan invois">Jual pakej</button>`}<button type="button" class="btn sm" data-action="class-unenrol" data-id="${e.id}|${id}" title="Keluarkan daripada kelas">${ic('x', 'sm')}</button></li>` : ''; }).join('') || '<li class="empty">Belum ada pelajar.</li>'}</ul>
+      ${(() => { const t0 = todayISO(), rows = [];
+        for (let k = 0; k <= 14; k++) { const d = addDays(t0, k); if (parseISO(d).getDay() !== c.weekday) continue; const b = bookedIn(c.id, d); rows.push(`<li class="list-item" style="padding:8px 20px;align-items:flex-start"><div class="time-pill" style="min-width:64px">${fmtShort(d)}</div><div class="li-main"><div class="li-title">${b.length ? b.map(studentName).map(esc).join(', ') : '<span class="muted">Tiada tempahan</span>'}</div><div class="li-sub">${activeEnrolledIds(c.id).length} tetap + ${b.length} tempahan = ${seatCount(c.id, d)}/${c.capacity}</div></div></li>`); }
+        return `<h4 style="font-size:13.5px;margin:16px 0 6px">Tempahan ibu bapa (14 hari)</h4><ul class="list" style="margin:0 -20px">${rows.join('') || '<li class="empty">Tiada sesi dalam 14 hari.</li>'}</ul>`; })()}
       ${roster.length < c.capacity ? `<div style="margin-top:12px"><div class="muted" style="font-size:12.5px;margin-bottom:6px">Tambah pelajar · ${rel.length} pelajar ${esc(progName(c.programme_id))} di ${esc(venueName(c.venue_id))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="enrolQ" type="search" placeholder="Taip nama…" autocomplete="off" style="flex:1;min-width:140px"><label class="field grow" style="flex:2;min-width:200px"><select id="enrolSel"></select></label><button type="button" class="btn primary" data-action="class-enrol" data-id="${id}">Tambah</button></div><label class="check-row" style="margin-top:6px"><input type="checkbox" id="enrolAll"><span>Tunjuk semua pelajar aktif (${addable.length})</span></label></div>` : '<div class="badge b-warn" style="margin-top:12px">Kelas penuh</div>'}
       <div class="actions" style="margin-top:18px"><button type="button" class="btn" data-action="class-edit" data-id="${id}">${ic('edit', 'sm')} Edit kelas</button><button type="button" class="btn danger-o" data-action="class-del" data-id="${id}">${ic('trash', 'sm')} Padam</button></div>`,
     });

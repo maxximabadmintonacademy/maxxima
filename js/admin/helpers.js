@@ -54,6 +54,16 @@ export function attRate(studentId, days = 60) {
 
 export const classLabel = c => `${DAYS[c.weekday]} ${hm(c.start_time)}–${hm(c.end_time)} · ${progName(c.programme_id)} · ${venueName(c.venue_id)}`;
 export const enrolledIn = classId => T('class_enrolments').filter(e => e.class_id === classId);
+/* Tempahan fleksibel: pelajar BUKAN tetap yang ditempah/direkod pada tarikh itu (kecuali dimaafkan / batal) */
+const NOT_COMING = new Set(['excused', 'late_cancel', 'cancelled']);
+export const activeEnrolledIds = classId => enrolledIn(classId).map(e => e.student_id).filter(id => T('students').find(x => x.id === id)?.status === 'active');
+export function bookedIn(classId, date) {
+  const enr = new Set(enrolledIn(classId).map(e => e.student_id));
+  const sids = new Set(T('class_sessions').filter(x => x.class_id === classId && x.session_date === date && x.status !== 'cancelled').map(x => x.id));
+  return [...new Set(T('attendance').filter(a => sids.has(a.session_id) && !enr.has(a.student_id) && !NOT_COMING.has(a.status)).map(a => a.student_id))];
+}
+/** Bilangan pelajar untuk satu sesi: pelajar tetap aktif + tempahan fleksibel. */
+export const seatCount = (classId, date) => activeEnrolledIds(classId).length + bookedIn(classId, date).length;
 export const classHours = c => { const [a, b] = [c.start_time, c.end_time].map(t => { const [h, m] = String(t).split(':'); return +h + (+m || 0) / 60; }); return b - a; };
 export function ageOf(birth) {
   if (!birth) return null;

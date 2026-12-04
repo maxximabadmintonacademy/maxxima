@@ -2,7 +2,7 @@ import { VIEWS, ACTIONS } from '../registry.js';
 import { unschedCard } from './student-quick.js';
 import { S } from '../data.js';
 import { ic, esc, RM, sum, badge, avatar, DAYS, MONTHS, hm, todayISO, addDays, monthKey, monthLabel, fmtShort, pageHead } from '../ui.js';
-import { creditOf, dueOf, T, byId, venueName, progName, staffName, invStatus, tasks, studentName, progColor, enrolledIn, lowPackages, pkgRemaining, expiringPackages, pendingPayments } from './helpers.js';
+import { creditOf, dueOf, T, byId, venueName, progName, staffName, invStatus, tasks, studentName, progColor, enrolledIn, seatCount, bookedIn, lowPackages, pkgRemaining, expiringPackages, pendingPayments } from './helpers.js';
 
 VIEWS.dashboard = () => {
   const now = new Date(), h = now.getHours(), today = todayISO(), mk = monthKey(today);
@@ -72,12 +72,12 @@ VIEWS.dashboard = () => {
     <div class="card">
       <div class="card-head"><div><h3>Kelas Hari Ini</h3><div class="sub">${todayClasses.length} sesi${sessions.length ? '' : ' (mengikut jadual mingguan — sesi belum dijana)'}</div></div><a href="#jadual" class="btn sm ghost">Jadual penuh ${ic('arrow', 'sm')}</a></div>
       ${todayClasses.length ? `<ul class="list">${todayClasses.map(({ c, s }) => {
-        const n = enrolledIn(c.id).length, coach = staffName(s?.coach_id || c.coach_id);
+        const n = seatCount(c.id, todayISO()), nb = bookedIn(c.id, todayISO()).length, coach = staffName(s?.coach_id || c.coach_id);
         return `<li class="list-item">
           <div class="time-pill">${hm(c.start_time)}<small>${hm(c.end_time)}</small></div>
           <span class="lv-stripe" style="background:${progColor(c.programme_id)}"></span>
           <div class="li-main"><div class="li-title">${esc(progName(c.programme_id))}</div><div class="li-sub">${esc(coach)} · ${esc(venueName(c.venue_id))}${c.court ? ' · ' + esc(c.court) : ''}</div></div>
-          <div style="width:96px"><div class="li-sub" style="text-align:right;margin-bottom:4px"><b style="color:var(--ink)">${n}</b>/${c.capacity}</div><div class="bar"><span style="width:${Math.min(100, Math.round(n / c.capacity * 100))}%;background:${n >= c.capacity ? 'var(--warn)' : 'var(--brand)'}"></span></div></div>
+          <div style="width:96px"><div class="li-sub" style="text-align:right;margin-bottom:4px"><b style="color:var(--ink)">${n}</b>/${c.capacity}${nb ? `<br><span style="font-size:11px">${nb} tempahan</span>` : ''}</div><div class="bar"><span style="width:${Math.min(100, Math.round(n / c.capacity * 100))}%;background:${n >= c.capacity ? 'var(--warn)' : 'var(--brand)'}"></span></div></div>
           ${s && s.status !== 'scheduled' ? badge(s.status) : ''}
         </li>`; }).join('')}</ul>` : `<div class="empty">Tiada kelas hari ini.</div>`}
     </div>
