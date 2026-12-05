@@ -22,6 +22,8 @@ export const sCourt = (s, c) => s?.court || c?.court || null;
 /** Lokasi sesi: lokasi sementara sesi (jika ada) atau lokasi kelas. */
 export const sVenue = (s, c) => s?.venue_id || c?.venue_id || null;
 export const groupsOf = sid => T('session_groups').filter(g => g.session_id === sid);
+/** Kumpulan sesi: jika admin cipta kumpulan sendiri untuk sesi ini (cth. Kumpulan A/B/C), guna itu sahaja — kategori umur kelas mingguan (U8/U12/U17) disembunyikan. */
+export const sessCats = (s, c) => { const base = c?.categories || []; const own = s?.id ? groupsOf(s.id).filter(g => !/^coach \d+$/i.test(g.category || '')).map(g => g.category) : []; return own.length && own.some(k => !base.includes(k)) ? own : base; };
 const toMin = x => { const [h, m] = String(x || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 export const sHours = (s, c) => { const [a, b] = sTime(s, c); return Math.max((toMin(b) - toMin(a)) / 60, 0); };
 
@@ -45,12 +47,12 @@ export function rosterOf(s, c) {
 export function catFor(st, s, c) {
   const a = T('attendance').find(x => x.session_id === s?.id && x.student_id === st.id);
   if (a?.category) return a.category;
-  const cat = ageCat(st, s?.session_date) || NO_CAT, list = c?.categories || [];
+  const cat = ageCat(st, s?.session_date) || NO_CAT, list = sessCats(s, c);
   if (!list.length || list.includes(cat)) return cat;
   return list.find(x => x !== NO_CAT && ageGroups().findIndex(g => g.code === x) > ageGroups().findIndex(g => g.code === cat)) || list[list.length - 1];
 }
 export function byCategory(s, c) {
-  const out = new Map(); (c?.categories || []).forEach(k => out.set(k, []));
+  const out = new Map(); sessCats(s, c).forEach(k => out.set(k, []));
   rosterOf(s, c).forEach(st => { const k = catFor(st, s, c); if (!out.has(k)) out.set(k, []); out.get(k).push(st); });
   return out;
 }
@@ -71,7 +73,7 @@ function trialBox(s, c) {
 /** Amaran sesi kumpulan: coach / court belum ditetapkan. */
 export function sessionAlerts(s, c) {
   if (!c || isPersonal(c) || s?.status === 'cancelled') return [];
-  const out = [], cats = c.categories || [];
+  const out = [], cats = sessCats(s, c);
   if (cats.length && s) {
     const gs = groupsOf(s.id);
     for (const [k, list] of byCategory(s, c)) {
@@ -174,7 +176,7 @@ export function openSession(sid) {
     const a = T('attendance').find(x => x.session_id === s.id && x.student_id === st.id);
     return `<li class="list-item" style="padding:8px 4px;flex-wrap:wrap">${photoAvatar(st.full_name, st.photo_path, { priv: true })}<div class="li-main"><div class="li-title">${esc(st.full_name)} ${a?.status === 'booked' ? '<span class="badge b-info">ditempah</span>' : ''}${st.birth_date ? ` <span class="muted" style="font-size:11.5px">${ageOn(st.birth_date, s.session_date)} thn</span>` : ''}</div>${st.medical_notes ? `<div class="li-sub" style="color:var(--bad)">⚕ ${esc(st.medical_notes)}</div>` : ''}${pkgLine(st.id, a)}</div>
       ${personal && !isCoach() ? `<input class="date-input" style="width:70px" type="number" step="0.25" min="0" title="Jam" placeholder="${sHours(s, c)}" value="${a?.hours ?? ''}" data-on-change="sp-hours" data-key="${s.id}|${st.id}">` : ''}
-      ${multi ? `<select class="att-select" title="Pindah ke kumpulan lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}">${[...new Set([...(c.categories || []), ...ageGroups().map(g => g.code)])].map(k => { const g = gs.find(x => x.category === k); return `<option value="${esc(k)}" ${catFor(st, s, c) === k ? 'selected' : ''}>${esc(k)}${g?.coach_id && g.coach_id !== sc ? ' · ' + esc(staffName(g.coach_id).split(' ')[0]) : ''}</option>`; }).join('')}</select>` : ''}
+      ${multi ? `<select class="att-select" title="Pindah ke kumpulan lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}">${[...new Set([...sessCats(s, c), ...(sessCats(s, c) === (c.categories || []) ? ageGroups().map(g => g.code) : [])])].map(k => { const g = gs.find(x => x.category === k); return `<option value="${esc(k)}" ${catFor(st, s, c) === k ? 'selected' : ''}>${esc(k)}${g?.coach_id && g.coach_id !== sc ? ' · ' + esc(staffName(g.coach_id).split(' ')[0]) : ''}</option>`; }).join('')}</select>` : ''}
       ${coMode ? `<select class="att-select" title="Pindah ke coach lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}"><option value="">— Pilih coach —</option>${coG.map(g => `<option value="${esc(g.category)}" ${coOf(st) === g.category ? 'selected' : ''}>${esc(staffName(g.coach_id))}</option>`).join('')}</select>` : ''}
       <select class="att-select ${a ? 'a-' + a.status : ''}" data-on-change="sp-att" data-key="${s.id}|${st.id}"><option value="">${a?.status === 'booked' ? 'ditempah — belum direkod' : '— belum direkod —'}</option>${ATT_OPTS.map(o => `<option value="${o}" ${a?.status === o ? 'selected' : ''}>${LABEL[o]}</option>`).join('')}</select>${isCoach() ? '' : `<button type="button" class="sp-x" data-action="sp-rm" data-id="${s.id}|${st.id}" title="Keluarkan ${esc(st.full_name)} dari sesi">✕</button>`}</li>`;
   };
