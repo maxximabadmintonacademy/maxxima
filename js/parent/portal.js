@@ -38,6 +38,19 @@ const when = (date, c) => {   // masa ikut SESI (jika dipinda), bukan templat ke
   return `${DAYS[new Date(date + 'T00:00:00').getDay()]}, ${fmtShort(date)}${c && a ? ' · ' + a + '–' + b : ''}`;
 };
 const where = (c, s) => c ? `${progName(c.programme_id)} · ${venueName(s?.venue_id || c.venue_id)}${s?.venue_id && s.venue_id !== c.venue_id ? ' (' + t('lokasi sementara') + ')' : ''}` : '';
+// A court belongs to this dated session and, if split, to this child's saved group.
+const sessionDetails = (date, c, s, rec) => {
+  const timed = { start_time: s?.start_time || c?.start_time, end_time: s?.end_time || c?.end_time };
+  const groups = s?.id ? T('session_groups').filter(g => g.session_id === s.id) : [];
+  const group = rec?.session_id === s?.id && rec?.category
+    ? groups.find(g => g.category === rec.category) : undefined;
+  const sessionCourt = s?.court;
+  // Do not guess a group from age or show a weekly court after a one-off change.
+  const split = groups.some(g => g.court && g.court !== sessionCourt);
+  const court = !s?.id || s.status === 'cancelled' ? null
+    : group ? (group.court || sessionCourt) : split ? null : sessionCourt;
+  return { time: when(date, timed), location: [where(c, s), court ? t('Gelanggang: {court}', { court }) : ''].filter(Boolean).join(' · ') };
+};
 const unread = () => T('notifications').filter(n => !n.read_at);
 
 /* ===================================================================== SHELL */
@@ -81,7 +94,7 @@ export async function enterParent() {
   $('#view').innerHTML = `<div class="boot">${t('Memuatkan data anak anda…')}</div>`;
   try { await loadParent(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); if (!UI.ob) liveRender(render); });
-  subscribeTables(['announcements', 'invoices', 'payments', 'booking_requests', 'attendance', 'class_sessions', 'student_packages', 'progress_records', 'class_offers',
+  subscribeTables(['announcements', 'invoices', 'payments', 'booking_requests', 'attendance', 'class_sessions', 'session_groups', 'student_packages', 'progress_records', 'class_offers',
     'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { if (UI.ob) return; liveRender(render); if (!UI.ob) setTimeout(() => showAnnPopup(t), 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   if (needsOnboard()) { UI.ob = S.profile.must_change_pw ? 1 : 2; }
@@ -145,8 +158,8 @@ PV.utama = () => {
     <div class="actions"><button class="btn sm primary" data-action="p-pay" data-id="${i.id}">${t('Bayar')}</button></div></li>`).join('')}</ul></div>` : ''}
   ${fbPrompt()}
   ${toConfirm.length ? `<div class="card card-pad mb" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${t('{n} kehadiran menunggu pengesahan anda', { n: toConfirm.length })}</b><div class="muted" style="font-size:13px">${t('Sahkan anak benar-benar hadir.')}</div></div><a class="btn sm primary" href="#jadual">${t('Semak')}</a></div>` : ''}
-  ${ks.map(k => { const ps = activePkgs(k.id), ses = nextSessions(k.id).find(u => !u.off); return `<div class="card card-pad mb">
-    <div class="cell-person" style="margin-bottom:12px">${avatar(k.full_name)}<div><b>${esc(k.full_name)}</b><span>${esc([progName(k.programme_id), venueName(k.venue_id)].filter(x => x && x !== '—').join(' · '))}</span></div></div>
+  ${ks.map(k => { const ps = activePkgs(k.id), ses = nextSessions(k.id).find(u => !u.off), details = ses && sessionDetails(ses.date, ses.c, ses.s, ses.rec); return `<div class="card card-pad mb">
+    <div class="cell-person" style="margin-bottom:12px">${avatar(k.full_name)}<div><b>${esc(k.full_name)}</b><span>${esc([progName(k.programme_id), details ? '' : venueName(k.venue_id)].filter(x => x && x !== '—').join(' · '))}</span></div></div>
     ${T('student_packages').filter(p => p.student_id === k.id && ['active', 'pending'].includes(p.status) && !p.mode_set_at && (byId('packages', p.package_id)?.mode_policy || 'choose') !== 'flexible' && byId('programmes', p.programme_id)?.kind !== 'personal').map(p => `<div class="hint warn" style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span>${t('Pilih cara latihan untuk {p}: jadual tetap atau fleksibel.', { p: esc(tr(p.name)) })}</span><button class="btn sm primary" data-action="p-mode" data-id="${p.id}">${t('Pilih')}</button></div>`).join('')}
     ${ps.length ? ps.map(p => { const rem = pkgRemaining(p), pct = Math.round(rem / p.sessions_total * 100); return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${esc(tr(p.name))}</b><span class="num"><b>${rem}</b> / ${p.sessions_total} ${t('sesi')}</span></div>
       <div class="bar lg" style="margin-top:6px"><span style="width:${pct}%;background:${rem <= 1 ? 'var(--bad)' : 'var(--ok)'}"></span></div>
@@ -156,7 +169,7 @@ PV.utama = () => {
       : `<div class="muted" style="font-size:13px;margin-bottom:10px">${t('Tiada pakej aktif')}${T('student_packages').some(p => p.student_id === k.id && p.status === 'pending') ? ' · ' + t('menunggu bayaran') : ''}.</div>`}
     ${T('student_packages').filter(p => p.student_id === k.id && p.status === 'pending' && T('attendance').some(a => a.student_id === k.id && !a.student_package_id && ['present', 'late', 'absent', 'late_cancel'].includes(a.status) && (a.session_date || '') >= '2026-01-01' && !String(a.review_note || '').startsWith('[Sembunyi]'))).map(p => `<div class="hint" style="margin-bottom:10px;font-size:12.5px">${t('{p} belum dibayar tetapi anak sudah hadir sesi.', { p: esc(tr(p.name)) })} ${pkgReqLine(p, true)}</div>`).join('')}
     ${(() => { const old = T('student_packages').filter(p => p.student_id === k.id && ['completed', 'expired'].includes(p.status) && !((p.starts_on || p.expires_on || '9') < '2026-01-01')).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))); return old.length ? `<details style="margin-bottom:10px;font-size:13px"><summary style="cursor:pointer;color:var(--brand)">${t('Pakej lama')} (${old.length})</summary><div style="margin-top:6px">${old.map(p => `<button type="button" class="btn sm" style="margin:0 6px 6px 0" data-action="pkg-usage" data-id="${p.id}">${esc(tr(p.name))} · ${p.sessions_used}/${p.sessions_total}</button>`).join('')}</div></details>` : ''; })()}
-    <div style="font-size:13px;display:flex;gap:8px;align-items:center">${ic('calendar', 'sm')}${ses ? `<span><b>${t('Sesi seterusnya:')}</b> ${when(ses.date, ses.c)}</span>` : `<span class="muted">${t('Tiada sesi akan datang dijadualkan.')}</span>`}</div></div>`; }).join('')}`;
+    <div style="font-size:13px;display:flex;gap:8px;align-items:center">${ic('calendar', 'sm')}${ses ? `<span><b>${t('Sesi seterusnya:')}</b> ${details.time}<br><span class="muted">${esc(details.location)}</span></span>` : `<span class="muted">${t('Tiada sesi akan datang dijadualkan.')}</span>`}</div></div>`; }).join('')}`;
 };
 
 /* sesi akan datang untuk seorang anak: kelas berdaftar + tempahan */
@@ -350,7 +363,7 @@ PV.jadual = () => {
   return `${head(t('Jadual'), t('Sesi akan datang, tempahan dan sejarah kehadiran'))}${kidTabs()}
   <div class="card mb"><div class="card-head"><div><h3>${t('Sesi akan datang')} — ${esc(k.full_name)}</h3><div class="sub">${t('30 hari seterusnya')}</div></div></div>
    <div class="muted" style="font-size:12.5px;padding:0 20px 10px">${t('<b>Kelas tetap</b> = slot mingguan anak (tak perlu tempah). Tekan <b>Ubah / Batal</b> untuk tukar ke slot lain atau batal sesi. Batal sekurang-kurangnya {h} jam sebelum kelas supaya sesi tidak ditolak.', { h: hrs })}</div>
-   ${up.length ? `<ul class="list">${up.map(u => { const pr = pendingReq(k.id, u.c.id, u.date); return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main" style="flex:1 1 100%"><div class="li-title" style="white-space:normal">${when(u.date, u.s?.start_time ? { start_time: u.s.start_time, end_time: u.s.end_time || u.c.end_time } : u.c)}</div><div class="li-sub">${esc(where(u.c, u.s))}${u.rec?.note && /Reschedule/.test(u.rec.note) ? ' · ' + esc(u.rec.note) : ''}</div></div>
+   ${up.length ? `<ul class="list">${up.map(u => { const pr = pendingReq(k.id, u.c.id, u.date), details = sessionDetails(u.date, u.c, u.s, u.rec); return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main" style="flex:1 1 100%"><div class="li-title" style="white-space:normal">${details.time}</div><div class="li-sub">${esc(details.location)}${u.rec?.note && /Reschedule/.test(u.rec.note) ? ' · ' + esc(u.rec.note) : ''}</div></div>
      <div class="actions">${u.off ? `<span class="badge b-muted">${u.s?.status === 'cancelled' ? t('Dibatalkan') : esc(tr(LABEL[u.rec?.status] || ''))}</span>` : `${u.booking ? `<span class="badge b-info">${t('Ditempah')}</span>` : isPersonalC(u.c) ? `<span class="badge b-purple">${t('Personal')}</span>` : `<span class="badge b-muted">${t('Kelas tetap')}</span>`}
        ${pr ? `<span class="badge b-warn">${t('Permintaan disemak admin')}</span>` : hoursLeft(u.c, u.date, u.s) > 0 ? `<button class="btn sm" data-action="p-change" data-id="${k.id}|${u.c.id}|${u.date}">${t('Ubah / Batal')}</button>` : ''}`}</div></li>`; }).join('')}</ul>` : `<div class="empty">${t('Tiada sesi dijadualkan dalam 30 hari ini.')}</div>`}</div>
   ${fp ? `<div class="card mb"><div class="card-head"><div><h3>${t('Tempah sesi')}</h3><div class="sub">${t('Pakej fleksibel anda: baki <b>{n}</b> sesi', { n: pkgRemaining(fp) })}${fp.expires_on ? ' · ' + t('sah hingga {d}', { d: fmtDate(fp.expires_on) }) : ''}. ${t('Pembatalan perlu dibuat sekurang-kurangnya {h} jam sebelum kelas.', { h: hrs })}</div></div></div>
@@ -446,8 +459,10 @@ Object.assign(ACTIONS, {
   },
   'p-change': async key => {
     const [kid, cid, d] = key.split('|'), c = byId('classes', cid), s = T('class_sessions').find(x => x.class_id === cid && x.session_date === d);
+    if (!c || !kids().some(k => k.id === kid) || s?.status === 'cancelled') return;
     const pol = policy(), h = hoursLeft(c, d, s), pers = isPersonalC(c);
     const rec = s && T('attendance').find(a => a.session_id === s.id && a.student_id === kid);
+    const details = sessionDetails(d, c, s, rec);
     const undo = !pers && rec?.status === 'booked' && (/^Reschedule dari/.test(rec.note || '') || (rec.created_at && Date.now() - new Date(rec.created_at) < 2 * 3600e3));
     const late = h < pol.notice_hours && !undo;
     let slots = [];
@@ -460,7 +475,7 @@ Object.assign(ACTIONS, {
     const warn = pers
       ? (late ? t('Kurang {h} jam: yuran court hangus dan 50% yuran coach dikenakan (kecuali kecemasan yang diluluskan — court sahaja).', { h: pol.notice_hours }) : t('Lebih {h} jam: tiada caj. Admin akan sahkan slot ganti mengikut kekosongan coach dan court.', { h: pol.notice_hours }))
       : (late ? t('Kurang {h} jam: pembatalan dikira sebagai sesi digunakan (ditolak daripada pakej). Untuk kecemasan (sakit, MC, hal keluarga), hantar bukti — admin akan semak.', { h: pol.notice_hours }) : t('Lebih {h} jam: sesi tidak ditolak. Reschedule disahkan terus jika slot kosong.', { h: pol.notice_hours }));
-    openModal({ title: t('Ubah sesi'), cancel: t('Tutup'), body: `<p><b>${esc(kidName(kid))}</b><br>${when(d, c)}<br>${esc(where(c))}<br><span class="muted">${hrsTxt}</span></p>
+    openModal({ title: t('Ubah sesi'), cancel: t('Tutup'), body: `<p><b>${esc(kidName(kid))}</b><br>${details.time}<br>${esc(details.location)}<br><span class="muted">${hrsTxt}</span></p>
       <div class="hint ${late ? 'bad' : ''}" style="margin:12px 0;${late ? '' : 'background:var(--surface-2);border-radius:10px;padding:9px 12px'}">${undo ? t('Tempahan ini baru dibuat / hasil reschedule — boleh dibatalkan tanpa caj. Jika ia reschedule, slot asal dipulihkan.') : warn}</div>
       ${!pers && !late ? `<label class="f full">${t('Slot baharu')}<select id="pcTo" data-on-change="p-pcto"><option value="">${t('— Pilih slot baharu —')}</option>${slots.map(x => `<option value="${x.class_id}|${x.session_date}">${when(x.session_date, x)} · ${esc(x.venue)}</option>`).join('') || `<option value="">${t('Tiada slot kosong sebelum pakej tamat')}</option>`}</select></label>
         <div class="actions" style="margin-top:12px;flex-wrap:wrap"><button class="btn primary" data-action="p-chg-go" data-id="reschedule|${key}" disabled>${t('Reschedule')}</button><button class="btn danger-o" data-action="p-chg-go" data-id="cancel|${key}">${t('Batal sesi')}</button></div>`
