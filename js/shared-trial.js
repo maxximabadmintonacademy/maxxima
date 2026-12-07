@@ -170,7 +170,7 @@ function showExpired() {
 
 async function showForm() {
   const online = await rpc('shared_trial_venues');
-  const venues = matchTrialVenues(Array.isArray(online) ? online : []);
+  const venues = matchTrialVenues(Array.isArray(online) ? online : []).filter(v => v.id || demo);
   const selectedVenue = key => venues.find(v => v.key === key)?.id ?? null;
   root.innerHTML = headerHtml() + `<h1>${tr('Book a Free Group Trial')}</h1>
     <p class="muted">${tr('Choose an available session based on the player’s age, venue and badminton experience.')}</p>
