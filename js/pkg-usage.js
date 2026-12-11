@@ -72,10 +72,10 @@ export function pkgUsageHtml(p, { admin = false } = {}) {
       <div><b>${esc(p.name)}</b><div class="muted" style="font-size:12.5px">${esc(progName(p.programme_id))}${p.starts_on ? ' · ' + t('mula') + ' ' + fmtShort(p.starts_on) : ''}${p.expires_on ? ' · ' + t('tamat') + ' ' + fmtShort(p.expires_on) : ''}</div></div>
       <div class="num" style="font-size:15px"><b>${u.used}</b> / ${u.total} ${unit} ${t('digunakan')} · <b>${pkgRemaining(p)}</b> ${t('baki')}</div></div>`;
   const offRow = u.off ? `<li class="list-item" style="padding:8px 14px"><div class="li-main"><div class="li-title">${t('Sesi sebelum sistem digunakan')}</div><div class="li-sub">${t('Direkod oleh admin daripada rekod lama')}</div></div><div class="num"><b>${u.off}</b> ${unit} → ${u.off}/${u.total}</div></li>` : '';
-  const rows = u.rows.map((r, i) => `<li class="list-item" style="padding:8px 14px"><div class="li-main">
+  const rows = u.rows.map((r, i) => `<li class="list-item" style="padding:8px 14px${admin ? ';flex-wrap:wrap;row-gap:6px' : ''}"><div class="li-main"${admin ? ' style="flex:1 1 100%;min-width:0"' : ''}>
       <div class="li-title">${u.jam ? '' : `<span class="muted" style="display:inline-block;min-width:28px">#${i + 1 + (u.jam ? 0 : u.off)}</span>`}${DAYS[new Date(r.a.session_date + 'T00:00').getDay()].slice(0, 3)} ${fmtShort(r.a.session_date)} · ${esc(r.c ? progName(r.c.programme_id) : '')}</div>
       <div class="li-sub">${esc(r.c ? venueName(r.c.venue_id) : '')}${r.a.note && admin ? ' · ' + esc(r.a.note) : ''}</div></div>
-      <div style="text-align:right">${admin ? editCtl(r.a, p) : `<span class="badge ${r.a.status === 'present' || r.a.status === 'late' ? 'b-ok' : 'b-warn'}">${esc(LABEL[r.a.status] || r.a.status)}</span>`}
+      <div style="text-align:right${admin ? ';flex:1 1 100%' : ''}">${admin ? editCtl(r.a, p) : `<span class="badge ${r.a.status === 'present' || r.a.status === 'late' ? 'b-ok' : 'b-warn'}">${esc(LABEL[r.a.status] || r.a.status)}</span>`}
       <div class="muted num" style="font-size:12px;margin-top:3px">${u.jam ? `${r.amt} ${t('jam')} · ` : ''}${r.cum}/${u.total}</div></div></li>`).join('');
   const empty = !u.rows.length && !u.off ? `<li class="empty">${t('Belum ada sesi ditolak daripada pakej ini.')}</li>` : '';
   const warn = u.used > u.total ? `<div class="hint warn" style="margin-top:8px">${t('Sesi yang ditolak melebihi jumlah pakej — semak rekod.')}</div>` : '';
