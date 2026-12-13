@@ -30,14 +30,14 @@ export function monthlyCandidates(M) {
       const pkg = byId('packages', last.package_id), price = Number(pkg?.price ?? last.price ?? 0);
       const adj = T('billing_adjustments').filter(a => a.status === 'pending' && a.student_id === st.id && (!a.apply_month || a.apply_month <= M));
       const adjSum = adj.reduce((n, a) => n + (a.kind === 'credit' ? -1 : 1) * Number(a.amount), 0);
-      out.push({ st, sp: last, pkg, price, adj, total: Math.max(price + adjSum, 0), fixed: last.schedule_mode !== 'flexible' });
+      out.push({ st, sp: last, pkg, price, adj, total: Math.max(price + adjSum, 0), fixed: last.schedule_mode !== 'flexible', auto: !!last.auto_renew });
     }
   }
   return out.sort((a, b) => a.st.full_name.localeCompare(b.st.full_name));
 }
 async function runOne(x, due) {
   const pkg = x.pkg || { id: x.sp.package_id, name: x.sp.name, programme_id: x.sp.programme_id, sessions: x.sp.sessions_total, unit: x.sp.unit, valid_days: x.sp.valid_days, schedule_mode: x.sp.schedule_mode };
-  const inv = await sellPackage({ studentId: x.st.id, pkg, price: x.price, mode: x.sp.schedule_mode || 'fixed', due });
+  const inv = await sellPackage({ studentId: x.st.id, pkg, price: x.price, mode: x.sp.schedule_mode || 'fixed', due, autoRenew: !!x.sp.auto_renew });
   const neu = T('student_packages').find(p => p.invoice_id === inv.id);
   if (neu) await update('student_packages', neu.id, { renewal_of: x.sp.id });
   await update('student_packages', x.sp.id, { renewal_sent: true });
@@ -59,10 +59,10 @@ Object.assign(ACTIONS, {
     const M = UI.runMonth || defaultRunMonth(), L = monthlyCandidates(M), due = `${M}-${String(Math.min(Number(billing().due_days ?? 7), 28)).padStart(2, '0')}`;
     const f = openModal({ title: 'Jana Invois Bulanan', submit: `Jana invois`, wide: true, body: `<div class="form-grid">
       ${F('Bulan invois', 'month', { type: 'month', value: M, req: true })}${F('Tarikh akhir bayaran', 'due', { type: 'date', value: due < todayISO() ? addDays(todayISO(), 7) : due, req: true })}</div>
-      <p class="muted" style="font-size:12.5px;margin:10px 0">Pakej terkini setiap pelajar aktif yang belum dibil untuk ${esc(monthLabel(M + '-01'))}. Harga ikut katalog pakej semasa. Pelarasan bil (kredit/caj) yang tertunda dimasukkan terus. Pelajar tajaan tidak dibil untuk latihan kumpulan. Jadual fleksibel tidak ditanda secara lalai.</p>
+      <p class="muted" style="font-size:12.5px;margin:10px 0">Pakej terkini setiap pelajar aktif yang belum dibil untuk ${esc(monthLabel(M + '-01'))}. Harga ikut katalog pakej semasa. Pelarasan bil (kredit/caj) yang tertunda dimasukkan terus. Pelajar tajaan tidak dibil untuk latihan kumpulan. Hanya pakej bulanan (Auto bulanan ON) ditanda secara lalai.</p>
       <div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn sm" id="imAll">Tanda semua</button><button type="button" class="btn sm" id="imNone">Kosongkan</button><span class="muted" id="imSum" style="font-size:13px;align-self:center"></span></div>
       <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table class="table"><thead><tr><th></th><th>Pelajar</th><th>Pakej</th><th class="num">Harga</th><th>Pelarasan</th><th class="num">Jumlah</th></tr></thead><tbody>
-      ${L.map((x, i) => `<tr><td><input type="checkbox" name="pick" value="${i}" ${x.fixed ? 'checked' : ''} style="width:auto;height:auto"></td><td>${esc(x.st.full_name)}</td><td>${esc(x.sp.name)}<div class="muted" style="font-size:11.5px">${esc(progName(x.sp.programme_id))} · ${x.fixed ? 'tetap' : 'fleksibel'} · terakhir ${esc(spInvMonth(x.sp) || '—')}</div></td><td class="num">${RM(x.price)}</td><td style="font-size:12px">${x.adj.map(a => `${a.kind === 'credit' ? '−' : '+'}${RM(a.amount)} ${esc(a.reason)}`).join('<br>') || '—'}</td><td class="num"><b>${RM(x.total)}</b></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Tiada calon — semua pelajar sudah dibil untuk bulan ini.</td></tr>'}
+      ${L.map((x, i) => `<tr><td><input type="checkbox" name="pick" value="${i}" ${x.auto ? 'checked' : ''} style="width:auto;height:auto"></td><td>${esc(x.st.full_name)}</td><td>${esc(x.sp.name)}<div class="muted" style="font-size:11.5px">${esc(progName(x.sp.programme_id))} · ${x.fixed ? 'tetap' : 'fleksibel'}${x.auto ? ' · bulanan' : ''} · terakhir ${esc(spInvMonth(x.sp) || '—')}</div></td><td class="num">${RM(x.price)}</td><td style="font-size:12px">${x.adj.map(a => `${a.kind === 'credit' ? '−' : '+'}${RM(a.amount)} ${esc(a.reason)}`).join('<br>') || '—'}</td><td class="num"><b>${RM(x.total)}</b></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Tiada calon — semua pelajar sudah dibil untuk bulan ini.</td></tr>'}
       </tbody></table></div>`,
       onSubmit: async d => {
         if (d.month !== M) { UI.runMonth = d.month; setTimeout(() => ACTIONS['inv-monthly'](), 0); return; }
@@ -86,7 +86,7 @@ Object.assign(ACTIONS, {
 });
 EXTRA_TASKS.push(add => {
   const d = Number(todayISO().slice(8, 10)); if (d < 22) return;
-  const M = defaultRunMonth(), n = monthlyCandidates(M).filter(x => x.fixed).length;
+  const M = defaultRunMonth(), n = monthlyCandidates(M).filter(x => x.auto).length;
   add(n, 'wallet', 't-warn', `{n} pelajar belum dibil untuk ${monthLabel(M + '-01')} — tekan "Jana Invois Bulanan" di Invois & Bayaran`, 'yuran');
 });
 

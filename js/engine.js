@@ -57,7 +57,7 @@ export function createEngine(t, newId) {
     },
     maybeRenew(id) {
       const sp = t.student_packages.find(x => x.id === id);
-      if (!sp || !['active', 'completed'].includes(sp.status) || sp.renewal_sent) return;
+      if (!sp || !['active', 'completed'].includes(sp.status) || sp.renewal_sent || !sp.auto_renew) return;   // hanya pakej bulanan (auto bulanan ON)
       if (sp.sessions_total - sp.sessions_used > 1) return;
       const st = t.students.find(s => s.id === sp.student_id);
       if (!st || st.status !== 'active') return;
@@ -65,7 +65,7 @@ export function createEngine(t, newId) {
       if (t.student_packages.some(x => x.student_id === sp.student_id && x.programme_id === sp.programme_id && x.id !== sp.id && (x.status === 'pending' || (x.status === 'active' && x.sessions_used < x.sessions_total)))) return;
       const inv = { id: newId(), number: E.nextInvoiceNo(), student_id: sp.student_id, kind: 'package', description: 'Pembaharuan pakej: ' + sp.name, amount: sp.price, issued_on: todayISO(), due_date: addDays(todayISO(), setting('billing').due_days ?? 7), status: 'issued', paid_on: null, created_at: now() };
       t.invoices.push(inv); E.invoiceCreated(inv);
-      t.student_packages.push({ id: newId(), student_id: sp.student_id, package_id: sp.package_id, programme_id: sp.programme_id, name: sp.name, sessions_total: sp.sessions_total, sessions_used: 0, price: sp.price, valid_days: sp.valid_days, schedule_mode: sp.schedule_mode, status: 'pending', starts_on: null, expires_on: null, invoice_id: inv.id, renewal_of: sp.id, renewal_sent: false, notes: null, created_at: now() });
+      t.student_packages.push({ id: newId(), student_id: sp.student_id, package_id: sp.package_id, programme_id: sp.programme_id, name: sp.name, sessions_total: sp.sessions_total, sessions_used: 0, price: sp.price, valid_days: sp.valid_days, schedule_mode: sp.schedule_mode, status: 'pending', starts_on: null, expires_on: null, invoice_id: inv.id, renewal_of: sp.id, renewal_sent: false, auto_renew: true, notes: null, created_at: now() });
       notifyAdmins('renewal', 'Invois pembaharuan dikeluarkan', `${st.full_name} tinggal ${Math.max(sp.sessions_total - sp.sessions_used, 0)} sesi — invois pembaharuan dijana automatik.`, 'yuran');
     },
     /** dipanggil selepas baris kehadiran ditambah / diubah / dipadam */

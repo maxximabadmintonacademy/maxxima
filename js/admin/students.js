@@ -328,7 +328,7 @@ Object.assign(ACTIONS, {
       </div><p class="muted" style="margin-top:10px;font-size:12.5px">Pakej, pendaftaran, jersi dan diskaun digabung dalam satu invois. Pakej aktif secara automatik apabila invois pakej dibayar.</p>`,
       onSubmit: async d => {
         const pkg = byId('packages', sp.package_id) || { id: null, programme_id: sp.programme_id, name: sp.name, sessions: sp.sessions_total, valid_days: sp.valid_days };
-        await sellPackage({ studentId: id, pkg, price: Number(d.price), mode: sp.schedule_mode, due: d.due, reg: d.reg, jersey: d.jersey, discount: d.discount, pending: sp });
+        await sellPackage({ studentId: id, pkg, price: Number(d.price), mode: sp.schedule_mode, due: d.due, reg: d.reg, jersey: d.jersey, discount: d.discount, pending: sp, autoRenew: !!sp.auto_renew });
         await update('students', id, { status: 'awaiting_payment' }); toast('Invois dikeluarkan'); app.render();
       },
     });

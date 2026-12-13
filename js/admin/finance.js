@@ -34,7 +34,7 @@ async function settleLocal(invId) {
   else if (inv.status === 'issued' && cr + pd >= amt) { inv.status = 'paid'; inv.paid_on = todayISO(); T('student_packages').filter(p => p.invoice_id === invId && p.status === 'pending').forEach(p => { p.status = 'active'; }); }
   else if (inv.status === 'void' && cr < amt) { inv.status = 'issued'; T('student_packages').filter(p => p.invoice_id === invId && p.status === 'cancelled').forEach(p => { p.status = 'pending'; }); }
 }
-export async function sellPackage({ studentId, pkg, price, mode, due, reg, jersey, discount, pending }) {
+export async function sellPackage({ studentId, pkg, price, mode, due, reg, jersey, discount, pending, autoRenew = false }) {
   const modeSet = mode === 'parent' ? null : new Date().toISOString(); if (mode === 'parent') mode = pkg.schedule_mode || 'flexible';
   const disc = Number(discount) || 0, items = [{ kind: 'package', description: pkg.name, unit: 'unit', qty: 1, unit_price: Number(price), discount: 0 }];
   if (num(reg)) items.push({ kind: 'registration', description: 'Yuran pendaftaran', unit: 'unit', qty: 1, unit_price: Number(reg), discount: 0 });
@@ -45,10 +45,11 @@ export async function sellPackage({ studentId, pkg, price, mode, due, reg, jerse
   const pkgPrice = Math.max(Number(price) - disc, 0);
   const inv = await insert('invoices', { student_id: studentId, issued_on: todayISO(), due_date: due, status: 'issued', kind: 'package', amount: total, description: pkg.name });
   await saveItems(inv.id, items);
-  if (pending) await update('student_packages', pending.id, { invoice_id: inv.id, package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, unit: pkg.unit || 'sesi', price: pkgPrice, valid_days: pkg.valid_days, schedule_mode: mode, mode_set_at: modeSet });
-  else await insert('student_packages', { student_id: studentId, package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, unit: pkg.unit || 'sesi', price: pkgPrice, valid_days: pkg.valid_days, schedule_mode: mode, mode_set_at: modeSet, status: 'pending', invoice_id: inv.id });
+  if (pending) await update('student_packages', pending.id, { invoice_id: inv.id, package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, unit: pkg.unit || 'sesi', price: pkgPrice, valid_days: pkg.valid_days, schedule_mode: mode, mode_set_at: modeSet, auto_renew: !!autoRenew });
+  else await insert('student_packages', { student_id: studentId, package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, unit: pkg.unit || 'sesi', price: pkgPrice, valid_days: pkg.valid_days, schedule_mode: mode, mode_set_at: modeSet, status: 'pending', invoice_id: inv.id, auto_renew: !!autoRenew });
   return inv;
 }
+const autoRenewBox = on => `<label class="f full" style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="auto_renew" value="1" ${on ? 'checked' : ''} style="width:auto;height:auto"><span>Pakej bulanan (auto pembaharuan): invois baharu dijana automatik bila baki tinggal 1 sesi</span></label>`;
 export const dueDefault = () => addDays(todayISO(), billing().due_days ?? 7);
 /* ---------- Invois keluarga: adik-beradik dalam satu invois ---------- */
 const nPh = v => { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('60')) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
@@ -350,6 +351,7 @@ Object.assign(ACTIONS, {
       <p class="muted full" id="spEndHint" style="font-size:12px;margin-top:-6px">${vDays ? `Tempoh sah pakej ${vDays}${xDays ? ' + ' + xDays : ''} hari — tarikh tamat diisi automatik bila tarikh mula diisi (boleh diubah).` : ''}</p>
       <p class="muted full" style="font-size:12px">${sp.auto_start !== false ? 'Tempoh sah dikira automatik dari sesi pertama yang dihadiri. Isi tarikh tamat untuk tetapkan secara manual.' : 'Tarikh ditetapkan manual.'}</p>
       ${F('Status', 'status', { value: sp.status, opts: [['pending', 'Menunggu bayaran'], ['active', 'Aktif'], ['completed', 'Sesi habis'], ['expired', 'Tamat tempoh'], ['cancelled', 'Dibatalkan']] })}
+      ${autoRenewBox(sp.auto_renew)}
     </div><p class="muted" style="margin-top:10px;font-size:12.5px">Baki = jumlah sesi − sesi digunakan. "Sesi digunakan" dikira automatik daripada kehadiran; ubah <b>jumlah sesi</b> atau <b>tarikh tamat</b> untuk menambah baki atau melanjutkan tempoh.</p>`,
       onSubmit: async d => {
         const counted = Number(sp.sessions_used || 0) - Number(sp.used_offset || 0), total = Number(d.sessions_total);
@@ -364,6 +366,7 @@ Object.assign(ACTIONS, {
         const patch = { name: d.name === sp.name ? nameForTotal(d.name, total) : d.name, sessions_total: total, used_offset: off, sessions_used: used, starts_on: val(d.starts_on), expires_on: val(d.expires_on), status: st };
         if (val(d.starts_on) && val(d.starts_on) !== sp.starts_on) patch.auto_start = false; if (val(d.expires_on) && val(d.expires_on) !== sp.expires_on) patch.auto_start = false;   // tarikh ditetapkan admin — tidak dikira semula
         if (total - used > 1) patch.renewal_sent = false;
+        patch.auto_renew = !!d.auto_renew; if (patch.auto_renew && !sp.auto_renew) patch.renewal_sent = false;
         await update('student_packages', id, patch); toast('Pakej dikemas kini'); app.render();
       } });
     /* Isi tarikh tamat automatik bila tarikh mula diubah — kecuali admin sudah ubah tarikh tamat sendiri */
@@ -471,10 +474,11 @@ Object.assign(ACTIONS, {
         ${F('Jersi (RM)', 'jersey', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
         ${F('Diskaun (RM)', 'discount', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
         ${F('Tarikh akhir bayaran', 'due', { type: 'date', value: dueDefault(), req: true })}
+        ${autoRenewBox(false)}
       </div><div id="sellCls" style="margin-top:12px"></div><div id="sellNote" class="muted" style="margin-top:10px;font-size:12.5px"></div>`,
       onSubmit: async d => {
         const pkg = byId('packages', d.package_id), s = byId('students', d.student_id);
-        await sellPackage({ studentId: d.student_id, pkg, price: Number(d.price), mode: d.mode, due: d.due, reg: d.reg, jersey: d.jersey, discount: d.discount });
+        await sellPackage({ studentId: d.student_id, pkg, price: Number(d.price), mode: d.mode, due: d.due, reg: d.reg, jersey: d.jersey, discount: d.discount, autoRenew: !!d.auto_renew });
         /* terus masukkan ke kelas (jadual tetap) supaya nama pelajar ada dalam jadual sesi */
         const nCls = d.cls ? await enrolInto(d.student_id, d.cls) : 0; if (nCls) toast(`Didaftar ke ${nCls} kelas`);
         if (byId('programmes', pkg.programme_id)?.kind === 'personal') setTimeout(() => confirmModal({ title: 'Jadualkan sesi personal sekarang?', message: 'Pakej personal sudah dijual. Tetapkan tarikh & coach sekarang supaya pelajar tidak tercicir dari jadual.', ok: 'Jadualkan sekarang',
@@ -540,7 +544,7 @@ VIEWS.pakej = () => {
   const all = T('student_packages');
   const un = unallocated();
   return `
-  ${pageHead('Pakej', 'Katalog pakej dan baki sesi pelajar. Invois pembaharuan dikeluarkan automatik apabila baki tinggal 1 sesi.',
+  ${pageHead('Pakej', 'Katalog pakej dan baki sesi pelajar. Invois pembaharuan dikeluarkan automatik apabila baki tinggal 1 sesi — hanya untuk pakej bulanan (Auto bulanan ON).',
     tab === 'catalog' ? `<button class="btn primary" data-action="pkg-add">${ic('plus', 'sm')} Pakej Baharu</button>` : `<button class="btn primary" data-action="sell">${ic('tag', 'sm')} Jual Pakej</button>`)}
   <div class="chips">${[['student', 'Pakej Pelajar'], ['catalog', 'Katalog Pakej']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="pkg-tab" data-id="${k}">${l}</button>`).join('')}</div>
   ${tab === 'catalog' ? catalogView() : `
@@ -574,7 +578,7 @@ function studentView() {
         const rem = pkgRemaining(p), used = Number(p.sessions_used || 0), pct = Math.round(used / p.sessions_total * 100), dl = daysLeft(p), inv = byId('invoices', p.invoice_id), s = byId('students', p.student_id);
         return `<tr>
           <td><div class="cell-person">${avatar(studentName(p.student_id))}<div><b><a href="javascript:void 0" data-action="student-view" data-id="${p.student_id}">${esc(studentName(p.student_id))}</a></b><span>${esc(s?.guardian_name || '')}</span><span style="font-size:11.5px">${lastSeen(p.student_id)}</span></div></div></td>
-          <td>${esc(p.name)}<div class="muted" style="font-size:12px">${LABEL[p.schedule_mode]} · ${RM(p.price)}</div></td>
+          <td>${esc(p.name)}<div class="muted" style="font-size:12px">${LABEL[p.schedule_mode]} · ${RM(p.price)}</div>${['pending', 'active', 'completed'].includes(p.status) ? `<button type="button" class="chip ${p.auto_renew ? 'on' : ''}" style="margin-top:4px;font-size:11.5px;padding:2px 10px" data-action="sp-autorenew" data-id="${p.id}" title="Pakej bulanan: invois pembaharuan dijana automatik bila baki tinggal 1 sesi">${p.auto_renew ? 'Auto bulanan: ON' : 'Auto bulanan: OFF'}</button>` : ''}</td>
           <td style="min-width:140px">${p.status === 'pending' ? '<span class="muted">—</span>' : `<div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><span style="width:${pct}%;background:${rem <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div><b class="num" style="font-size:12.5px;color:${rem <= 1 ? 'var(--bad)' : 'var(--ink)'}">${rem}</b></div><div class="muted" style="font-size:11.5px">${used}/${p.sessions_total} digunakan</div>`}</td>
           <td class="num">${p.expires_on ? fmtShort(p.expires_on) + `<div class="muted" style="font-size:11.5px;color:${dl != null && dl <= 7 && p.status === 'active' ? 'var(--bad)' : ''}">${p.status === 'active' ? (dl < 0 ? 'lewat ' + -dl + ' hari' : dl + ' hari lagi') : ''}</div>` : '—'}</td>
           <td>${unpaidUsed(p) ? `<span class="badge b-bad" title="Sesi sudah dihadiri tetapi invois pakej belum dijelaskan">${unpaidUsed(p)} sesi hadir · belum bayar</span><br>` : ''}${badge(p.status === 'pending' ? 'pending' : p.status, p.status === 'pending' ? 'Menunggu bayaran' : p.status === 'completed' ? 'Sesi habis' : undefined)}${inv && inv.status === 'issued' ? `<div class="muted" style="font-size:11.5px">${esc(inv.number)}${invStatus(inv) === 'overdue' ? ' · lewat' : ''}</div>${p.status === 'active' ? `<span class="badge b-warn" style="margin-top:3px">Bayaran separa · baki ${RM(Number(inv.amount) - creditOf(inv) - paidOf(inv))}</span>` : ''}` : ''}</td>
@@ -639,6 +643,13 @@ Object.assign(ACTIONS, {
       } });
   },
   'sp-filter': id => { UI.spFilter = id; app.render(); },
+  'sp-autorenew': async id => {
+    const p = byId('student_packages', id); if (!p) return;
+    const on = !p.auto_renew, patch = { auto_renew: on };
+    if (on && !T('student_packages').some(x => x.renewal_of === p.id)) patch.renewal_sent = false;   // boleh jana semula bila kehadiran seterusnya direkod
+    await update('student_packages', id, patch);
+    toast(on ? 'Auto bulanan ON — invois pembaharuan dijana bila baki tinggal 1 sesi' : 'Auto bulanan OFF — tiada invois pembaharuan automatik'); app.render();
+  },
   'pkg-add': progId => openModal({ title: 'Pakej Baharu', submit: 'Tambah', body: pkgForm(null, progId), onSubmit: async d => { await insert('packages', { ...pkgPatch(d), sort: T('packages').filter(p => p.programme_id === d.programme_id).length + 1 }); toast('Pakej ditambah'); app.render(); } }),
   'pkg-edit': id => openModal({
     title: 'Edit Pakej', body: pkgForm(byId('packages', id)) + `<div style="margin-top:14px"><button type="button" class="btn sm danger-o" data-action="cat-pkg-del" data-id="${id}">${ic('trash', 'sm')} Padam pakej</button></div>`,

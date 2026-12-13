@@ -239,7 +239,7 @@ function demoPrepare(table, r) {
   if (table === 'credit_notes') { r.issued_on ??= todayISO(); r.number ??= 'MBA-CN-' + r.issued_on.replace(/-/g, '') + '-' + String(S.t.credit_notes.length + 1).padStart(4, '0'); }
   if (table === 'attendance') { r.session_date ??= S.t.class_sessions.find(s => s.id === r.session_id)?.session_date; r.student_package_id ??= null; eng().assign(r); }
   if (table === 'payments') eng().paymentBefore(r);
-  if (table === 'student_packages') { r.status ??= 'pending'; r.sessions_used ??= 0; r.renewal_sent ??= false; r.invoice_id ??= null; r.renewal_of ??= null; }
+  if (table === 'student_packages') { r.status ??= 'pending'; r.sessions_used ??= 0; r.renewal_sent ??= false; r.auto_renew ??= false; r.invoice_id ??= null; r.renewal_of ??= null; }
   if (table === 'students') r.status ??= 'pending';
   if (table === 'leads') r.status ??= 'new';
   if (table === 'class_sessions') r.status ??= 'scheduled';
