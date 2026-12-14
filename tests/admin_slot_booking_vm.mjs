@@ -52,7 +52,7 @@ const ctx={
 vm.runInNewContext(source,ctx);
 const html=VIEWS.slotbooking();
 assert.match(html,/Slot & Tempahan/);
-assert.match(html,/4\/6/); // four fixed-enrolment students are counted for the session
+assert.match(html,/3\\/6/); // three fixed-enrolment students are counted for the under-minimum session
 assert.match(html,/Belum cukup minimum/); // under-minimum slot is gated at T-48
 ACTIONS['sb-min-review']('session-under');
 assert.match(events.modal.body,/membatalkan slot atau menggabungkan/);
