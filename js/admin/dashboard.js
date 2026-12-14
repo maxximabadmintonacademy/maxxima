@@ -1,5 +1,6 @@
 import { VIEWS, ACTIONS } from '../registry.js';
 import { unschedCard } from './student-quick.js';
+import { obCard } from './onboard-status.js';
 import { S } from '../data.js';
 import { ic, esc, RM, sum, badge, avatar, DAYS, MONTHS, hm, todayISO, addDays, monthKey, monthLabel, fmtShort, pageHead } from '../ui.js';
 import { creditOf, dueOf, T, byId, venueName, progName, staffName, invStatus, tasks, studentName, progColor, enrolledIn, seatCount, bookedIn, lowPackages, pkgRemaining, expiringPackages, pendingPayments } from './helpers.js';
@@ -99,6 +100,7 @@ VIEWS.dashboard = () => {
     </div>
   </div>
 
+  ${obCard()}
   ${lowPackages().length ? `<div class="card mb"><div class="card-head"><div><h3>Pakej Hampir Habis</h3><div class="sub">Invois pembaharuan dijana automatik apabila baki tinggal 1 sesi</div></div><a href="#pakej" class="btn sm ghost">Semua ${ic('arrow', 'sm')}</a></div>
     <ul class="list">${lowPackages().slice(0, 5).map(p => `<li class="list-item">${avatar(studentName(p.student_id))}<div class="li-main"><div class="li-title">${esc(studentName(p.student_id))}</div><div class="li-sub">${esc(p.name)} · tamat ${fmtShort(p.expires_on)}</div></div><b style="color:var(--bad)">${pkgRemaining(p)} sesi</b></li>`).join('')}</ul></div>` : ''}
   <div class="grid g-3 mb">

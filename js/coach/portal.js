@@ -16,6 +16,8 @@ import { langSwitch } from '../i18n.js';
 import { themeSwitch } from '../theme.js';
 import { coachExtraCards } from './v25.js';
 import { CV26, sopCard, sopGate, assignBanner, checkStrip, sopHtml, ackSopSilent, penaltyCard } from './v26.js';
+import { obNeed, startOnboarding, obActive } from '../onboarding.js';
+import { coachSteps, sopStale } from './onboard.js';
 
 const CV = {};
 Object.assign(CV, CV26);
@@ -61,12 +63,15 @@ export async function enterCoach() {
   renderShell(); app.render = render; app.relang = () => { renderShell(); render(); };
   $('#view').innerHTML = `<div class="boot">Memuatkan jadual anda…</div>`;
   try { await loadCoach(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
-  if (S.mode === 'supabase' ? (S.profile.must_change_pw || !S.profile.tc_accepted_at) : /onboard/.test(location.search)) UI.cob = S.profile.must_change_pw ? 1 : 2;
+  const need = obNeed('coach', sopStale());   // v128: onboarding wajib (gantikan langkah lama UI.cob)
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); liveRender(render); });
-  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'booking_requests', 'lesson_plans'], () => { liveRender(render); if (!UI.cob) setTimeout(() => showAnnPopup(), 600); });
+  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'booking_requests', 'lesson_plans'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   render();
-  setTimeout(() => { if (!UI.cob && !showTour('coach', false, () => { if (!sopGate()) showAnnPopup(); })) { if (!sopGate()) showAnnPopup(); } }, 900);
+  if (need) startOnboarding({ role: 'coach', steps: coachSteps(), mode: need, onFinish: async () => {
+    try { if (S.mode === 'supabase') await rpc('user_onboard_done'); } catch (e) { console.warn(e); }
+    S.profile.tc_accepted_at = S.profile.tc_accepted_at || new Date().toISOString(); renderShell(); render(); setTimeout(() => showAnnPopup(), 600); } });
+  else setTimeout(() => { if (!obActive() && !sopGate()) showAnnPopup(); }, 900);
 }
 
 /* ---- Onboarding coach: kata laluan → paparan → profil → panduan ---- */

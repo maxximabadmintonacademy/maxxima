@@ -18,6 +18,8 @@ import { themeSwitch } from '../theme.js';
 import { tr } from '../i18n-dom.js';
 import { openMonthlyReport, openCertificates } from '../docs2.js';
 import { photoAvatar, uploadMedia } from '../media.js';
+import { obNeed, startOnboarding, obActive } from '../onboarding.js';
+import { parentSteps, policyHtml } from './onboard.js';
 
 const PV = {};
 const NAV = [['utama', 'Utama', 'home'], ['jadual', 'Jadual', 'calendar'], ['tempah', 'Tempah', 'plus'], ['yuran', 'Yuran', 'wallet'], ['progres', 'Progres', 'trend'], ['akaun', 'Akaun', 'user']];
@@ -82,11 +84,12 @@ export async function enterParent() {
   try { await loadParent(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); if (!UI.ob) liveRender(render); });
   subscribeTables(['announcements', 'invoices', 'payments', 'booking_requests', 'attendance', 'class_sessions', 'student_packages', 'progress_records', 'class_offers',
-    'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { if (UI.ob) return; liveRender(render); if (!UI.ob) setTimeout(() => showAnnPopup(t), 600); });
+    'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { if (UI.ob || obActive()) return; liveRender(render); setTimeout(() => { if (!obActive()) showAnnPopup(t); }, 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
-  if (needsOnboard()) { UI.ob = S.profile.must_change_pw ? 1 : 2; }
+  const need = obNeed('parent');   // v128: onboarding wajib (gantikan langkah log masuk pertama lama)
   render(); gwReturn();
-  setTimeout(() => { if (!UI.ob && !showTour('parent', false, () => showAnnPopup(t))) showAnnPopup(t); }, 900);
+  if (need) startOnboarding({ role: 'parent', steps: parentSteps(kids), mode: need, onFinish: () => setTimeout(() => showAnnPopup(t), 600) });
+  else setTimeout(() => { if (!obActive()) showAnnPopup(t); }, 900);
 }
 /* ---- Log masuk kali pertama: kata laluan → bahasa/tema → profil anak → Terma & Syarat ---- */
 const tempLogin = () => /@maxxima\.app$/i.test(S.profile?.email || S.session?.user?.email || '') || (S.mode === 'demo' && /onboard/.test(location.search));
@@ -634,6 +637,7 @@ PV.akaun = () => `${head(t('Akaun'), '')}<div class="card card-pad mb"><div clas
   <div class="actions" style="margin-top:14px"><button class="btn" data-action="tour-open" data-id="parent">📖 ${t('Panduan app')}</button>${'Notification' in window && Notification.permission === 'default' ? `<button class="btn" data-action="notif-perm">🔔 ${t('Hidupkan notifikasi')}</button>` : ''}<button class="btn" data-action="p-pw">${t('Tukar kata laluan')}</button><button class="btn danger-o" data-action="logout">${ic('logout', 'sm')} ${t('Log keluar')}</button></div></div>
   ${installCard()}
   ${remindCard()}
+  <div class="card card-pad mb" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${t('Polisi latihan Maxxima')}</b><div class="muted" style="font-size:12.5px">${t('Pembatalan, tukar jadual, last call dan caj')}</div></div><button class="btn sm" data-action="p-policy">📜 ${t('Baca polisi')}</button></div>
   <div class="card card-pad mb"><b>${t('Tetapan paparan')}</b>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span>${t('Bahasa')}</span>${langSwitch()}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><span>${t('Tema')}</span>${themeSwitch()}</div></div>
@@ -642,6 +646,7 @@ PV.akaun = () => `${head(t('Akaun'), '')}<div class="card card-pad mb"><div clas
     <label class="btn sm" style="cursor:pointer">📷 ${k.photo_path ? t('Tukar gambar') : t('Tambah gambar')}<input type="file" accept="image/*" style="display:none" data-on-change="p-kid-photo" data-key="${k.id}"></label></div>`).join('') || `<div class="muted">${t('Belum ada anak dipautkan.')}</div>`}
   <p class="muted" style="margin-top:12px;font-size:12.5px">${t('Untuk menukar maklumat anak atau nombor telefon, hubungi admin akademi.')}</p></div>`;
 Object.assign(ACTIONS, {
+  'p-policy': () => openModal({ title: t('Polisi latihan Maxxima'), cancel: t('Tutup'), body: policyHtml().replace('class="ob-pol"', 'class="ob-pol ob-pol-full"') }),
   'p-tax': () => {
     const x = (S.t.parent_tax_info || []).find(r => r.id === me()) || {};
     openModal({
