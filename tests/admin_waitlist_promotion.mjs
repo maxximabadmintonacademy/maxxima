@@ -32,8 +32,8 @@ assert.doesNotMatch(migration,/insert into public\.attendance/i);
 
 assert.match(confirmMigration,/public\.is_admin\(\)/);
 assert.match(confirmMigration,/for update/i);
-assert.match(confirmMigration,/b\.source <> 'slot_waitlist'/);
-assert.match(confirmMigration,/b\.status <> 'new'/);
+assert.match(confirmMigration,/v_booking\.source <> 'slot_waitlist'/);
+assert.match(confirmMigration,/v_booking\.status <> 'new'/);
 assert.match(confirmMigration,/count\(distinct occupied\.student_id\)/);
 assert.match(confirmMigration,/insert into public\.attendance/);
 assert.match(confirmMigration,/set status='accepted'/);
