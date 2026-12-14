@@ -81,7 +81,7 @@ const askRows = () => T('slot_asks').slice().sort((a,b)=>(b.created_at||'').loca
   <div class="muted" style="font-size:12.5px;margin:5px 0">Coach: ${esc(staffName(a.coach_id))} · ${hm(a.start_time)}–${hm(a.end_time)} · ${esc(a.note||'')}</div>
   ${a.status==='asked'?'<div class="hint">Rekod permintaan sahaja. Notifikasi coach belum dihantar melalui modul ini.</div>':''}
   ${a.status==='asked'?'<div class="actions" style="margin-top:9px"><button class="btn sm primary" data-action="sb-ask-result" data-id="'+a.id+'" data-value="accepted">Rekod coach setuju</button><button class="btn sm danger-o" data-action="sb-ask-result" data-id="'+a.id+'" data-value="declined">Rekod coach tidak dapat</button></div>':''}
-  ${a.status==='accepted' && s && stateOf(s)==='draft'?'<div class="hint">Jawapan direkod. Slot menunggu kelulusan owner.</div>':''}</div>`;
+  ${a.status==='accepted' && s && stateOf(s)==='draft'?'<div class="hint">Jawapan direkod. Slot menunggu kelulusan owner.</div>':''}${a.status==='accepted' && s && stateOf(s)==='open'?'<div class="actions" style="margin-top:9px"><button class="btn sm primary" data-action="sb-extension" data-id="'+a.id+'">Cipta draf sesi sambungan</button></div>':''}</div>`;
 }).join('')||'<div class="card empty">Belum ada permintaan sesi sambungan atau pengesahan coach.</div>';
 const waitRows = () => {
   const rows=T('slot_waitlist').filter(w=>w.status==='waiting').slice().sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
