@@ -29,3 +29,5 @@ jobs:
         run: node tests/slot_notification_queue.mjs
       - name: Run waitlist promotion and confirmation checks
         run: node tests/admin_waitlist_promotion.mjs
+      - name: Run admin schedule conflict checks
+        run: node tests/admin_schedule_conflicts.mjs
