@@ -52,7 +52,7 @@ begin
   left join public.staff st on st.id=coalesce(s.coach_id,c.coach_id)
   where s.slot_state='open' and s.status <> 'cancelled'
     and s.session_date between p_from and p_from + greatest(1,least(coalesce(p_days,21),21))
-    and coalesce(s.start_time,c.start_time) > case when s.session_date=current_date then localtime else time '00:00' end
+    and public.session_start(c.id,s.session_date) > now()
   order by s.session_date, coalesce(s.start_time,c.start_time);
 end;
 $$;
@@ -83,7 +83,7 @@ begin
   if v_session.session_date < current_date or v_session.session_date > current_date + 21 then
     raise exception 'Tarikh slot di luar tempoh tempahan.';
   end if;
-  if v_session.session_date=current_date and coalesce(v_session.start_time,time '00:00') <= localtime then
+  if public.session_start(v_session.class_id,v_session.session_date) <= now() then
     raise exception 'Sesi sudah bermula.';
   end if;
   select * into v_class from public.classes where id=v_session.class_id and active;
