@@ -60,7 +60,7 @@ const slotRow = ({s,c}) => {
   if(state==='draft' && (!ask || ask.status==='declined')) actions.push(`<button class="btn sm" data-action="sb-ask" data-id="${s.id}">Minta pengesahan coach</button>`);
   if(state==='open' && closeDue) actions.push(`<button class="btn sm primary" data-action="sb-close" data-id="${s.id}">Tutup tempahan T−48</button>`);
   if(state==='closed') actions.push(`<button class="btn sm primary" data-action="sb-court" data-id="${s.id}">${s.court?'Kemas kini court':'Sahkan court'}</button>`);
-  if(trigger && !ask) actions.push(`<button class="btn sm" data-action="sb-extension-ask" data-id="${s.id}">Minta sesi sambungan</button>`);
+  if(trigger && state==='open' && ask?.status==='opened') actions.push(`<button class="btn sm" data-action="sb-extension-ask" data-id="${s.id}">Minta sesi sambungan</button>`);
   return `<article class="card card-pad mb">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap">
       <div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${status[1]}">${status[0]}</span>${trigger?'<span class="badge b-warn">Hampir penuh</span>':''}${n.booked>r.cap?'<span class="badge b-bad">Melebihi had biasa</span>':''}</div>
