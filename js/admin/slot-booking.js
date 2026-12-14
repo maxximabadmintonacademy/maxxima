@@ -78,10 +78,10 @@ const slotRow = ({s,c}) => {
   </article>`;
 };
 const askRows = () => T('slot_asks').slice().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).map(a=>{
-  const s=byId('class_sessions',a.session_id), c=sessionClass(s), st=STATE[stateOf(s)]||STATE.legacy;
-  return `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'Sesi tiada'}</b><span class="badge ${ASK[a.status]?.[1]||'b-muted'}">${ASK[a.status]?.[0]||a.status}</span></div>
+  const s=byId('class_sessions',a.session_id), c=sessionClass(s), st=STATE[stateOf(s)]||STATE.legacy, ageHours=a.created_at?(Date.now()-new Date(a.created_at).getTime())/3600000:0, overdue=a.status==='asked'&&ageHours>=12;
+  return `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'Sesi tiada'}</b><span class="badge ${overdue?'b-bad':ASK[a.status]?.[1]||'b-muted'}">${overdue?'Lewat 12 jam':ASK[a.status]?.[0]||a.status}</span></div>
   <div class="muted" style="font-size:12.5px;margin:5px 0">Coach: ${esc(staffName(a.coach_id))} · ${hm(a.start_time)}–${hm(a.end_time)} · ${esc(a.note||'')}</div>
-  ${a.status==='asked'?'<div class="hint">Menunggu coach menjawab melalui Portal Coach. Sasaran jawapan: 12 jam.</div>':''}
+  ${a.status==='asked'?(overdue?'<div class="hint warn">Melebihi sasaran 12 jam. Buat satu peringatan kepada coach, kemudian maklumkan owner jika masih tiada jawapan.</div>':'<div class="hint">Menunggu coach menjawab melalui Portal Coach. Sasaran jawapan: 12 jam.</div>'):''}
   ${a.status==='declined' && s?'<div class="actions" style="margin-top:9px"><button class="btn sm" data-action="sb-reassign" data-id="'+a.id+'">Pilih coach lain</button></div>':''}${a.status==='accepted' && s && stateOf(s)==='draft'?'<div class="hint">Jawapan direkod. Slot menunggu kelulusan owner.</div>':''}${a.status==='accepted' && s && stateOf(s)==='open'?'<div class="actions" style="margin-top:9px"><button class="btn sm primary" data-action="sb-extension" data-id="'+a.id+'">Cipta draf sesi sambungan</button></div>':''}</div>`;
 }).join('')||'<div class="card empty">Belum ada permintaan sesi sambungan atau pengesahan coach.</div>';
 function reassignCoachForm(a){
