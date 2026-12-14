@@ -1,0 +1,35 @@
+name: Maxxima admin workflow checks
+on:
+  push:
+    branches: [feature/admin-slot-booking-workflow]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax-and-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --input-type=module --check < "$file"
+          done < <(find js -type f -name '*.js' -print0)
+      - name: Run existing shared trial regression test
+        run: node tests/shared_trial_vm.mjs
+      - name: Run admin slot booking workflow tests
+        run: node tests/admin_slot_booking_vm.mjs
+      - name: Run parent approved-slot booking checks
+        run: node tests/parent_approved_slot_booking.mjs
+      - name: Run slot notification approval checks
+        run: node tests/slot_notification_queue.mjs
+      - name: Run waitlist promotion and confirmation checks
+        run: node tests/admin_waitlist_promotion.mjs
+      - name: Run admin schedule conflict checks
+        run: node tests/admin_schedule_conflicts.mjs
+      - name: Run admin attendance reconciliation checks
+        run: node tests/admin_attendance_reconciliation.mjs

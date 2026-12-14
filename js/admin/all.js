@@ -22,3 +22,5 @@ import './v26.js';
 import './v28.js';
 import './v29.js';
 import './v30.js';
+
+import './slot-booking.js';
