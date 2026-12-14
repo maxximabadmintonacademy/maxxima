@@ -65,7 +65,7 @@ export async function enterCoach() {
   try { await loadCoach(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
   const need = obNeed('coach', sopStale());   // v128: onboarding wajib (gantikan langkah lama UI.cob)
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); liveRender(render); });
-  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'booking_requests', 'lesson_plans'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); });
+  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'booking_requests', 'lesson_plans', 'slot_asks'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   render();
   if (need) startOnboarding({ role: 'coach', steps: coachSteps(), mode: need, onFinish: async () => {
