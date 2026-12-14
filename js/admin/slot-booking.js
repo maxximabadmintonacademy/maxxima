@@ -98,8 +98,8 @@ const notificationRows = () => T('slot_notification_queue').slice().sort((a,b)=>
 }).join('')||'<div class="card empty">Belum ada draf notifikasi slot.</div>';
 const waitRows = () => {
   const rows=T('slot_waitlist').filter(w=>['waiting','promoted'].includes(w.status)).slice().sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
-  return rows.map(w=>{const s=byId('class_sessions',w.session_id),st=byId('students',w.student_id),c=sessionClass(s),canOffer=s&&stateOf(s)==='open'&&counts(s,c).booked<ruleFor(c).cap;
-    return `<div class="list-item"><div class="li-main"><b>${esc(st?.full_name||'Pelajar tidak ditemui')}</b><div class="li-sub">${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'—'} · ${esc(venueName(venueOf(s,c)))} · Menunggu</div></div><div class="actions">${canOffer?`<button class="btn sm primary" data-action="sb-wait-promote" data-id="${w.id}">Tawarkan tempat</button>`:''}<button class="btn sm danger-o" data-action="sb-wait-leave" data-id="${w.id}">Keluarkan</button></div></div>`;
+  return rows.map(w=>{const s=byId('class_sessions',w.session_id),st=byId('students',w.student_id),c=sessionClass(s),promoted=w.status==='promoted',canOffer=!promoted&&s&&stateOf(s)==='open'&&counts(s,c).booked<ruleFor(c).cap;
+    return `<div class="list-item"><div class="li-main"><b>${esc(st?.full_name||'Pelajar tidak ditemui')}</b><div class="li-sub">${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'—'} · ${esc(venueName(venueOf(s,c)))}</div></div><div class="actions">${promoted?'<span class="badge b-info">Tawaran dihantar</span>':canOffer?`<button class="btn sm primary" data-action="sb-wait-promote" data-id="${w.id}">Tawarkan tempat</button>`:''}${!promoted?`<button class="btn sm danger-o" data-action="sb-wait-leave" data-id="${w.id}">Keluarkan</button>`:''}</div></div>`;
   }).join('')||'<div class="empty">Tiada waitlist aktif dalam slot.</div>';
 };
 const availabilityView = () => {
