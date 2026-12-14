@@ -72,7 +72,7 @@ declare
   v_request uuid;
 begin
   if auth.uid() is null or public.my_role() <> 'parent'
-     or p_student is null or not exists(select 1 from public.parent_student_ids() pid where pid=p_student) then
+     or p_student is null or not exists(select 1 from public.parent_student_ids() as owned(student_id) where owned.student_id=p_student) then
     raise exception 'Tiada kebenaran untuk pelajar ini.';
   end if;
   select * into v_session from public.class_sessions
