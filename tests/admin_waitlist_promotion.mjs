@@ -8,7 +8,7 @@ const migration=readFileSync(new URL('../supabase/migrations/20261214_admin_wait
 assert.match(admin,/booking_requests'\)\.filter\(b=>b\.session_id===s\.id && \['new','accepted'\]\.includes\(b\.status\)\)/);
 assert.match(admin,/data-action="sb-wait-promote"/);
 assert.match(admin,/rpc\('admin_promote_slot_waitlist'/);
-assert.match(admin,/status==='promoted'/);
+assert.match(admin,/promoted=w\.status==='promoted'/);
 assert.match(parent,/\['waiting','promoted'\]\.includes\(w\.status\)/);
 assert.match(parent,/Tempat ditawarkan/);
 
