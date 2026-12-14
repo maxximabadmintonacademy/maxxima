@@ -19,6 +19,7 @@ export const NAV = [
     { id: 'kemasukan', label: 'Pendaftaran', icon: 'userplus', count: () => T('students').filter(s => ['pending', 'awaiting_payment'].includes(s.status)).length },
     { id: 'pelajar', label: 'Senarai Pelajar', icon: 'users' },
     { id: 'tempahan', label: 'Tempahan', icon: 'calendar', count: () => T('booking_requests').filter(b => b.status === 'new').length, red: true },
+    { id: 'slotbooking', label: 'Slot & Tempahan', icon: 'calendar', count: () => T('class_sessions').filter(s => s.session_date >= new Date().toISOString().slice(0,10) && s.slot_state === 'closed' && !s.court).length, red: true },
     { id: 'importsesi', label: 'Import Sesi Invois', icon: 'calendar', count: () => T('session_import').filter(r => r.state === 'open').length },
   ] },
   { group: 'Pemasaran & Acara', items: [
