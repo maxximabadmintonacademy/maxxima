@@ -16,6 +16,8 @@ create table if not exists public.slot_notification_queue (
 create index if not exists slot_notification_queue_status_created_idx
   on public.slot_notification_queue(status,created_at desc);
 alter table public.slot_notification_queue enable row level security;
+revoke all on public.slot_notification_queue from public, anon;
+grant select, insert, update, delete on public.slot_notification_queue to authenticated;
 drop policy if exists slot_notification_queue_admin_all on public.slot_notification_queue;
 create policy slot_notification_queue_admin_all
   on public.slot_notification_queue for all to authenticated
