@@ -80,8 +80,7 @@ const askRows = () => T('slot_asks').slice().sort((a,b)=>(b.created_at||'').loca
   const s=byId('class_sessions',a.session_id), c=sessionClass(s), st=STATE[stateOf(s)]||STATE.legacy;
   return `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'Sesi tiada'}</b><span class="badge ${ASK[a.status]?.[1]||'b-muted'}">${ASK[a.status]?.[0]||a.status}</span></div>
   <div class="muted" style="font-size:12.5px;margin:5px 0">Coach: ${esc(staffName(a.coach_id))} · ${hm(a.start_time)}–${hm(a.end_time)} · ${esc(a.note||'')}</div>
-  ${a.status==='asked'?'<div class="hint">Rekod permintaan sahaja. Notifikasi coach belum dihantar melalui modul ini.</div>':''}
-${a.status==='asked'?'<div class="hint">Menunggu coach menjawab melalui Portal Coach. Sasaran jawapan: 12 jam.</div>':''}
+  ${a.status==='asked'?'<div class="hint">Menunggu coach menjawab melalui Portal Coach. Sasaran jawapan: 12 jam.</div>':''}
   ${a.status==='accepted' && s && stateOf(s)==='draft'?'<div class="hint">Jawapan direkod. Slot menunggu kelulusan owner.</div>':''}${a.status==='accepted' && s && stateOf(s)==='open'?'<div class="actions" style="margin-top:9px"><button class="btn sm primary" data-action="sb-extension" data-id="'+a.id+'">Cipta draf sesi sambungan</button></div>':''}</div>`;
 }).join('')||'<div class="card empty">Belum ada permintaan sesi sambungan atau pengesahan coach.</div>';
 const waitRows = () => {
