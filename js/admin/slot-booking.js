@@ -15,11 +15,16 @@ const AGE = [['5-8','5–8 tahun'],['9-12','9–12 tahun'],['13-17','13–17 tah
 const STATE = { legacy:['Sedia ada','b-muted'], draft:['Draf','b-warn'], open:['Dibuka','b-ok'], closed:['Ditutup T−48','b-info'], confirmed:['Court ditempah','b-ok'] };
 const ASK = { asked:['Menunggu jawapan','b-warn'], accepted:['Coach setuju','b-ok'], declined:['Coach tidak dapat','b-bad'], opened:['Sesi dibuka','b-info'], dismissed:['Ditutup','b-muted'] };
 const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Court perlu ditempah'],['conflicts','Konflik jadual'],['waitlist','Waitlist'],['availability','Availability coach'],['notifications','Notifikasi'],['rules','Polisi']];
-async function checkScheduleConflicts(id){
+async function checkScheduleConflicts(id,court=null){
   if(S.mode!=='supabase')return [];
   const {rpc}=await import('../data.js');
-  const result=await rpc('admin_check_session_conflicts',{p_session_id:id});
+  const result=await rpc('admin_check_session_conflicts',{p_session_id:id,p_court:court});
   return Array.isArray(result)?result:[];
+}
+async function requireConflictFree(id){
+  const rows=await checkScheduleConflicts(id);
+  if(rows.length){showConflictReport(rows);return false;}
+  return true;
 }
 function showConflictReport(rows){
   const blocks=rows.filter(x=>x.severity==='block'),warnings=rows.filter(x=>x.severity!=='block');
@@ -180,6 +185,7 @@ function beginFlow(id){
   if(!coach)return toast('Tetapkan coach dahulu sebelum minta pengesahan.',true);
   if(stateOf(s)==='legacy'){
     confirmModal({title:'Mulakan aliran tempahan?',message:'Sesi ini akan ditandakan sebagai draf. Rekod permintaan pengesahan coach akan dibuat; tiada notifikasi dihantar.',ok:'Teruskan',onOk:async()=>{
+      if(!await requireConflictFree(id))return;
       await update('class_sessions',id,{slot_state:'draft'});
       const [start,end]=timeOf(s,c);
       const existing=T('slot_asks').find(a=>a.session_id===id);
@@ -220,6 +226,8 @@ async function createExtension(id){
     const weekday=new Date(d.date+'T12:00:00').getDay(),rule=ruleFor(c);
     const template=await insert('classes',{venue_id:venue,programme_id:c.programme_id,weekday,start_time:d.start,end_time:d.end,court:null,coach_id:coach,capacity:rule.cap,active:false,categories:c.categories||[],billing:c.billing||'package',rate_coach:c.rate_coach??null,rate_court:c.rate_court??null,title:(c.title||progName(c.programme_id))+' · sesi sambungan',age_band:d.age_band,min_students:rule.min,slot_note:'Template sekali guna untuk sesi sambungan.'});
     const ns=await insert('class_sessions',{class_id:template.id,session_date:d.date,status:'scheduled',coach_id:coach,court:null,start_time:d.start,end_time:d.end,venue_id:venue,slot_state:'draft',age_band:d.age_band,cap:rule.cap,min_students:rule.min,slot_kind:'group',parent_session_id:s.id,slot_note:'Sesi sambungan — menunggu kelulusan owner.'});
+    const conflicts=await checkScheduleConflicts(ns.id);
+    if(conflicts.length){app.slotBookingTab='conflicts';showConflictReport(conflicts);return;}
     await insert('slot_asks',{session_id:ns.id,coach_id:coach,start_time:d.start,end_time:d.end,status:'accepted',responded_at:new Date().toISOString(),note:'Coach telah mengesahkan masa sesi sambungan. Menunggu kelulusan owner.'});
     await update('slot_asks',id,{new_session_id:ns.id,status:'opened'});
     toast('Draf sesi sambungan dicipta. Belum dibuka kepada ibu bapa.');app.render();
@@ -232,12 +240,12 @@ Object.assign(ACTIONS,{
  'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','booking_requests','slot_asks','slot_waitlist','slot_notification_queue','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
  'sb-start':beginFlow,
  'sb-ask':requestCoach,
- 'sb-reassign':id=>{const a=byId('slot_asks',id),s=byId('class_sessions',a?.session_id);if(!a||a.status!=='declined'||!s)return toast('Permintaan tidak boleh ditugaskan semula.',true);const c=sessionClass(s);openModal({title:'Tugaskan coach lain',submit:'Hantar permintaan',body:reassignCoachForm(a),onSubmit:async d=>{const coach=val(d.coach_id);if(!coach)throw new Error('Pilih coach.');const [start,end]=timeOf(s,c);await update('class_sessions',s.id,{coach_id:coach});await update('slot_asks',id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null,note:val(d.note)});toast('Permintaan dihantar ke Portal Coach.');app.render();}});},
+ 'sb-reassign':id=>{const a=byId('slot_asks',id),s=byId('class_sessions',a?.session_id);if(!a||a.status!=='declined'||!s)return toast('Permintaan tidak boleh ditugaskan semula.',true);const c=sessionClass(s);openModal({title:'Tugaskan coach lain',submit:'Hantar permintaan',body:reassignCoachForm(a),onSubmit:async d=>{const coach=val(d.coach_id);if(!coach)throw new Error('Pilih coach.');const [start,end]=timeOf(s,c),oldCoach=s.coach_id;await update('class_sessions',s.id,{coach_id:coach});const conflicts=await checkScheduleConflicts(s.id);if(conflicts.length){await update('class_sessions',s.id,{coach_id:oldCoach});showConflictReport(conflicts);return;}await update('slot_asks',id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null,note:val(d.note)});toast('Permintaan dihantar ke Portal Coach.');app.render();}});},
 
  'sb-open':id=>{const a=T('slot_asks').find(x=>x.session_id===id);if(!a||a.status!=='accepted')return toast('Slot hanya boleh dibuka selepas coach disahkan.',true);confirmModal({title:'Luluskan dan buka slot?',message:'Selepas dibuka, slot boleh dipaparkan untuk tempahan. Pastikan program, kumpulan umur, coach, venue dan had pelajar betul.',ok:'Lulus & buka',onOk:async()=>{if(!await requireConflictFree(id))return;await update('class_sessions',id,{slot_state:'open',opened_at:new Date().toISOString()});await update('slot_asks',a.id,{status:'opened'});toast('Slot diluluskan dan dibuka.');app.render();}});},
 'sb-min-review':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c),n=counts(s,c);openModal({title:'Minimum pelajar belum cukup',cancel:'Tutup',body:'<div class="hint warn">Slot ini mempunyai '+n.booked+'/'+r.min+' pelajar. Mengikut pelan Maxxima, owner perlu pilih sama ada membatalkan slot atau menggabungkan pelajar dengan slot lain. Tempahan court belum boleh dibuat.</div><p>Fungsi pembatalan dan gabungan automatik belum disediakan. Sila urus keputusan ini melalui Kalendar Sesi buat masa ini.</p><a class="btn" href="#kalendar" data-action="close-modal">Buka Kalendar Sesi</a>'});},
  'sb-close':id=>{const s=byId('class_sessions',id),c=sessionClass(s),h=hoursTo(s),r=ruleFor(c);if(h<0||h>48)return toast('Slot hanya boleh ditutup dalam tetingkap T−48 jam.',true);if(counts(s,c).booked<r.min)return toast('Belum cukup minimum. Sila semak pilihan batal atau gabung dahulu.',true);confirmModal({title:'Tutup tempahan?',message:'Tempahan akan ditutup. Semak bilangan pelajar dan teruskan ke pengesahan court.',ok:'Tutup tempahan',onOk:async()=>{await update('class_sessions',id,{slot_state:'closed',closed_at:new Date().toISOString()});app.render();}});},
- 'sb-court':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c);if(counts(s,c).booked<r.min)return toast('Court tidak boleh disahkan sebelum minimum pelajar dipenuhi atau keputusan owner dibuat.',true);openModal({title:'Pengesahan tempahan court',submit:'Sahkan court',body:courtForm(s),onSubmit:async d=>{const conflicts=await checkScheduleConflicts(id);if(conflicts.some(x=>x.severity==='block')){showConflictReport(conflicts);throw new Error('Court tidak boleh disahkan sehingga konflik court/coach diselesaikan.');}await update('class_sessions',id,{court:d.court.trim(),slot_note:val(d.note),slot_state:'confirmed',court_at:new Date().toISOString()});toast('Court direkod dan disahkan.');app.render();}});},
+ 'sb-court':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c);if(counts(s,c).booked<r.min)return toast('Court tidak boleh disahkan sebelum minimum pelajar dipenuhi atau keputusan owner dibuat.',true);openModal({title:'Pengesahan tempahan court',submit:'Sahkan court',body:courtForm(s),onSubmit:async d=>{const conflicts=await checkScheduleConflicts(id,d.court);if(conflicts.some(x=>x.severity==='block')){showConflictReport(conflicts);throw new Error('Court tidak boleh disahkan sehingga konflik court/coach diselesaikan.');}await update('class_sessions',id,{court:d.court.trim(),slot_note:val(d.note),slot_state:'confirmed',court_at:new Date().toISOString()});toast('Court direkod dan disahkan.');app.render();}});},
  'sb-extension-ask':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c),n=counts(s,c);if(!r.trigger||n.booked<r.trigger)return toast('Belum mencapai trigger sesi sambungan.',true);requestCoach(id);},
  'sb-extension':createExtension,
  'sb-ask-create-extension':createExtension,
