@@ -33,7 +33,7 @@ VIEWS.tempahan = () => {
   </div>${T('booking_requests').some(b => !b.student_id && b.status === 'new') ? `<div class="hint warn" style="margin-top:8px">${ic('alert', 'sm')} ${T('booking_requests').filter(b => !b.student_id && b.status === 'new').length} tempahan belum dipadankan dengan pelajar — pilih pelajar pada senarai di bawah.</div>` : ''}</div>
   <div class="card"><ul class="list">${list.slice(0, 300).map(b => { const st = byId('students', b.student_id), pk = st ? livePackages(b.student_id) : []; return `<li class="list-item" style="flex-wrap:wrap">
     ${b.status === 'new' && st ? `<input type="checkbox" class="bk-chk" data-on-change="bk-chk" data-key="${b.id}" ${sel.has(b.id) ? 'checked' : ''} style="width:auto;height:auto">` : ''}${avatar(bkName(b))}
-    <div class="li-main"><div class="li-title">${esc(bkName(b))} <span class="badge ${b.kind === 'group' ? 'b-info' : 'b-purple'}">${b.kind === 'group' ? 'Kumpulan' : 'Personal'}</span> <span class="badge ${ACT[b.action || 'book'][1]}">${ACT[b.action || 'book'][0]}</span>${b.late ? ' <span class="badge b-bad">&lt;48 jam</span>' : ''} ${badge(b.status === 'new' ? 'new' : b.status, { new: 'Baharu', accepted: 'Diterima', rejected: 'Ditolak', cancelled: 'Dibatalkan' }[b.status])}${b.source === 'sistem-lama' ? ' <span class="badge b-muted">Sistem lama</span>' : ''}</div>
+    <div class="li-main"><div class="li-title">${esc(bkName(b))} <span class="badge ${b.kind === 'group' ? 'b-info' : 'b-purple'}">${b.kind === 'group' ? 'Kumpulan' : 'Personal'}</span> <span class="badge ${ACT[b.action || 'book'][1]}">${ACT[b.action || 'book'][0]}</span>${b.late ? ' <span class="badge b-bad">&lt;48 jam</span>' : ''} ${badge(b.status === 'new' ? 'new' : b.status, { new: 'Baharu', accepted: 'Diterima', rejected: 'Ditolak', cancelled: 'Dibatalkan' }[b.status])}${b.source === 'sistem-lama' ? ' <span class="badge b-muted">Sistem lama</span>' : b.source === 'slot_waitlist' ? ' <span class="badge b-info">Tawaran waitlist</span>' : ''}</div>
       <div class="li-sub">${esc(bkWhen(b))}</div>
       ${st ? `<div class="li-sub">${pk.length ? 'Pakej aktif: ' + esc(pk.map(p => p.name).join(', ')) : '<span style="color:var(--warn)">Tiada pakej aktif — akan dibil walk-in / bulanan</span>'}${b.notes ? ' · “' + esc(b.notes) + '”' : ''}${b.admin_note ? ' · Admin: ' + esc(b.admin_note) : ''}</div>`
         : `<div class="li-sub" style="color:var(--warn)">Belum dipadankan · penjaga ${esc(b.ext_guardian || '—')} ${esc(b.ext_phone || '')}${b.notes ? ' · ' + esc(b.notes) : ''}</div>
@@ -100,7 +100,7 @@ Object.assign(ACTIONS, {
   'bk-selall': () => { const src = UI.bkSrc || '', q = (UI.bkQ || '').toLowerCase(); UI.bkSel = new Set(T('booking_requests').filter(b => b.status === 'new' && b.student_id && (!src || (src === 'unmatched' ? false : (b.source || 'portal') === src)) && (!q || bkName(b).toLowerCase().includes(q))).map(b => b.id)); app.render(); },
   'bk-accept-many': async () => {
     const ids = [...(UI.bkSel || [])], L = ids.map(id => byId('booking_requests', id)).filter(b => b && b.status === 'new' && b.student_id);
-    const ok = L.filter(b => b.kind === 'group' && b.class_id && b.session_date && (!b.action || b.action === 'book')), skip = L.length - ok.length;
+    const ok = L.filter(b => b.kind === 'group' && b.class_id && b.session_date && (!b.action || b.action === 'book') && b.source !== 'slot_waitlist'), skip = L.length - ok.length;
     confirmModal({ title: 'Terima tempahan dipilih?', message: `${ok.length} tempahan kumpulan akan diterima dan dimasukkan ke sesi.${skip ? ` ${skip} lagi (personal / reschedule / slot tiada dalam jadual) perlu diterima satu persatu.` : ''}`, ok: 'Terima', onOk: async () => {
       let n = 0, x = 0; for (const b of ok) { if (await acceptGroup(b, b.class_id)) n++; else x++; }
       UI.bkSel = new Set(); toast(`${n} tempahan diterima${x ? ` · ${x} tidak dapat diterima (sesi dibatalkan / dipindah)` : ''}`, !!x); app.render(); } });
@@ -154,6 +154,11 @@ Object.assign(ACTIONS, {
   },
   'bk-accept': async id => {
     const b = byId('booking_requests', id);
+    if (b?.source === 'slot_waitlist') {
+      if (b.status !== 'new' || !b.session_id) return toast('Tawaran waitlist ini tidak lagi menunggu pengesahan.', true);
+      const st=byId('students',b.student_id),s=byId('class_sessions',b.session_id);
+      return confirmModal({title:'Sahkan tempahan waitlist?',message:(st?.full_name||'Pelajar')+' · '+(s?fmtDate(s.session_date):'Sesi')+'. Sistem akan menyemak semula kapasiti di database, mewujudkan rekod attendance sebagai booked dan memaklumkan ibu bapa. Tiada rekod hadir akan dibuat.',ok:'Sahkan tempahan',onOk:async()=>{await rpc('admin_confirm_slot_waitlist_booking',{p_booking_id:id});await refresh(['booking_requests','attendance','notifications','class_sessions']);toast('Tempahan waitlist disahkan. Attendance direkod sebagai booked.');app.render();}});
+    }
     if (b.action && b.action !== 'book') return approveChange(b);
     if (!b.student_id) return toast('Padankan pelajar dahulu', true);
     if (b.kind === 'group') {
