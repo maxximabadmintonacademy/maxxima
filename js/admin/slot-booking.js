@@ -14,7 +14,27 @@ const RULES = {
 const AGE = [['5-8','5–8 tahun'],['9-12','9–12 tahun'],['13-17','13–17 tahun'],['adult','Dewasa']];
 const STATE = { legacy:['Sedia ada','b-muted'], draft:['Draf','b-warn'], open:['Dibuka','b-ok'], closed:['Ditutup T−48','b-info'], confirmed:['Court ditempah','b-ok'] };
 const ASK = { asked:['Menunggu jawapan','b-warn'], accepted:['Coach setuju','b-ok'], declined:['Coach tidak dapat','b-bad'], opened:['Sesi dibuka','b-info'], dismissed:['Ditutup','b-muted'] };
-const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Court perlu ditempah'],['conflicts','Konflik jadual'],['waitlist','Waitlist'],['availability','Availability coach'],['notifications','Notifikasi'],['rules','Polisi']];
+const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Court perlu ditempah'],['conflicts','Konflik jadual'],['attendance','Kehadiran & check-in'],['waitlist','Waitlist'],['availability','Availability coach'],['notifications','Notifikasi'],['rules','Polisi']];
+const attendanceAuditItems=()=>T('class_sessions').filter(s=>s.status!=='cancelled'&&s.session_date>=addDays(todayISO(),-7)&&s.session_date<=addDays(todayISO(),21)).map(s=>({s,c:sessionClass(s)})).filter(x=>x.c&&byId('programmes',x.c.programme_id)?.kind!=='personal').sort((a,b)=>(a.s.session_date+' '+timeOf(a.s,a.c)[0]).localeCompare(b.s.session_date+' '+timeOf(b.s,b.c)[0]));
+function attendanceAudit(s,c){
+  const due=Date.now()>=stamp(s).getTime()+10*60*1000;
+  const students=bookedIds(s,c),records=T('attendance').filter(a=>a.session_id===s.id);
+  const missingStudents=due?students.filter(id=>!records.some(a=>a.student_id===id&&a.status!=='booked')):[];
+  const coaches=new Set([coachOf(s,c),...(c.extra_coach_ids||[]),...T('session_groups').filter(g=>g.session_id===s.id&&g.coach_id).map(g=>g.coach_id),...T('session_assignments').filter(a=>a.session_id===s.id&&a.status==='accepted').map(a=>a.staff_id)].filter(Boolean));
+  const checkins=T('coach_checkins').filter(x=>(x.session_id===s.id||(!x.session_id&&x.class_id===c.id&&x.session_date===s.session_date))&&x.kind==='in');
+  const missingCoaches=due?[...coaches].filter(id=>!checkins.some(x=>x.staff_id===id)):[];
+  return {due,students,records,missingStudents,coaches:[...coaches],checkins,missingCoaches};
+}
+function showAttendanceAudit(s,c){
+  const a=attendanceAudit(s,c),names=ids=>ids.map(id=>esc(byId('students',id)?.full_name||'Pelajar tidak ditemui')).join(', ')||'Tiada';
+  const coaches=ids=>ids.map(id=>esc(staffName(id))).join(', ')||'Tiada';
+  const body=!a.due?'<div class="hint">Sesi belum mencapai masa semakan. Check-in coach dijangka sebelum/ketika sesi mengikut SOP.</div>':
+    '<div class="grid g-2"><div class="card card-pad"><b>'+a.records.filter(x=>x.status!=='booked').length+'/'+a.students.length+'</b><div class="muted">Rekod pelajar selesai</div></div><div class="card card-pad"><b>'+a.checkins.length+'/'+a.coaches.length+'</b><div class="muted">Check-in coach</div></div></div>'+
+    '<h4>Pelajar belum direkod ('+a.missingStudents.length+')</h4><p>'+names(a.missingStudents)+'</p><h4>Coach belum check-in ('+a.missingCoaches.length+')</h4><p>'+coaches(a.missingCoaches)+'</p><p class="hint">Status booked ialah tempahan, bukan bukti kehadiran. Sistem tidak menukar rekod kepada absent secara automatik.</p>';
+  openModal({title:'Semakan sesi · '+fmtDate(s.session_date),cancel:'Tutup',body:'<p><b>'+esc(progName(c.programme_id))+'</b> · '+hm(timeOf(s,c)[0])+'–'+hm(timeOf(s,c)[1])+' · '+esc(venueName(venueOf(s,c)))+'</p>'+body});
+}
+const attendanceRows=items=>items.map(({s,c})=>{const a=attendanceAudit(s,c),missing=a.missingStudents.length+a.missingCoaches.length,label=!a.due?'Belum perlu semak':missing?'Tindakan diperlukan':'Lengkap';return '<div class="list-item"><div class="li-main"><b>'+esc(progName(c.programme_id))+' · '+fmtDate(s.session_date)+'</b><div class="li-sub">'+hm(timeOf(s,c)[0])+'–'+hm(timeOf(s,c)[1])+' · '+esc(venueName(venueOf(s,c)))+' · '+a.missingStudents.length+' pelajar belum direkod · '+a.missingCoaches.length+' coach belum check-in</div></div><span class="badge '+(missing?'b-warn':a.due?'b-ok':'b-muted')+'">'+label+'</span><button class="btn sm" data-action="sb-attendance-check" data-id="'+s.id+'">Semak</button></div>';}).join('')||'<div class="card empty">Tiada sesi dalam julat audit 7 hari lepas hingga 21 hari akan datang.</div>';
+
 async function checkScheduleConflicts(id,court=null){
   if(S.mode!=='supabase')return [];
   const {rpc}=await import('../data.js');
@@ -167,6 +187,7 @@ VIEWS.slotbooking = () => {
     :tab==='asks'?askRows()
     :tab==='courts'?items.filter(x=>stateOf(x.s)==='closed'&&!x.s.court || stateOf(x.s)==='closed'&&x.s.court).map(slotRow).join('')||'<div class="card empty">Tiada slot menunggu pengesahan court.</div>'
     :tab==='conflicts'?'<div class="card card-pad"><p class="hint">Semakan menggunakan sesi aktif pada tarikh yang sama. Pertindihan court/coach menyekat kelulusan; perbezaan venue memerlukan buffer minimum 15 minit. Buffer ini belum mengira ETA trafik sebenar.</p>'+conflictRows(items)+'</div>'
+    :tab==='attendance'?'<div class="card card-pad"><p class="hint">Audit 7 hari lepas hingga 21 hari akan datang. Sistem hanya mengesan rekod yang belum lengkap; ia tidak menanda pelajar absent secara automatik.</p>'+attendanceRows(attendanceAuditItems())+'</div>'
     :tab==='waitlist'?'<div class="card card-pad">'+waitRows()+'</div>'
     :tab==='availability'?availabilityView():tab==='notifications'?notificationRows():rulesView();
   return `${pageHead('Slot & Tempahan','Pusat kawalan slot 21 hari, pengesahan coach, penutupan T−48, court dan waitlist.',`<button class="btn" data-action="sb-create">${ic('plus','sm')} Cipta slot draf</button><button class="btn" data-action="sb-refresh">${ic('refresh','sm')} Muat semula</button>`)}
@@ -235,9 +256,10 @@ async function createExtension(id){
 }
 Object.assign(ACTIONS,{
  'sb-tab':k=>{app.slotBookingTab=k;app.render();},
+ 'sb-attendance-check':id=>{const s=byId('class_sessions',id),c=sessionClass(s);if(!s||!c)return toast('Sesi tidak ditemui.',true);showAttendanceAudit(s,c);},
  'sb-conflict-check':async id=>{try{const rows=await checkScheduleConflicts(id);if(!rows.length)return toast('Tiada konflik court, coach atau buffer perjalanan dikesan.');showConflictReport(rows);}catch(e){toast(e.message||'Semakan konflik gagal.',true);}},
  'sb-create':()=>openModal({title:'Cipta slot draf',submit:'Cipta draf',wide:true,body:newSlotForm(),onSubmit:createSlotDraft}),
- 'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','booking_requests','slot_asks','slot_waitlist','slot_notification_queue','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
+ 'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','booking_requests','slot_asks','slot_waitlist','slot_notification_queue','staff_avail_dates','staff','classes','waitlist','coach_checkins','session_groups','session_assignments','class_enrolments']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
  'sb-start':beginFlow,
  'sb-ask':requestCoach,
  'sb-reassign':id=>{const a=byId('slot_asks',id),s=byId('class_sessions',a?.session_id);if(!a||a.status!=='declined'||!s)return toast('Permintaan tidak boleh ditugaskan semula.',true);const c=sessionClass(s);openModal({title:'Tugaskan coach lain',submit:'Hantar permintaan',body:reassignCoachForm(a),onSubmit:async d=>{const coach=val(d.coach_id);if(!coach)throw new Error('Pilih coach.');const [start,end]=timeOf(s,c),oldCoach=s.coach_id;await update('class_sessions',s.id,{coach_id:coach});const conflicts=await checkScheduleConflicts(s.id);if(conflicts.length){await update('class_sessions',s.id,{coach_id:oldCoach});showConflictReport(conflicts);return;}await update('slot_asks',id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null,note:val(d.note)});toast('Permintaan dihantar ke Portal Coach.');app.render();}});},
