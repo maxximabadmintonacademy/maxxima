@@ -36,6 +36,9 @@ const bookedIds = (s,c) => {
   T('attendance').filter(a=>a.session_id===s.id && a.status==='booked').forEach(a=>{
     if (byId('students',a.student_id)?.status==='active') ids.add(a.student_id);
   });
+  T('booking_requests').filter(b=>b.session_id===s.id && ['new','accepted'].includes(b.status)).forEach(b=>{
+    if (byId('students',b.student_id)?.status==='active') ids.add(b.student_id);
+  });
   return [...ids];
 };
 const counts = (s,c) => ({
@@ -95,8 +98,8 @@ const notificationRows = () => T('slot_notification_queue').slice().sort((a,b)=>
 }).join('')||'<div class="card empty">Belum ada draf notifikasi slot.</div>';
 const waitRows = () => {
   const rows=T('slot_waitlist').filter(w=>w.status==='waiting').slice().sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
-  return rows.map(w=>{const s=byId('class_sessions',w.session_id),st=byId('students',w.student_id),c=sessionClass(s);
-    return `<div class="list-item"><div class="li-main"><b>${esc(st?.full_name||'Pelajar tidak ditemui')}</b><div class="li-sub">${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'—'} · ${esc(venueName(venueOf(s,c)))}</div></div><button class="btn sm danger-o" data-action="sb-wait-leave" data-id="${w.id}">Keluarkan</button></div>`;
+  return rows.map(w=>{const s=byId('class_sessions',w.session_id),st=byId('students',w.student_id),c=sessionClass(s),canOffer=s&&stateOf(s)==='open'&&counts(s,c).booked<ruleFor(c).cap;
+    return `<div class="list-item"><div class="li-main"><b>${esc(st?.full_name||'Pelajar tidak ditemui')}</b><div class="li-sub">${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'—'} · ${esc(venueName(venueOf(s,c)))} · Menunggu</div></div><div class="actions">${canOffer?`<button class="btn sm primary" data-action="sb-wait-promote" data-id="${w.id}">Tawarkan tempat</button>`:''}<button class="btn sm danger-o" data-action="sb-wait-leave" data-id="${w.id}">Keluarkan</button></div></div>`;
   }).join('')||'<div class="empty">Tiada waitlist aktif dalam slot.</div>';
 };
 const availabilityView = () => {
@@ -208,7 +211,7 @@ async function createExtension(id){
 Object.assign(ACTIONS,{
  'sb-tab':k=>{app.slotBookingTab=k;app.render();},
  'sb-create':()=>openModal({title:'Cipta slot draf',submit:'Cipta draf',wide:true,body:newSlotForm(),onSubmit:createSlotDraft}),
- 'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','slot_asks','slot_waitlist','slot_notification_queue','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
+ 'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','booking_requests','slot_asks','slot_waitlist','slot_notification_queue','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
  'sb-start':beginFlow,
  'sb-ask':requestCoach,
  'sb-reassign':id=>{const a=byId('slot_asks',id),s=byId('class_sessions',a?.session_id);if(!a||a.status!=='declined'||!s)return toast('Permintaan tidak boleh ditugaskan semula.',true);const c=sessionClass(s);openModal({title:'Tugaskan coach lain',submit:'Hantar permintaan',body:reassignCoachForm(a),onSubmit:async d=>{const coach=val(d.coach_id);if(!coach)throw new Error('Pilih coach.');const [start,end]=timeOf(s,c);await update('class_sessions',s.id,{coach_id:coach});await update('slot_asks',id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null,note:val(d.note)});toast('Permintaan dihantar ke Portal Coach.');app.render();}});},
@@ -224,7 +227,8 @@ Object.assign(ACTIONS,{
  'sb-notif-send':id=>{const n=byId('slot_notification_queue',id);if(!n||n.status!=='draft')return toast('Draf sudah diproses.',true);confirmModal({title:'Lulus & hantar notifikasi?',message:'Notifikasi dalam aplikasi akan dihantar kepada ibu bapa bagi '+(n.student_ids||[]).length+' pelajar. Tindakan ini tidak boleh ditarik balik.',ok:'Lulus & hantar',onOk:async()=>{const sent=await (await import('../data.js')).rpc('admin_send_slot_notification',{p_id:id});await (await import('../data.js')).refresh(['slot_notification_queue']);toast('Notifikasi dihantar kepada '+sent+' akaun ibu bapa.');app.render();}});},
  'sb-notif-cancel':id=>confirmModal({title:'Batalkan draf notifikasi?',message:'Draf tidak akan dihantar.',ok:'Batalkan draf',danger:true,onOk:async()=>{await update('slot_notification_queue',id,{status:'cancelled'});app.render();}}),
 'sb-wait-add':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c);if(counts(s,c).booked<r.cap)return toast('Slot belum penuh; pelajar boleh ditempah terus.',true);openModal({title:'Tambah pelajar ke waitlist',submit:'Masuk waitlist',body:`<div class="form-grid">${F('Pelajar','student_id',{opts:T('students').filter(x=>x.status==='active').map(x=>[x.id,x.full_name]),req:true,full:true})}${F('Nota','note',{full:true})}</div>`,onSubmit:async d=>{if(T('slot_waitlist').some(w=>w.session_id===id&&w.student_id===d.student_id&&w.status==='waiting'))throw new Error('Pelajar sudah berada dalam waitlist slot ini.');await insert('slot_waitlist',{session_id:id,student_id:d.student_id,status:'waiting',note:val(d.note)});toast('Pelajar ditambah ke waitlist.');app.render();}});},
- 'sb-wait-leave':id=>confirmModal({title:'Keluarkan daripada waitlist?',message:'Rekod waitlist akan ditandakan keluar. Tiada tempahan dibuat.',ok:'Keluarkan',danger:true,onOk:async()=>{await update('slot_waitlist',id,{status:'left'});app.render();}}),
+  'sb-wait-promote':id=>{const w=byId('slot_waitlist',id),s=byId('class_sessions',w?.session_id),st=byId('students',w?.student_id);if(!w||w.status!=='waiting'||!s)return toast('Rekod waitlist tidak lagi aktif.',true);const c=sessionClass(s);if(stateOf(s)!=='open'||counts(s,c).booked>=ruleFor(c).cap)return toast('Slot tiada kapasiti atau sudah ditutup.',true);confirmModal({title:'Tawarkan tempat kepada pelajar?',message:(st?.full_name||'Pelajar')+' akan dikeluarkan daripada senarai menunggu dan menerima notifikasi. Permintaan tempahan akan direkod sebagai menunggu pengesahan admin; attendance belum diwujudkan.',ok:'Tawarkan tempat',onOk:async()=>{const {rpc,refresh}=await import('../data.js');await rpc('admin_promote_slot_waitlist',{p_waitlist_id:id});await refresh(['slot_waitlist','booking_requests','class_sessions']);toast('Tawaran dihantar. Permintaan menunggu pengesahan admin.');app.render();}});},
+'sb-wait-leave':id=>confirmModal({title:'Keluarkan daripada waitlist?',message:'Rekod waitlist akan ditandakan keluar. Tiada tempahan dibuat.',ok:'Keluarkan',danger:true,onOk:async()=>{await update('slot_waitlist',id,{status:'left'});app.render();}}),
  'sb-avail-add':id=>{const st=byId('staff',id);openModal({title:'Pengecualian availability · '+st.full_name,submit:'Simpan',body:`<div class="form-grid">${F('Tarikh','on_date',{type:'date',value:todayISO(),req:true})}${F('Jenis','kind',{value:'off',opts:[['off','Cuti / tidak available'],['extra','Masa tambahan']]})}${F('Dari','from_time',{type:'time'})}${F('Hingga','to_time',{type:'time'})}${F('Nota','note',{full:true})}</div>`,onSubmit:async d=>{if(d.kind==='extra'&&(!d.from_time||!d.to_time||d.to_time<=d.from_time))throw new Error('Masa tambahan tidak sah.');await insert('staff_avail_dates',{staff_id:id,on_date:d.on_date,kind:d.kind,from_time:val(d.from_time),to_time:val(d.to_time),note:val(d.note)});app.render();}});},
  'sb-avail-del':id=>confirmModal({title:'Padam pengecualian availability?',message:'Rekod ini akan dipadam.',ok:'Padam',danger:true,onOk:async()=>{const {remove}=await import('../data.js');await remove('staff_avail_dates',id);app.render();}})
 });
