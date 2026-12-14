@@ -12,13 +12,13 @@ const endTime=String((future.getHours()+1)%24).padStart(2,'0')+':'+String(future
 const staff=[{id:'coach-1',full_name:'Coach One',active:true},{id:'coach-2',full_name:'Coach Two',active:true}];
 const students=Array.from({length:6},(_,i)=>({id:'student-'+(i+1),full_name:'Player '+(i+1),status:'active'}));
 const tables={
-  classes:[{id:'class-1',programme_id:'prog-f',venue_id:'venue-1',coach_id:'coach-1',capacity:6,min_students:4,active:true,start_time:time,end_time:endTime,weekday:new Date(date+'T12:00:00').getDay()}],
+  classes:[{id:'class-1',programme_id:'prog-f',venue_id:'venue-1',coach_id:'coach-1',capacity:6,min_students:4,active:true,start_time:time,end_time:endTime,weekday:new Date(date+'T12:00:00').getDay()},{id:'class-2',programme_id:'prog-f',venue_id:'venue-1',coach_id:'coach-1',capacity:6,min_students:4,active:true,start_time:time,end_time:endTime,weekday:new Date(date+'T12:00:00').getDay()}],
   programmes:[{id:'prog-f',name:'Foundation',kind:'group'}],
   venues:[{id:'venue-1',name:'GoTeam'}],
   staff,students,
   class_sessions:[
     {id:'session-under',class_id:'class-1',session_date:date,status:'scheduled',coach_id:'coach-1',venue_id:'venue-1',start_time:time,end_time:endTime,slot_state:'open',age_band:'5-8'},
-    {id:'session-ok',class_id:'class-1',session_date:add(2),status:'scheduled',coach_id:'coach-1',venue_id:'venue-1',start_time:time,end_time:endTime,slot_state:'open',age_band:'5-8'}
+    {id:'session-ok',class_id:'class-2',session_date:date,status:'scheduled',coach_id:'coach-1',venue_id:'venue-1',start_time:time,end_time:endTime,slot_state:'open',age_band:'5-8'}
   ],
   class_enrolments:[1,2,3].map(i=>({id:'enr-'+i,class_id:'class-1',student_id:'student-'+i})),
   attendance:[],slot_asks:[
@@ -27,8 +27,10 @@ const tables={
   ],
   slot_waitlist:[],staff_avail_dates:[]
 };
-tables.class_enrolments.push({id:'enr-4',class_id:'class-1',student_id:'student-4'});
-tables.class_enrolments.push({id:'enr-5',class_id:'class-1',student_id:'student-5'});
+tables.class_enrolments.push({id:'enr-4',class_id:'class-2',student_id:'student-1'});
+tables.class_enrolments.push({id:'enr-5',class_id:'class-2',student_id:'student-2'});
+tables.class_enrolments.push({id:'enr-6',class_id:'class-2',student_id:'student-3'});
+tables.class_enrolments.push({id:'enr-7',class_id:'class-2',student_id:'student-4'});
 const S={mode:'demo',t:tables};
 const VIEWS={},ACTIONS={};
 const events={toasts:[],modal:null,confirm:null};
@@ -51,7 +53,7 @@ vm.runInNewContext(source,ctx);
 const html=VIEWS.slotbooking();
 assert.match(html,/Slot & Tempahan/);
 assert.match(html,/4\/6/); // four fixed-enrolment students are counted for the session
-assert.match(html,/Minimum belum cukup/); // under-minimum slot is gated at T-48
+assert.match(html,/Belum cukup minimum/); // under-minimum slot is gated at T-48
 ACTIONS['sb-min-review']('session-under');
 assert.match(events.modal.body,/membatalkan slot atau menggabungkan/);
 ACTIONS['sb-close']('session-under');
