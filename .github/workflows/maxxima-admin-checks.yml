@@ -31,3 +31,5 @@ jobs:
         run: node tests/admin_waitlist_promotion.mjs
       - name: Run admin schedule conflict checks
         run: node tests/admin_schedule_conflicts.mjs
+      - name: Run admin attendance reconciliation checks
+        run: node tests/admin_attendance_reconciliation.mjs
