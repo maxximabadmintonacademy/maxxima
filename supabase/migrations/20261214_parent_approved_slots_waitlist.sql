@@ -71,8 +71,8 @@ declare
   v_booked integer;
   v_request uuid;
 begin
-  if auth.uid() is null or public.my_role() <> 'parent'
-     or p_student is null or not exists(select 1 from public.parent_student_ids() as owned(student_id) where owned.student_id=p_student) then
+  if auth.uid() is null or coalesce(public.my_role(),'') <> 'parent'
+     or p_student is null or not exists(select 1 from public.students st where st.id=p_student and st.guardian_id=auth.uid() and st.status='active' and st.merged_into is null and st.archived_at is null) then
     raise exception 'Tiada kebenaran untuk pelajar ini.';
   end if;
   select * into v_session from public.class_sessions
@@ -80,7 +80,7 @@ begin
   if not found or v_session.slot_state <> 'open' or v_session.status='cancelled' then
     raise exception 'Slot tidak lagi dibuka.';
   end if;
-  if v_session.session_date < current_date or v_session.session_date > current_date + 21 then
+  if v_session.session_date < (now() at time zone 'Asia/Kuala_Lumpur')::date or v_session.session_date > (now() at time zone 'Asia/Kuala_Lumpur')::date + 21 then
     raise exception 'Tarikh slot di luar tempoh tempahan.';
   end if;
   if public.session_start(v_session.class_id,v_session.session_date) <= now() then
