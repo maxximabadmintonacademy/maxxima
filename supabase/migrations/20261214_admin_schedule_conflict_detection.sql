@@ -1,6 +1,6 @@
 -- Admin-only schedule conflict checker for persisted class sessions.
 -- Uses a fixed 15-minute minimum inter-venue buffer; it is not a route-time estimate.
-create or replace function public.admin_check_session_conflicts(p_session_id uuid)
+create or replace function public.admin_check_session_conflicts(p_session_id uuid,p_court text)
 returns jsonb
 language plpgsql
 security definer
@@ -22,7 +22,7 @@ begin
       coalesce(s.start_time,c.start_time) as start_time,
       coalesce(s.end_time,c.end_time) as end_time,
       coalesce(s.venue_id,c.venue_id) as venue_id,
-      coalesce(nullif(btrim(s.court),''),nullif(btrim(c.court),'')) as court,
+      coalesce(nullif(btrim(p_court),''),nullif(btrim(s.court),''),nullif(btrim(c.court),'')) as court,
       s.coach_id,c.coach_id as class_coach_id,c.extra_coach_ids,
       v.name as venue_name
     from public.class_sessions s
@@ -133,5 +133,5 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_check_session_conflicts(uuid) from public, anon;
-grant execute on function public.admin_check_session_conflicts(uuid) to authenticated;
+revoke all on function public.admin_check_session_conflicts(uuid,text) from public, anon;
+grant execute on function public.admin_check_session_conflicts(uuid,text) to authenticated;
