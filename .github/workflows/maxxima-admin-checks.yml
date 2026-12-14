@@ -25,3 +25,5 @@ jobs:
         run: node tests/admin_slot_booking_vm.mjs
       - name: Run parent approved-slot booking checks
         run: node tests/parent_approved_slot_booking.mjs
+      - name: Run slot notification approval checks
+        run: node tests/slot_notification_queue.mjs
