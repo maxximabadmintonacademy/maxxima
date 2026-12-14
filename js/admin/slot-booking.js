@@ -1,0 +1,190 @@
+// Aliran slot & tempahan berperingkat berasaskan pelan operasi Maxxima (12 Dis 2026).
+// Tiada mesej dihantar kepada ibu bapa atau coach dari modul ini. Rekod status sahaja;
+// integrasi notifikasi/portal coach memerlukan aliran kelulusan berasingan.
+import { VIEWS, ACTIONS } from '../registry.js';
+import { S, insert, update } from '../data.js';
+import { ic, esc, F, val, app, toast, openModal, confirmModal, pageHead, hm, todayISO, addDays, fmtDate } from '../ui.js';
+import { T, byId, venueName, progName, staffName, activeEnrolledIds } from './helpers.js';
+
+const RULES = {
+  foundation: { cap: 6, min: 4, trigger: 5, max: 6, label: 'Foundation' },
+  performance: { cap: 4, min: 4, trigger: 3, max: 5, label: 'Performance' },
+  elite: { cap: 3, min: 3, trigger: 2, max: 4, label: 'Elite' },
+};
+const AGE = [['5-8','5–8 tahun'],['9-12','9–12 tahun'],['13-17','13–17 tahun'],['adult','Dewasa']];
+const STATE = { legacy:['Sedia ada','b-muted'], draft:['Draf','b-warn'], open:['Dibuka','b-ok'], closed:['Ditutup T−48','b-info'], confirmed:['Court ditempah','b-ok'] };
+const ASK = { asked:['Menunggu jawapan','b-warn'], accepted:['Coach setuju','b-ok'], declined:['Coach tidak dapat','b-bad'], opened:['Sesi dibuka','b-info'], dismissed:['Ditutup','b-muted'] };
+const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Court perlu ditempah'],['waitlist','Waitlist'],['availability','Availability coach'],['rules','Polisi']];
+const progKey = c => {
+  const n = progName(c?.programme_id).toLowerCase();
+  return n.includes('foundation') ? 'foundation' : n.includes('performance') ? 'performance' : /elite|competitive/.test(n) ? 'elite' : null;
+};
+const ruleFor = c => RULES[progKey(c)] || { cap:Number(c?.capacity)||6, min:Number(c?.min_students)||1, trigger:null, max:Number(c?.capacity)||6, label:progName(c?.programme_id) };
+const sessionClass = s => byId('classes', s?.class_id);
+const timeOf = (s,c) => [hm(s?.start_time || c?.start_time),hm(s?.end_time || c?.end_time)];
+const coachOf = (s,c) => s?.coach_id || c?.coach_id || null;
+const venueOf = (s,c) => s?.venue_id || c?.venue_id || null;
+const stateOf = s => s?.slot_state || 'legacy';
+const stamp = s => {
+  const [a] = timeOf(s,sessionClass(s));
+  return new Date((s.session_date || todayISO())+'T'+(a || '00:00')+':00');
+};
+const hoursTo = s => (stamp(s).getTime()-Date.now())/3600000;
+const fmtHours = h => h < 0 ? 'Sesi telah bermula' : h < 1 ? 'Kurang 1 jam' : Math.floor(h)+' jam lagi';
+const bookedIds = (s,c) => {
+  const ids = new Set(activeEnrolledIds(c.id));
+  T('attendance').filter(a=>a.session_id===s.id && a.status==='booked').forEach(a=>{
+    if (byId('students',a.student_id)?.status==='active') ids.add(a.student_id);
+  });
+  return [...ids];
+};
+const counts = (s,c) => ({
+  booked:bookedIds(s,c).length,
+  waiting:T('slot_waitlist').filter(w=>w.session_id===s.id && w.status==='waiting').length,
+  ask:T('slot_asks').find(a=>a.session_id===s.id) || null,
+});
+const eligibleSessions = () => T('class_sessions')
+  .filter(s=>s.status!=='cancelled' && s.session_date>=todayISO() && s.session_date<=addDays(todayISO(),21))
+  .map(s=>({s,c:sessionClass(s)}))
+  .filter(x=>x.c && byId('programmes',x.c.programme_id)?.kind!=='personal')
+  .sort((a,b)=>(a.s.session_date+' '+timeOf(a.s,a.c)[0]).localeCompare(b.s.session_date+' '+timeOf(b.s,b.c)[0]));
+const slotRow = ({s,c}) => {
+  const r=ruleFor(c), n=counts(s,c), state=stateOf(s), [a,b]=timeOf(s,c), coach=coachOf(s,c), hrs=hoursTo(s);
+  const trigger=r.trigger!=null && n.booked>=r.trigger && n.booked<r.cap;
+  const closeDue=hrs>=0 && hrs<=48;
+  const ask=n.ask;
+  const status=STATE[state]||STATE.legacy;
+  const actions=[];
+  if(state==='legacy') actions.push(`<button class="btn sm" data-action="sb-start" data-id="${s.id}">Mula flow baharu</button>`);
+  if(state==='draft' && ask?.status==='accepted') actions.push(`<button class="btn sm primary" data-action="sb-open" data-id="${s.id}">Lulus & buka slot</button>`);
+  if(state==='draft' && (!ask || ask.status==='declined')) actions.push(`<button class="btn sm" data-action="sb-ask" data-id="${s.id}">Minta pengesahan coach</button>`);
+  if(state==='open' && closeDue) actions.push(`<button class="btn sm primary" data-action="sb-close" data-id="${s.id}">Tutup tempahan T−48</button>`);
+  if(state==='closed') actions.push(`<button class="btn sm primary" data-action="sb-court" data-id="${s.id}">${s.court?'Kemas kini court':'Sahkan court'}</button>`);
+  if(trigger && !ask) actions.push(`<button class="btn sm" data-action="sb-extension-ask" data-id="${s.id}">Minta sesi sambungan</button>`);
+  return `<article class="card card-pad mb">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap">
+      <div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${status[1]}">${status[0]}</span>${trigger?'<span class="badge b-warn">Hampir penuh</span>':''}${n.booked>r.cap?'<span class="badge b-bad">Melebihi had biasa</span>':''}</div>
+      <b style="display:block;margin-top:7px">${esc(progName(c.programme_id))} · ${esc(s.age_band ? (AGE.find(x=>x[0]===s.age_band)?.[1]||s.age_band) : (c.age_band||'Umur belum ditetapkan'))}</b>
+      <div class="muted" style="font-size:12.5px;margin-top:3px">${fmtDate(s.session_date)} · ${a}–${b} · ${esc(venueName(venueOf(s,c)))}</div>
+      <div class="muted" style="font-size:12.5px">Coach: ${esc(staffName(coach))} · ${fmtHours(hrs)}</div></div>
+      <div style="text-align:right"><b style="font-size:20px">${n.booked}/${r.cap}</b><div class="muted" style="font-size:11px">minimum ${r.min}</div></div>
+    </div>
+    <div style="height:7px;background:var(--line);border-radius:9px;margin:12px 0 8px;overflow:hidden"><div style="height:100%;width:${Math.min(100,n.booked/r.cap*100)}%;background:var(--brand);border-radius:9px"></div></div>
+    <div class="muted" style="font-size:12px">${n.waiting} dalam waitlist · ${ask ? 'Permintaan coach: '+(ASK[ask.status]?.[0]||ask.status) : 'Belum ada permintaan coach'} · ${s.court?'Court '+esc(s.court):'Court belum direkodkan'}</div>
+    ${state==='open' && !closeDue ? '<div class="hint" style="margin-top:6px">Last call: '+(hrs<=72?'T−72 sudah tiba — semak keperluan notifikasi.':fmtHours(hrs-72)+' sebelum last call.')+'</div>':''}
+    <div class="actions" style="margin-top:11px;flex-wrap:wrap">${actions.join('')||'<span class="muted" style="font-size:12px">Tiada tindakan owner diperlukan sekarang.</span>'}</div>
+  </article>`;
+};
+const askRows = () => T('slot_asks').slice().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).map(a=>{
+  const s=byId('class_sessions',a.session_id), c=sessionClass(s), st=STATE[stateOf(s)]||STATE.legacy;
+  return `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'Sesi tiada'}</b><span class="badge ${ASK[a.status]?.[1]||'b-muted'}">${ASK[a.status]?.[0]||a.status}</span></div>
+  <div class="muted" style="font-size:12.5px;margin:5px 0">Coach: ${esc(staffName(a.coach_id))} · ${hm(a.start_time)}–${hm(a.end_time)} · ${esc(a.note||'')}</div>
+  ${a.status==='asked'?'<div class="hint">Rekod permintaan sahaja. Notifikasi coach belum dihantar melalui modul ini.</div>':''}
+  ${a.status==='asked'?'<div class="actions" style="margin-top:9px"><button class="btn sm primary" data-action="sb-ask-result" data-id="'+a.id+'" data-value="accepted">Rekod coach setuju</button><button class="btn sm danger-o" data-action="sb-ask-result" data-id="'+a.id+'" data-value="declined">Rekod coach tidak dapat</button></div>':''}
+  ${a.status==='accepted' && s && stateOf(s)==='draft'?'<div class="hint">Jawapan direkod. Slot menunggu kelulusan owner.</div>':''}</div>`;
+}).join('')||'<div class="card empty">Belum ada permintaan sesi sambungan atau pengesahan coach.</div>';
+const waitRows = () => {
+  const rows=T('slot_waitlist').filter(w=>w.status==='waiting').slice().sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+  return rows.map(w=>{const s=byId('class_sessions',w.session_id),st=byId('students',w.student_id),c=sessionClass(s);
+    return `<div class="list-item"><div class="li-main"><b>${esc(st?.full_name||'Pelajar tidak ditemui')}</b><div class="li-sub">${esc(progName(c?.programme_id))} · ${s?fmtDate(s.session_date):'—'} · ${esc(venueName(venueOf(s,c)))}</div></div><button class="btn sm danger-o" data-action="sb-wait-leave" data-id="${w.id}">Keluarkan</button></div>`;
+  }).join('')||'<div class="empty">Tiada waitlist aktif dalam slot.</div>';
+};
+const availabilityView = () => {
+  const staff=T('staff').filter(x=>x.active).slice().sort((a,b)=>a.full_name.localeCompare(b.full_name));
+  return `<div class="card card-pad mb"><p class="muted" style="margin-top:0">Paparan ini membaca availability mingguan pada profil coach dan pengecualian tarikh. Pengesahan coach sebenar masih perlu direkodkan selepas coach menjawab.</p>
+  ${staff.map(st=>{
+    const dates=T('staff_avail_dates').filter(x=>x.staff_id===st.id && x.on_date>=todayISO() && x.on_date<=addDays(todayISO(),30)).sort((a,b)=>a.on_date.localeCompare(b.on_date));
+    const weekly=Array.isArray(st.availability)?st.availability:[];
+    return `<div style="padding:12px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(st.full_name)}</b><button class="btn sm" data-action="sb-avail-add" data-id="${st.id}">Tambah pengecualian</button></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">Jadual mingguan: ${weekly.length?esc(weekly.map(x=>{if(typeof x==='string')return x;return [x.day??x.weekday,x.from||x.start_time,x.to||x.end_time].filter(v=>v!=null).join(' ')}).join(' · ')):'Belum direkodkan'}</div>
+      ${dates.map(d=>`<div class="li-sub" style="margin-top:5px">${fmtDate(d.on_date)} · ${d.kind==='off'?'Cuti':'Masa tambahan'} ${hm(d.from_time)}–${hm(d.to_time)} ${esc(d.note||'')} <button class="btn sm ghost" data-action="sb-avail-del" data-id="${d.id}">Padam</button></div>`).join('')||'<div class="li-sub">Tiada pengecualian 30 hari akan datang.</div>'}
+    </div>`;
+  }).join('')}</div>`;
+};
+const rulesView = () => `<div class="card card-pad mb"><h3 style="margin-top:0">Had slot mengikut pelan operasi</h3><div class="table-wrap"><table><thead><tr><th>Program</th><th>Had biasa</th><th>Had maks.</th><th>Minimum jalan</th><th>Trigger sambungan</th></tr></thead><tbody>
+  ${Object.values(RULES).map(r=>`<tr><td><b>${r.label}</b></td><td>${r.cap}</td><td>${r.max}</td><td>${r.min}</td><td>${r.trigger}/${r.cap}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted" style="font-size:12px">Nilai ini mengikut PDF 12 Dis 2026. Performance minimum 4 dan Elite minimum 3 ditandakan dalam PDF sebagai perkara untuk keputusan owner; nilai asal dikekalkan sehingga keputusan dibuat.</p>
+  <h3>Garis masa</h3><ul><li>Slot dibuka 2–3 minggu awal selepas coach sahkan dan owner lulus.</li><li>Last call pada T−72 jam.</li><li>Tempahan ditutup T−48 jam.</li><li>Court ditempah selepas T−48 jam.</li></ul></div>`;
+VIEWS.slotbooking = () => {
+  const tab=TAB.some(x=>x[0]===app.slotBookingTab)?app.slotBookingTab:'slots';
+  const items=eligibleSessions(), draft=items.filter(x=>stateOf(x.s)==='draft').length, due=items.filter(x=>stateOf(x.s)==='closed'&&!x.s.court).length;
+  const content=tab==='slots'?items.map(slotRow).join('')||'<div class="card empty">Tiada sesi kumpulan dalam 21 hari akan datang.</div>'
+    :tab==='asks'?askRows()
+    :tab==='courts'?items.filter(x=>stateOf(x.s)==='closed'&&!x.s.court || stateOf(x.s)==='closed'&&x.s.court).map(slotRow).join('')||'<div class="card empty">Tiada slot menunggu pengesahan court.</div>'
+    :tab==='waitlist'?'<div class="card card-pad">'+waitRows()+'</div>'
+    :tab==='availability'?availabilityView():rulesView();
+  return `${pageHead('Slot & Tempahan','Pusat kawalan slot 21 hari, pengesahan coach, penutupan T−48, court dan waitlist.',`<button class="btn" data-action="sb-refresh">${ic('refresh','sm')} Muat semula</button>`)}
+    <div class="grid g-3 mb">
+      <div class="card card-pad"><div class="muted" style="font-size:12px">Slot 21 hari</div><b style="font-size:24px">${items.length}</b></div>
+      <div class="card card-pad"><div class="muted" style="font-size:12px">Draf menunggu</div><b style="font-size:24px">${draft}</b></div>
+      <div class="card card-pad"><div class="muted" style="font-size:12px">Court perlu disahkan</div><b style="font-size:24px">${due}</b></div>
+    </div>
+    <div class="filters mb">${TAB.map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-action="sb-tab" data-id="${k}">${l}${k==='asks'&&T('slot_asks').filter(a=>a.status==='asked').length?' · '+T('slot_asks').filter(a=>a.status==='asked').length:''}</button>`).join('')}</div>
+    ${content}`;
+};
+
+function beginFlow(id){
+  const s=byId('class_sessions',id),c=sessionClass(s),coach=coachOf(s,c);
+  if(!s||!c)return toast('Sesi tidak ditemui',true);
+  if(!coach)return toast('Tetapkan coach dahulu sebelum minta pengesahan.',true);
+  if(stateOf(s)==='legacy'){
+    confirmModal({title:'Mulakan aliran tempahan?',message:'Sesi ini akan ditandakan sebagai draf. Rekod permintaan pengesahan coach akan dibuat; tiada notifikasi dihantar.',ok:'Teruskan',onOk:async()=>{
+      await update('class_sessions',id,{slot_state:'draft'});
+      const [start,end]=timeOf(s,c);
+      const existing=T('slot_asks').find(a=>a.session_id===id);
+      if(existing) await update('slot_asks',existing.id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null});
+      else await insert('slot_asks',{session_id:id,coach_id:coach,start_time:start,end_time:end,status:'asked',note:'Pengesahan availability sebelum slot dibuka.'});
+      app.render();
+    }});
+  } else requestCoach(id);
+}
+async function requestCoach(id){
+  const s=byId('class_sessions',id),c=sessionClass(s),coach=coachOf(s,c),[start,end]=timeOf(s,c);
+  if(!coach)return toast('Tetapkan coach dahulu.',true);
+  const old=T('slot_asks').find(a=>a.session_id===id);
+  if(old) await update('slot_asks',old.id,{coach_id:coach,start_time:start,end_time:end,status:'asked',responded_at:null});
+  else await insert('slot_asks',{session_id:id,coach_id:coach,start_time:start,end_time:end,status:'asked',note:'Pengesahan availability sebelum slot dibuka.'});
+  toast('Permintaan direkodkan. Coach belum menerima notifikasi daripada modul ini.');app.render();
+}
+function courtForm(s){
+  return `<div class="form-grid">${F('Nombor court','court',{value:s.court||'',req:true,ph:'cth. 2 / Court B'})}${F('Nota tempahan','note',{value:s.slot_note||'',full:true,ph:'Rujukan atau nota tempahan'})}</div>`;
+}
+function extensionForm(s,c,a){
+  const [oldStart,oldEnd]=timeOf(s,c);
+  return `<div class="form-grid">${F('Tarikh sesi sambungan','date',{type:'date',value:s.session_date,req:true})}
+  ${F('Masa mula','start',{type:'time',value:hm(a.start_time)||oldStart,req:true})}${F('Masa tamat','end',{type:'time',value:hm(a.end_time)||oldEnd,req:true})}
+  ${F('Coach','coach_id',{value:a.coach_id||coachOf(s,c),opts:T('staff').filter(x=>x.active).map(x=>[x.id,x.full_name])})}
+  ${F('Venue','venue_id',{value:venueOf(s,c),opts:T('venues').filter(x=>x.active).map(x=>[x.id,x.name])})}
+  ${F('Kumpulan umur','age_band',{value:s.age_band||c.age_band||'5-8',opts:AGE})}</div>
+  <p class="hint">Sistem akan cipta kelas satu kali (template tidak aktif) dan sesi draf. Coach perlu disahkan dan owner perlu meluluskan sebelum slot dibuka.</p>`;
+}
+async function createExtension(id){
+  const a=byId('slot_asks',id),s=byId('class_sessions',a?.session_id),c=sessionClass(s);
+  if(!a||a.status!=='accepted'||!s||!c)return toast('Sesi sambungan memerlukan jawapan coach yang telah direkod sebagai setuju.',true);
+  openModal({title:'Cipta draf sesi sambungan',submit:'Cipta draf',wide:true,body:extensionForm(s,c,a),onSubmit:async d=>{
+    if(!d.date||!d.start||!d.end||d.end<=d.start)throw new Error('Sila semak tarikh dan masa sesi.');
+    const coach=val(d.coach_id),venue=val(d.venue_id);
+    if(!coach||!venue)throw new Error('Coach dan venue wajib dipilih.');
+    const weekday=new Date(d.date+'T12:00:00').getDay(),rule=ruleFor(c);
+    const template=await insert('classes',{venue_id:venue,programme_id:c.programme_id,weekday,start_time:d.start,end_time:d.end,court:null,coach_id:coach,capacity:rule.cap,active:false,categories:c.categories||[],billing:c.billing||'package',rate_coach:c.rate_coach??null,rate_court:c.rate_court??null,title:(c.title||progName(c.programme_id))+' · sesi sambungan',age_band:d.age_band,min_students:rule.min,slot_note:'Template sekali guna untuk sesi sambungan.'});
+    const ns=await insert('class_sessions',{class_id:template.id,session_date:d.date,status:'scheduled',coach_id:coach,court:null,start_time:d.start,end_time:d.end,venue_id:venue,slot_state:'draft',age_band:d.age_band,cap:rule.cap,min_students:rule.min,slot_kind:'group',parent_session_id:s.id,slot_note:'Sesi sambungan — menunggu pengesahan coach dan kelulusan owner.'});
+    await update('slot_asks',id,{new_session_id:ns.id,status:'opened'});
+    toast('Draf sesi sambungan dicipta. Belum dibuka kepada ibu bapa.');app.render();
+  }});
+}
+Object.assign(ACTIONS,{
+ 'sb-tab':k=>{app.slotBookingTab=k;app.render();},
+ 'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','slot_asks','slot_waitlist','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
+ 'sb-start':beginFlow,
+ 'sb-ask':requestCoach,
+ 'sb-ask-result':async(id,el)=>{const a=byId('slot_asks',id),v=el?.dataset?.value||'accepted';await update('slot_asks',id,{status:v,responded_at:new Date().toISOString()});toast(v==='accepted'?'Jawapan coach direkod: setuju':'Jawapan coach direkod: tidak dapat');app.render();},
+ 'sb-open':id=>{const a=T('slot_asks').find(x=>x.session_id===id);if(!a||a.status!=='accepted')return toast('Slot hanya boleh dibuka selepas coach disahkan.',true);confirmModal({title:'Luluskan dan buka slot?',message:'Selepas dibuka, slot boleh dipaparkan untuk tempahan. Pastikan program, kumpulan umur, coach, venue dan had pelajar betul.',ok:'Lulus & buka',onOk:async()=>{await update('class_sessions',id,{slot_state:'open',opened_at:new Date().toISOString()});await update('slot_asks',a.id,{status:'opened'});toast('Slot diluluskan dan dibuka.');app.render();}});},
+ 'sb-close':id=>{const s=byId('class_sessions',id),h=hoursTo(s);if(h<0||h>48)return toast('Slot hanya boleh ditutup dalam tetingkap T−48 jam.',true);confirmModal({title:'Tutup tempahan?',message:'Tempahan akan ditutup. Semak bilangan pelajar dan teruskan ke pengesahan court.',ok:'Tutup tempahan',onOk:async()=>{await update('class_sessions',id,{slot_state:'closed',closed_at:new Date().toISOString()});app.render();}});},
+ 'sb-court':id=>{const s=byId('class_sessions',id);openModal({title:'Pengesahan tempahan court',submit:'Sahkan court',body:courtForm(s),onSubmit:async d=>{await update('class_sessions',id,{court:d.court.trim(),slot_note:val(d.note),slot_state:'confirmed',court_at:new Date().toISOString()});toast('Court direkod dan disahkan.');app.render();}});},
+ 'sb-extension-ask':id=>{const s=byId('class_sessions',id),c=sessionClass(s),r=ruleFor(c),n=counts(s,c);if(!r.trigger||n.booked<r.trigger)return toast('Belum mencapai trigger sesi sambungan.',true);requestCoach(id);},
+ 'sb-extension':createExtension,
+ 'sb-ask-create-extension':createExtension,
+ 'sb-wait-leave':id=>confirmModal({title:'Keluarkan daripada waitlist?',message:'Rekod waitlist akan ditandakan keluar. Tiada tempahan dibuat.',ok:'Keluarkan',danger:true,onOk:async()=>{await update('slot_waitlist',id,{status:'left'});app.render();}}),
+ 'sb-avail-add':id=>{const st=byId('staff',id);openModal({title:'Pengecualian availability · '+st.full_name,submit:'Simpan',body:`<div class="form-grid">${F('Tarikh','on_date',{type:'date',value:todayISO(),req:true})}${F('Jenis','kind',{value:'off',opts:[['off','Cuti / tidak available'],['extra','Masa tambahan']]})}${F('Dari','from_time',{type:'time'})}${F('Hingga','to_time',{type:'time'})}${F('Nota','note',{full:true})}</div>`,onSubmit:async d=>{if(d.kind==='extra'&&(!d.from_time||!d.to_time||d.to_time<=d.from_time))throw new Error('Masa tambahan tidak sah.');await insert('staff_avail_dates',{staff_id:id,on_date:d.on_date,kind:d.kind,from_time:val(d.from_time),to_time:val(d.to_time),note:val(d.note)});app.render();}});},
+ 'sb-avail-del':id=>confirmModal({title:'Padam pengecualian availability?',message:'Rekod ini akan dipadam.',ok:'Padam',danger:true,onOk:async()=>{const {remove}=await import('../data.js');await remove('staff_avail_dates',id);app.render();}})
+});
