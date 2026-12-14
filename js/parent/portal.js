@@ -230,19 +230,24 @@ async function loadOpen() {
   render();
 }
 // Slot kumpulan hanya dipaparkan selepas owner meluluskan slot dalam Portal Admin.
-function approvedGroupSlots(k) {
-  const from=todayISO(), to=addDays(from,21);
-  return T('class_sessions').filter(s=>s.slot_state==='open' && s.status!=='cancelled' && s.session_date>=from && s.session_date<=to)
-    .map(s=>{const c=byId('classes',s.class_id),p=byId('programmes',c?.programme_id);if(!c||p?.kind!=='group')return null;
-      const ids=new Set(T('class_enrolments').filter(e=>e.class_id===c.id && byId('students',e.student_id)?.status==='active').map(e=>e.student_id));
-      T('attendance').filter(a=>a.session_id===s.id && a.status==='booked' && byId('students',a.student_id)?.status==='active').forEach(a=>ids.add(a.student_id));
-      const capacity=Number(s.cap||c.capacity||0), booked=ids.size;
-      return {session_id:s.id,class_id:c.id,session_date:s.session_date,start_time:s.start_time||c.start_time,end_time:s.end_time||c.end_time,
-        programme:progName(c.programme_id),programme_id:c.programme_id,venue:venueName(s.venue_id||c.venue_id),venue_id:s.venue_id||c.venue_id,
-        coach:staffName(s.coach_id||c.coach_id),coach_id:s.coach_id||c.coach_id,age_band:s.age_band||c.age_band||'',court:s.court||null,
-        categories:c.categories||[],capacity,booked,left:Math.max(0,capacity-booked),slot_state:s.slot_state};
-    }).filter(Boolean).sort((a,b)=>(a.session_date+' '+a.start_time).localeCompare(b.session_date+' '+b.start_time));
+async function loadApprovedSlots() {
+  if (S.pApprovedSlots === 'loading') return;
+  S.pApprovedSlots = 'loading';
+  try {
+    if (S.mode === 'supabase') S.pApprovedSlots = await rpc('parent_approved_slots',{p_from:todayISO(),p_days:21}) || [];
+    else {
+      S.pApprovedSlots = T('class_sessions').filter(s=>s.slot_state==='open'&&s.status!=='cancelled'&&s.session_date>=todayISO()&&s.session_date<=addDays(todayISO(),21)).map(s=>{
+        const c=byId('classes',s.class_id),pr=byId('programmes',c?.programme_id); if(!c||pr?.kind!=='group')return null;
+        const ids=new Set(T('class_enrolments').filter(e=>e.class_id===c.id&&byId('students',e.student_id)?.status==='active').map(e=>e.student_id));
+        T('attendance').filter(a=>a.session_id===s.id&&a.status==='booked'&&byId('students',a.student_id)?.status==='active').forEach(a=>ids.add(a.student_id));
+        const capacity=Number(s.cap||c.capacity||0),booked=ids.size;
+        return {session_id:s.id,class_id:c.id,session_date:s.session_date,start_time:s.start_time||c.start_time,end_time:s.end_time||c.end_time,programme:progName(c.programme_id),programme_id:c.programme_id,venue:venueName(s.venue_id||c.venue_id),venue_id:s.venue_id||c.venue_id,coach:staffName(s.coach_id||c.coach_id),coach_id:s.coach_id||c.coach_id,age_band:s.age_band||c.age_band||'',court:s.court||null,categories:c.categories||[],capacity,booked,left:Math.max(0,capacity-booked),slot_state:s.slot_state};
+      }).filter(Boolean).sort((a,b)=>(a.session_date+' '+a.start_time).localeCompare(b.session_date+' '+b.start_time));
+    }
+  } catch(e) { console.error(e); S.pApprovedSlots=[]; toast(friendlyError(e),true); }
+  render();
 }
+function approvedGroupSlots() { return Array.isArray(S.pApprovedSlots) ? S.pApprovedSlots : []; }
 const myReq = k => T('booking_requests').filter(b => b.student_id === k.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 const REQ_ST = { new: ['Menunggu pengesahan', 'b-warn'], accepted: ['Diterima', 'b-ok'], rejected: ['Ditolak', 'b-bad'], cancelled: ['Dibatalkan', 'b-muted'] };
 PV.tempah = () => {
@@ -250,9 +255,10 @@ PV.tempah = () => {
   const tab = UI.pBk || (T('class_offers').some(o => o.status === 'open') ? 'offers' : 'group'), has = activePkgs(k.id);
   let body = '';
   if (tab === 'group') {
-    const approved=approvedGroupSlots(k), vf=UI.pBkV??(k.venue_id||''), pf=UI.pBkP??(k.programme_id||'');
+    if (S.pApprovedSlots == null) loadApprovedSlots();
+    const approved=approvedGroupSlots(), vf=UI.pBkV??(k.venue_id||''), pf=UI.pBkP??(k.programme_id||'');
     const taken=new Set([...T('attendance').filter(a=>a.student_id===k.id).map(a=>byId('class_sessions',a.session_id)).filter(Boolean).map(s=>s.class_id+'|'+s.session_date),
-      ...T('booking_requests').filter(b=>b.student_id===k.id&&['new','accepted'].includes(b.status)).map(b=>b.class_id+'|'+b.session_date)]);
+      ...T('booking_requests').filter(b=>b.student_id===k.id&&['new','accepted'].includes(b.status)).flatMap(b=>[b.session_id,b.class_id+'|'+b.session_date])]);
     const fixed=new Set(T('class_enrolments').filter(e=>e.student_id===k.id).map(e=>e.class_id));
     const slots=approved.filter(x=>(!vf||x.venue_id===vf)&&(!pf||x.programme_id===pf));
     const vs=[...new Map(approved.map(x=>[x.venue_id,x.venue])).entries()],ps=[...new Map(approved.map(x=>[x.programme_id,x.programme])).entries()];
