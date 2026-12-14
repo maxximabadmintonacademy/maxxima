@@ -105,6 +105,28 @@ const rulesView = () => `<div class="card card-pad mb"><h3 style="margin-top:0">
   ${Object.values(RULES).map(r=>`<tr><td><b>${r.label}</b></td><td>${r.cap}</td><td>${r.max}</td><td>${r.min}</td><td>${r.trigger}/${r.cap}</td></tr>`).join('')}</tbody></table></div>
   <p class="muted" style="font-size:12px">Nilai ini mengikut PDF 12 Dis 2026. Performance minimum 4 dan Elite minimum 3 ditandakan dalam PDF sebagai perkara untuk keputusan owner; nilai asal dikekalkan sehingga keputusan dibuat.</p>
   <h3>Garis masa</h3><ul><li>Slot dibuka 2–3 minggu awal selepas coach sahkan dan owner lulus.</li><li>Last call pada T−72 jam.</li><li>Tempahan ditutup T−48 jam.</li><li>Court ditempah selepas T−48 jam.</li></ul></div>`;
+function newSlotForm(){
+  const classes=T('classes').filter(x=>x.active && byId('programmes',x.programme_id)?.kind!=='personal');
+  return `<div class="form-grid">${F('Kelas / program','class_id',{opts:classes.map(x=>[x.id,progName(x.programme_id)+' · '+venueName(x.venue_id)+' · '+hm(x.start_time)+'–'+hm(x.end_time)]),req:true,full:true})}
+  ${F('Tarikh','date',{type:'date',value:addDays(todayISO(),7),req:true})}
+  ${F('Coach','coach_id',{opts:T('staff').filter(x=>x.active).map(x=>[x.id,x.full_name]),req:true})}
+  ${F('Masa mula','start',{type:'time',req:true})}${F('Masa tamat','end',{type:'time',req:true})}
+  ${F('Venue','venue_id',{opts:T('venues').filter(x=>x.active).map(x=>[x.id,x.name]),req:true})}
+  ${F('Kumpulan umur','age_band',{opts:AGE,req:true})}</div>
+  <p class="hint">Slot akan disimpan sebagai draf dan menunggu pengesahan coach. Ia tidak dipaparkan kepada ibu bapa sehingga owner meluluskannya.</p>`;
+}
+async function createSlotDraft(d){
+  const c=byId('classes',d.class_id);
+  if(!c)throw new Error('Kelas tidak ditemui.');
+  if(!d.date||!d.start||!d.end||d.end<=d.start)throw new Error('Sila semak tarikh dan masa.');
+  if(T('class_sessions').some(s=>s.class_id===c.id&&s.session_date===d.date))throw new Error('Sesi untuk kelas dan tarikh ini sudah wujud.');
+  const coach=val(d.coach_id),venue=val(d.venue_id);
+  if(!coach||!venue)throw new Error('Coach dan venue wajib dipilih.');
+  const rule=ruleFor(c);
+  const s=await insert('class_sessions',{class_id:c.id,session_date:d.date,status:'scheduled',coach_id:coach,court:null,start_time:d.start,end_time:d.end,venue_id:venue,slot_state:'draft',age_band:d.age_band,cap:rule.cap,min_students:rule.min,slot_kind:'group',slot_note:'Slot baharu — menunggu pengesahan coach dan kelulusan owner.'});
+  await insert('slot_asks',{session_id:s.id,coach_id:coach,start_time:d.start,end_time:d.end,status:'asked',note:'Pengesahan availability untuk slot baharu.'});
+  toast('Draf slot dicipta. Coach perlu disahkan sebelum owner membuka slot.');app.render();
+}
 VIEWS.slotbooking = () => {
   const tab=TAB.some(x=>x[0]===app.slotBookingTab)?app.slotBookingTab:'slots';
   const items=eligibleSessions(), draft=items.filter(x=>stateOf(x.s)==='draft').length, due=items.filter(x=>stateOf(x.s)==='closed'&&!x.s.court).length;
@@ -113,7 +135,7 @@ VIEWS.slotbooking = () => {
     :tab==='courts'?items.filter(x=>stateOf(x.s)==='closed'&&!x.s.court || stateOf(x.s)==='closed'&&x.s.court).map(slotRow).join('')||'<div class="card empty">Tiada slot menunggu pengesahan court.</div>'
     :tab==='waitlist'?'<div class="card card-pad">'+waitRows()+'</div>'
     :tab==='availability'?availabilityView():rulesView();
-  return `${pageHead('Slot & Tempahan','Pusat kawalan slot 21 hari, pengesahan coach, penutupan T−48, court dan waitlist.',`<button class="btn" data-action="sb-refresh">${ic('refresh','sm')} Muat semula</button>`)}
+  return `${pageHead('Slot & Tempahan','Pusat kawalan slot 21 hari, pengesahan coach, penutupan T−48, court dan waitlist.',`<button class="btn" data-action="sb-create">${ic('plus','sm')} Cipta slot draf</button><button class="btn" data-action="sb-refresh">${ic('refresh','sm')} Muat semula</button>`)}
     <div class="grid g-3 mb">
       <div class="card card-pad"><div class="muted" style="font-size:12px">Slot 21 hari</div><b style="font-size:24px">${items.length}</b></div>
       <div class="card card-pad"><div class="muted" style="font-size:12px">Draf menunggu</div><b style="font-size:24px">${draft}</b></div>
@@ -174,6 +196,7 @@ async function createExtension(id){
 }
 Object.assign(ACTIONS,{
  'sb-tab':k=>{app.slotBookingTab=k;app.render();},
+ 'sb-create':()=>openModal({title:'Cipta slot draf',submit:'Cipta draf',wide:true,body:newSlotForm(),onSubmit:createSlotDraft}),
  'sb-refresh':async()=>{try{if(S.mode==='supabase'){const {refresh}=await import('../data.js');await refresh(['class_sessions','attendance','slot_asks','slot_waitlist','staff_avail_dates','staff','classes','waitlist']);}toast('Data slot dikemas kini');app.render();}catch(e){toast(e.message||'Gagal muat semula',true);}},
  'sb-start':beginFlow,
  'sb-ask':requestCoach,
