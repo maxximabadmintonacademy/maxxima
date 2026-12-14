@@ -18,7 +18,10 @@ const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Cou
 const attendanceAuditItems=()=>T('class_sessions').filter(s=>s.status!=='cancelled'&&s.session_date>=addDays(todayISO(),-7)&&s.session_date<=addDays(todayISO(),21)).map(s=>({s,c:sessionClass(s)})).filter(x=>x.c&&byId('programmes',x.c.programme_id)?.kind!=='personal').sort((a,b)=>(a.s.session_date+' '+timeOf(a.s,a.c)[0]).localeCompare(b.s.session_date+' '+timeOf(b.s,b.c)[0]));
 function attendanceAudit(s,c){
   const due=Date.now()>=stamp(s).getTime()+10*60*1000;
-  const students=bookedIds(s,c),records=T('attendance').filter(a=>a.session_id===s.id);
+  const studentSet=new Set(activeEnrolledIds(c.id));
+  T('attendance').filter(a=>a.session_id===s.id&&a.status==='booked'&&byId('students',a.student_id)?.status==='active').forEach(a=>studentSet.add(a.student_id));
+  T('booking_requests').filter(b=>b.session_id===s.id&&b.status==='accepted'&&byId('students',b.student_id)?.status==='active').forEach(b=>studentSet.add(b.student_id));
+  const students=[...studentSet],records=T('attendance').filter(a=>a.session_id===s.id);
   const missingStudents=due?students.filter(id=>!records.some(a=>a.student_id===id&&a.status!=='booked')):[];
   const coaches=new Set([coachOf(s,c),...(c.extra_coach_ids||[]),...T('session_groups').filter(g=>g.session_id===s.id&&g.coach_id).map(g=>g.coach_id),...T('session_assignments').filter(a=>a.session_id===s.id&&a.status==='accepted').map(a=>a.staff_id)].filter(Boolean));
   const checkins=T('coach_checkins').filter(x=>(x.session_id===s.id||(!x.session_id&&x.class_id===c.id&&x.session_date===s.session_date))&&x.kind==='in');
