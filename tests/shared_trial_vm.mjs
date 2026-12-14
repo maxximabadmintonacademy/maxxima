@@ -60,7 +60,7 @@ const slots=ids['trial-slots'], form=ids['shared-trial'], warning=ids['trial-err
 await run();
 assert.match(reg.innerHTML,/Book a Free Group Trial/);
 assert.match(reg.innerHTML,/Enter all three/);
-assert.equal((reg.innerHTML.match(/<select name="venue"[\s\S]*?<\/select>/)?.[0].match(/<option/g) || []).length,10);
+assert.equal((reg.innerHTML.match(/<select name="venue"[\s\S]*?<\/select>/)?.[0].match(/<option/g) || []).length,3); // placeholder + the two venues returned by the fixture
 assert.match(reg.innerHTML,/Preferred date/);
 assert.match(reg.innerHTML,/Preferred time/);
 Object.assign(fields.birth,{value:'2015-01-01'}); fields.venue.value='forum'; fields.level.value='new';
