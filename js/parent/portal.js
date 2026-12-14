@@ -311,10 +311,10 @@ function waitBox(k) {
     ${full.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="field grow"><select id="pWl">${full.map(c => `<option value="${c.id}">${esc(lbl(c))}</option>`).join('')}</select></label><button class="btn sm" data-action="p-wl" data-id="${k.id}">${t('Masuk senarai menunggu')}</button></div>` : ''}</div>`;
 }
 function slotWaitBox(k) {
-  const mine=T('slot_waitlist').filter(w=>w.student_id===k.id&&w.status==='waiting').sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+  const mine=T('slot_waitlist').filter(w=>w.student_id===k.id&&['waiting','promoted'].includes(w.status)).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
   if(!mine.length)return '';
   return '<div class="card card-pad" style="margin-top:14px"><b>'+t('Waitlist slot terbuka')+'</b><div class="muted" style="font-size:12.5px;margin:4px 0 10px">'+t('Anda akan dihubungi oleh Maxxima jika tempat tersedia. Penyertaan waitlist bukan tempahan yang disahkan.')+'</div>'+
-    mine.map(w=>{const x=approvedGroupSlots().find(s=>s.session_id===w.session_id);return '<div class="list-item"><div class="li-main"><b>'+(x?esc(tr(x.programme))+' · '+fmtShort(x.session_date):t('Slot'))+'</b><div class="li-sub">'+(x?hm(x.start_time)+'–'+hm(x.end_time)+' · '+esc(x.venue):t('Menunggu semakan admin'))+'</div></div><button class="btn sm danger-o" data-action="p-wl-slot-x" data-id="'+w.id+'">'+t('Keluar')+'</button></div>';}).join('')+'</div>';
+    mine.map(w=>{const x=approvedGroupSlots().find(s=>s.session_id===w.session_id),promoted=w.status==='promoted';return '<div class="list-item"><div class="li-main"><b>'+(x?esc(tr(x.programme))+' · '+fmtShort(x.session_date):t('Slot'))+'</b><div class="li-sub">'+(x?hm(x.start_time)+'–'+hm(x.end_time)+' · '+esc(x.venue):t('Menunggu semakan admin'))+'</div><div class="muted" style="font-size:12px">'+(promoted?t('Tempat ditawarkan. Permintaan menunggu pengesahan admin.'):t('Menunggu tempat kosong.'))+'</div></div>'+(promoted?'<span class="badge b-info">'+t('Ditawarkan')+'</span>':'<button class="btn sm danger-o" data-action="p-wl-slot-x" data-id="'+w.id+'">'+t('Keluar')+'</button>')+'</div>';}).join('')+'</div>';
 }
 function offersBody(k) {
   const L = T('class_offers').filter(o => o.status !== 'closed');
