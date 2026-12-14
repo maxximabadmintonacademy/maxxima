@@ -16,6 +16,7 @@ const STATE = { legacy:['Sedia ada','b-muted'], draft:['Draf','b-warn'], open:['
 const ASK = { asked:['Menunggu jawapan','b-warn'], accepted:['Coach setuju','b-ok'], declined:['Coach tidak dapat','b-bad'], opened:['Sesi dibuka','b-info'], dismissed:['Ditutup','b-muted'] };
 const TAB = [['slots','Slot & tindakan'],['asks','Jawapan coach'],['courts','Court perlu ditempah'],['conflicts','Konflik jadual'],['attendance','Kehadiran & check-in'],['waitlist','Waitlist'],['availability','Availability coach'],['notifications','Notifikasi'],['rules','Polisi']];
 // Read-only reconciliation window: previous 7 days through next 21 days; never auto-mark absent.
+// Unconfirmed booking requests are intentionally excluded from expected attendance.
 const attendanceAuditItems=()=>T('class_sessions').filter(s=>s.status!=='cancelled'&&s.session_date>=addDays(todayISO(),-7)&&s.session_date<=addDays(todayISO(),21)).map(s=>({s,c:sessionClass(s)})).filter(x=>x.c&&byId('programmes',x.c.programme_id)?.kind!=='personal').sort((a,b)=>(a.s.session_date+' '+timeOf(a.s,a.c)[0]).localeCompare(b.s.session_date+' '+timeOf(b.s,b.c)[0]));
 function attendanceAudit(s,c){
   const due=Date.now()>=stamp(s).getTime()+10*60*1000;
