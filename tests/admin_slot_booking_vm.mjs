@@ -37,7 +37,7 @@ const events={toasts:[],modal:null,confirm:null};
 const byId=(t,id)=>tables[t]?.find(x=>x.id===id);
 const T=n=>tables[n]||[];
 const ctx={
-  S,VIEWS,ACTIONS,
+  S,VIEWS,ACTIONS,T,byId,
   insert:async(t,row)=>{const x={id:t+'-'+(tables[t].length+1),...row};tables[t].push(x);return x;},
   update:async(t,id,patch)=>{const x=byId(t,id);Object.assign(x,patch);return x;},
   ic:()=>'',esc:x=>String(x??''),F:(l,n,o={})=>'<label>'+l+'<input name="'+n+'"></label>',val:x=>x||null,
