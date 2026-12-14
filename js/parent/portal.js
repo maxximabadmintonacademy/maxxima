@@ -234,7 +234,7 @@ async function loadApprovedSlots() {
   if (S.pApprovedSlots === 'loading') return;
   S.pApprovedSlots = 'loading';
   try {
-    if (S.mode === 'supabase') S.pApprovedSlots = await rpc('parent_approved_slots',{p_from:todayISO(),p_days:21}) || [];
+    if (S.mode === 'supabase') { const rows=await rpc('parent_approved_slots',{p_from:todayISO(),p_days:21}) || []; S.pApprovedSlots=rows.map(x=>({...x,left:x.left_count})); }
     else {
       S.pApprovedSlots = T('class_sessions').filter(s=>s.slot_state==='open'&&s.status!=='cancelled'&&s.session_date>=todayISO()&&s.session_date<=addDays(todayISO(),21)).map(s=>{
         const c=byId('classes',s.class_id),pr=byId('programmes',c?.programme_id); if(!c||pr?.kind!=='group')return null;
@@ -266,7 +266,7 @@ PV.tempah = () => {
       <label class="field"><select data-on-change="p-bkv"><option value="">${t('Semua lokasi')}</option>${vs.map(([id,n])=>`<option value="${id}" ${vf===id?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
       <label class="field"><select data-on-change="p-bkp"><option value="">${t('Semua program')}</option>${ps.map(([id,n])=>`<option value="${id}" ${pf===id?'selected':''}>${esc(tr(n))}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Hanya slot yang telah diluluskan oleh Maxxima dipaparkan di sini. Tempahan menunggu pengesahan admin.')}</p></div>
-    <div class="card"><ul class="list">${slots.slice(0,60).map(x=>{const key=x.session_id,legacyKey=x.class_id+'|'+x.session_date,cat=ageCatOf(k,x.session_date);
+    <div class="card"><ul class="list">${S.pApprovedSlots==='loading'?`<li class="empty">${t('Memuatkan slot…')}</li>`:slots.slice(0,60).map(x=>{const key=x.session_id,legacyKey=x.class_id+'|'+x.session_date,cat=ageCatOf(k,x.session_date);
       return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main"><div class="li-title">${DAYS[new Date(x.session_date+'T00:00:00').getDay()]}, ${fmtShort(x.session_date)} · ${hm(x.start_time)}–${hm(x.end_time)}</div>
         <div class="li-sub">${esc(tr(x.programme))} · ${esc(x.venue)} · ${t('Coach')}: ${esc(x.coach)}${x.age_band?' · '+t('Umur')+': '+esc(x.age_band):''}${cat?' · '+t('Kategori anak')+': <b>'+esc(cat)+'</b>':''} · ${x.left>0?t('{n} tempat kosong',{n:x.left}):`<b style="color:var(--bad)">${t('penuh')}</b>`}</div></div>
         ${fixed.has(x.class_id)&&!taken.has(legacyKey)?`<span class="badge b-muted">${t('Kelas tetap')} ✓</span>`:(taken.has(x.session_id)||taken.has(legacyKey))?`<span class="badge b-info">${t('Sudah ditempah')}</span>`:x.left<=0?`<button class="btn sm" data-action="p-wl-slot" data-id="${x.session_id}">${t('Masuk waitlist')}</button>`:`<button class="btn sm primary" data-action="p-req-g" data-id="${key}">${t('Tempah')}</button>`}</li>`;}).join('')||`<li class="empty">${t('Tiada slot yang diluluskan untuk 3 minggu akan datang.')}</li>`}</ul></div>
