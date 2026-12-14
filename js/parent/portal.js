@@ -84,7 +84,7 @@ export async function enterParent() {
   try { await loadParent(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); if (!UI.ob) liveRender(render); });
   subscribeTables(['announcements', 'invoices', 'payments', 'booking_requests', 'attendance', 'class_sessions', 'student_packages', 'progress_records', 'class_offers',
-    'courses', 'course_lessons', 'events', 'waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { if (UI.ob || obActive()) return; liveRender(render); setTimeout(() => { if (!obActive()) showAnnPopup(t); }, 600); });
+    'courses', 'course_lessons', 'events', 'waitlist', 'slot_waitlist', 'package_requests', 'feedback', 'students', 'tournaments'], () => { S.pApprovedSlots=null; if (UI.ob || obActive()) return; liveRender(render); setTimeout(() => { if (!obActive()) showAnnPopup(t); }, 600); });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   const need = obNeed('parent');   // v128: onboarding wajib (gantikan langkah log masuk pertama lama)
   render(); gwReturn();
