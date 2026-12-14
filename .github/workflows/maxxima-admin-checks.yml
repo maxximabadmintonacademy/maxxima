@@ -27,5 +27,5 @@ jobs:
         run: node tests/parent_approved_slot_booking.mjs
       - name: Run slot notification approval checks
         run: node tests/slot_notification_queue.mjs
-      - name: Run admin waitlist promotion checks
+      - name: Run waitlist promotion and confirmation checks
         run: node tests/admin_waitlist_promotion.mjs
