@@ -32,6 +32,13 @@ begin
            join public.students x on x.id=a.student_id and x.status='active'
            where a.session_id=s.id and a.status='booked'
              and not exists (select 1 from public.class_enrolments e where e.class_id=c.id and e.student_id=a.student_id)
+         ) + (
+           select count(distinct b.student_id)::integer
+           from public.booking_requests b
+           join public.students x on x.id=b.student_id and x.status='active'
+           where b.session_id=s.id and b.status in ('new','accepted')
+             and not exists (select 1 from public.class_enrolments e where e.class_id=c.id and e.student_id=b.student_id)
+             and not exists (select 1 from public.attendance a where a.session_id=s.id and a.student_id=b.student_id and a.status='booked')
          ) as booked,
          greatest(0,coalesce(s.cap,c.capacity,0)::integer - (
            select count(distinct e.student_id)::integer
@@ -44,6 +51,13 @@ begin
            join public.students x on x.id=a.student_id and x.status='active'
            where a.session_id=s.id and a.status='booked'
              and not exists (select 1 from public.class_enrolments e where e.class_id=c.id and e.student_id=a.student_id)
+         ) - (
+           select count(distinct b.student_id)::integer
+           from public.booking_requests b
+           join public.students x on x.id=b.student_id and x.status='active'
+           where b.session_id=s.id and b.status in ('new','accepted')
+             and not exists (select 1 from public.class_enrolments e where e.class_id=c.id and e.student_id=b.student_id)
+             and not exists (select 1 from public.attendance a where a.session_id=s.id and a.student_id=b.student_id and a.status='booked')
          )) as left_count
   from public.class_sessions s
   join public.classes c on c.id=s.class_id and c.active
@@ -100,6 +114,7 @@ begin
   select
     (select count(distinct e.student_id)::integer from public.class_enrolments e join public.students x on x.id=e.student_id and x.status='active' where e.class_id=v_class.id)
     + (select count(distinct a.student_id)::integer from public.attendance a join public.students x on x.id=a.student_id and x.status='active' where a.session_id=p_session and a.status='booked' and not exists(select 1 from public.class_enrolments e where e.class_id=v_class.id and e.student_id=a.student_id))
+    + (select count(distinct b.student_id)::integer from public.booking_requests b join public.students x on x.id=b.student_id and x.status='active' where b.session_id=p_session and b.status in ('new','accepted') and not exists(select 1 from public.class_enrolments e where e.class_id=v_class.id and e.student_id=b.student_id) and not exists(select 1 from public.attendance a where a.session_id=p_session and a.student_id=b.student_id and a.status='booked'))
   into v_booked;
   if v_booked >= coalesce(v_session.cap,v_class.capacity,0) then
     raise exception 'Slot sudah penuh. Sertai waitlist.';
@@ -146,6 +161,7 @@ begin
   select
     (select count(distinct e.student_id)::integer from public.class_enrolments e join public.students x on x.id=e.student_id and x.status='active' where e.class_id=v_class.id)
     + (select count(distinct a.student_id)::integer from public.attendance a join public.students x on x.id=a.student_id and x.status='active' where a.session_id=p_session and a.status='booked' and not exists(select 1 from public.class_enrolments e where e.class_id=v_class.id and e.student_id=a.student_id))
+    + (select count(distinct b.student_id)::integer from public.booking_requests b join public.students x on x.id=b.student_id and x.status='active' where b.session_id=p_session and b.status in ('new','accepted') and not exists(select 1 from public.class_enrolments e where e.class_id=v_class.id and e.student_id=b.student_id) and not exists(select 1 from public.attendance a where a.session_id=p_session and a.student_id=b.student_id and a.status='booked'))
   into v_booked;
   if v_booked < coalesce(v_session.cap,v_class.capacity,0) then
     raise exception 'Masih ada tempat. Sila hantar permintaan tempahan.';
