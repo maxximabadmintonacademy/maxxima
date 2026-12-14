@@ -1,14 +1,14 @@
 // v25: Portal coach — hari & masa tersedia, maklumat peribadi (bank, kecemasan), amaran akaun belum dipautkan.
 import { ACTIONS } from '../registry.js';
 import { S, rpc } from '../data.js';
-import { esc, app, toast, openModal, fmtShort } from '../ui.js';
+import { esc, app, toast, openModal, fmtShort, todayISO } from '../ui.js';
 import { T } from '../admin/helpers.js';
 import { availForm, availFromForm, slotsText, savePrivate, privateForm, privatePatch } from '../staffpriv.js';
 
 const me = () => T('staff').find(s => s.profile_id === S.profile.id) || (S.mode === 'demo' ? (T('staff').find(s => /alvi/i.test(s.full_name)) || T('staff')[0]) : null);
 
 function slotAskCard(st) {
-  const pending=T('slot_asks').filter(a=>a.coach_id===st.id && a.status==='asked').sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
+  const pending=T('slot_asks').filter(a=>a.coach_id===st.id && a.status==='asked' && a.session_id && T('class_sessions').some(s=>s.id===a.session_id && s.session_date>=todayISO())).sort((a,b)=>(a.created_at||'').localeCompare(b.created_at||''));
   if(!pending.length)return '';
   return `<div class="card card-pad mb" style="border-color:var(--warn)">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>📩 Permintaan pengesahan slot</b><span class="badge b-warn">${pending.length} menunggu</span></div>
