@@ -125,13 +125,16 @@ declare
   v_booked integer;
   v_id uuid;
 begin
-  if auth.uid() is null or public.my_role() <> 'parent'
-     or not (p_student = any(array(select public.parent_student_ids()))) then
+  if auth.uid() is null or coalesce(public.my_role(),'') <> 'parent'
+     or p_student is null or not exists(select 1 from public.students st where st.id=p_student and st.guardian_id=auth.uid() and st.status='active' and st.merged_into is null and st.archived_at is null) then
     raise exception 'Tiada kebenaran untuk pelajar ini.';
   end if;
   select * into v_session from public.class_sessions where id=p_session for update;
   if not found or v_session.slot_state <> 'open' or v_session.status='cancelled' then
     raise exception 'Slot tidak lagi dibuka.';
+  end if;
+  if public.session_start(v_session.class_id,v_session.session_date) <= now() then
+    raise exception 'Sesi sudah bermula.';
   end if;
   select * into v_class from public.classes where id=v_session.class_id and active;
   if not found then raise exception 'Kelas tidak aktif.'; end if;
@@ -168,7 +171,7 @@ set search_path = public
 as $$
 declare v_count integer;
 begin
-  if auth.uid() is null or public.my_role() <> 'parent' then
+  if auth.uid() is null or coalesce(public.my_role(),'') <> 'parent' then
     raise exception 'Hanya akaun ibu bapa boleh mengubah waitlist.';
   end if;
   update public.slot_waitlist w set status='left'
