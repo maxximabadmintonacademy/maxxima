@@ -12,7 +12,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if auth.uid() is null or public.my_role() <> 'parent' then
+  if auth.uid() is null or coalesce(public.my_role(),'') <> 'parent' then
     raise exception 'Hanya akaun ibu bapa boleh melihat slot terbuka.';
   end if;
   return query
@@ -72,7 +72,7 @@ declare
   v_request uuid;
 begin
   if auth.uid() is null or public.my_role() <> 'parent'
-     or not (p_student = any(array(select public.parent_student_ids()))) then
+     or p_student is null or not exists(select 1 from public.parent_student_ids() pid where pid=p_student) then
     raise exception 'Tiada kebenaran untuk pelajar ini.';
   end if;
   select * into v_session from public.class_sessions
