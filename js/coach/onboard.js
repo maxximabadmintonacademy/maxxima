@@ -11,7 +11,7 @@ import { availForm, availFromForm, slotsText } from '../staffpriv.js';
 import { sop, sopHtml } from './v26.js';
 import { STEP_LANG, STEP_INSTALL, STEP_NOTIF, STEP_DONE, slidesStep } from '../onboarding.js';
 
-const shot = n => `assets/onboard/${n}.webp`;
+const shot = n => `assets/onboard/{L}/${n}.webp`;   // {L} = bahasa pilihan (ms/en/zh)
 export const meStaff = () => T('staff').find(s => s.profile_id === S.profile?.id) || (S.mode === 'demo' ? (T('staff').find(s => /alvi/i.test(s.full_name)) || T('staff')[0]) : null);
 const part = () => meStaff()?.employment_type === 'part_time';
 export const sopStale = () => { const m = meStaff(); return !!m && Number(m.sop_ack_version || 0) < Number(sop().version || 1); };
@@ -41,10 +41,10 @@ export function coachSteps() {
     },
     STEP_LANG,
     slidesStep('tour', 'Cara guna portal coach', [
-      { img: shot('c-hariini'), ico: '🏸', title: 'Hari Ini', text: 'Sesi anda hari ini dan minggu ini: masa, venue, court, kumpulan umur dan bilangan pelajar. Tekan sesi untuk membukanya.' },
+      { img: shot('c-hariini'), ico: '🏸', title: 'Hari Ini', text: 'Sesi anda hari ini dan minggu ini: masa, venue, court, kumpulan umur dan bilangan pelajar. Bila slot hampir penuh, anda ditanya di sini sama ada boleh ajar sesi sambungan.' },
       { img: shot('c-sesi'), ico: '✅', title: 'Buka sesi & tanda kehadiran', text: 'Senarai pelajar yang ditempah untuk sesi. Tanda kehadiran setiap pelajar dan tulis nota latihan selepas sesi.' },
       { img: shot('c-pelajar'), ico: '👧', title: 'Pelajar', text: 'Profil pelajar, nota kesihatan ⚕ dan progres. Tambah gambar atau video — ibu bapa nampak di portal mereka.' },
-      { img: shot('c-akaun'), ico: '🗓️', title: 'Akaun', text: 'Kemas kini hari & masa tersedia, gambar profil, kelayakan dan maklumat gaji. Hanya anda dan admin boleh melihat maklumat peribadi.' },
+      { img: shot('c-akaun'), ico: '🗓️', title: 'Akaun', text: 'Kemas kini hari & masa tersedia, cuti atau masa tambahan ikut tarikh, gambar profil dan kelayakan. Admin buka slot berdasarkan ketersediaan anda.' },
     ]),
     {
       id: 'sop', label: 'SOP & penalti', policy: true,
@@ -100,7 +100,7 @@ export function coachSteps() {
     slidesStep('howto', 'Check in, kehadiran & laporan', [
       { img: shot('c-checkin'), ico: '📍', title: 'Check in 10 minit sebelum sesi', text: 'Tekan Check in dan ambil gambar di court sambil memakai kasut badminton. Sampai awal tetapi menunggu di luar tidak dikira. Lewat direkod dan dikenakan penalti.' },
       { img: shot('c-kehadiran'), ico: '✅', title: 'Tanda kehadiran setiap pelajar', text: 'Hadir dan Lewat: sesi ditolak dari pakej. Tidak hadir: sesi hangus. Dimaklumkan: ibu bapa sudah memaklumkan awal. Tanda dengan tepat — ia menentukan baki pakej pelajar.' },
-      { img: shot('c-laporan'), ico: '📝', title: 'Laporan selepas sesi (dalam 24 jam)', text: 'Tulis fokus latihan dan nota ringkas untuk setiap pelajar. Tambah gambar atau video jika ada. Laporan dihantar kepada ibu bapa, dan ibu bapa memberi rating kepada coach.' },
+      { img: shot('c-laporan'), ico: '📝', title: 'Laporan selepas sesi (dalam 24 jam)', text: 'Di Hari Ini, tekan Isi laporan: fokus latihan, nota ringkas setiap pelajar, gambar atau video. Ibu bapa menerimanya dan memberi rating; komen dipaparkan selepas disemak admin.' },
     ]),
     STEP_INSTALL, STEP_NOTIF, STEP_DONE,
   ];

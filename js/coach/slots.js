@@ -17,9 +17,9 @@ export function askCard() {
   const me = meStaff(); if (!me) return '';
   const L = T('slot_asks').filter(a => a.coach_id === me.id && a.status === 'asked');
   if (!L.length) return '';
-  return `<div class="card mb sl-ask"><div class="card-head"><div><h3>🏸 Slot hampir penuh — boleh sambung?</h3><div class="sub">Ibu bapa masih mahu tempat. Jika anda boleh ajar sesi sambungan, admin akan tempah court & buka slot.</div></div></div>
+  return `<div class="card mb sl-ask"><div class="card-head"><div><h3><span aria-hidden="true">🏸</span> <span>Slot hampir penuh — boleh sambung?</span></h3><div class="sub">Ibu bapa masih mahu tempat. Jika anda boleh ajar sesi sambungan, admin akan tempah court & buka slot.</div></div></div>
     ${L.map(a => `<div class="card-pad" style="border-top:1px solid var(--line)"><div style="font-size:13.5px">${esc(sLbl(a.session_id))}</div>
-      <div style="margin:6px 0 10px"><b>Sesi sambungan: ${hm(a.start_time)}–${hm(a.end_time)}</b></div>
+      <div style="margin:6px 0 10px"><b><span>Sesi sambungan</span>: ${hm(a.start_time)}–${hm(a.end_time)}</b></div>
       <div class="actions"><button class="btn sm primary" data-action="c-ask" data-id="${a.id}|1">✓ Boleh</button><button class="btn sm" data-action="c-ask" data-id="${a.id}|0">Tak boleh</button></div></div>`).join('')}</div>`;
 }
 ACTIONS['c-ask'] = key => { const [id, yes] = key.split('|');
@@ -40,7 +40,7 @@ export function reportTodo() {
       return presentOf(s.id).length && !T('session_reports').some(r => r.session_id === s.id); })
     .sort((a, b) => b.session_date.localeCompare(a.session_date));
   if (!L.length) return '';
-  return `<div class="card mb"><div class="card-head"><div><h3>📝 Laporan sesi belum diisi</h3><div class="sub">Isi dalam 24 jam: fokus latihan, nota ringkas setiap pelajar, gambar/video jika ada. Ibu bapa akan menerimanya.</div></div></div>
+  return `<div class="card mb"><div class="card-head"><div><h3><span aria-hidden="true">📝</span> <span>Laporan sesi belum diisi</span></h3><div class="sub">Isi dalam 24 jam: fokus latihan, nota ringkas setiap pelajar, gambar/video jika ada. Ibu bapa akan menerimanya.</div></div></div>
     <ul class="list">${L.map(s => `<li class="list-item"><div class="li-main"><div class="li-title">${esc(sLbl(s.id))}</div><div class="li-sub">${presentOf(s.id).length} pelajar hadir</div></div><button class="btn sm primary" data-action="c-report" data-id="${s.id}">Isi laporan</button></li>`).join('')}</ul></div>`;
 }
 ACTIONS['c-report'] = sid => {

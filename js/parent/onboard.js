@@ -8,7 +8,7 @@ import { t } from '../i18n.js';
 import { photoAvatar } from '../media.js';
 import { STEP_LANG, STEP_INSTALL, STEP_NOTIF, STEP_DONE, slidesStep, POLICY_V } from '../onboarding.js';
 
-const shot = n => `assets/onboard/${n}.webp`;
+const shot = n => `assets/onboard/{L}/${n}.webp`;   // {L} = bahasa pilihan (ms/en/zh)
 
 /* ---------- Polisi latihan (versi POLICY_V) — juga dipaparkan di Akaun ---------- */
 export const POLICY = [
@@ -58,7 +58,9 @@ export function parentSteps(kids) {
     STEP_LANG,
     slidesStep('tour', 'Cara guna app', [
       { img: shot('p-utama'), ico: '🏠', title: 'Utama', text: 'Sesi seterusnya anak anda, baki sesi pakej, tarikh tamat pakej dan pengumuman akademi — semua di halaman pertama.' },
-      { img: shot('p-tempah'), ico: '📅', title: 'Tempah slot latihan', text: 'Admin membuka slot latihan dalam app. Pilih slot, tekan Tempah. Jika penuh, masuk senarai menunggu — anda naik secara automatik bila ada yang batal.' },
+      { img: shot('p-tempah'), ico: '📅', title: 'Slot latihan', text: 'Slot dibuka 2–3 minggu awal di tab Tempah. Setiap kad menunjukkan masa, coach, kumpulan umur, tempat kosong dan bila tempahan ditutup (48 jam sebelum sesi).' },
+      { img: shot('p-slotbook'), ico: '✅', title: 'Tempah, senarai menunggu & Mohon slot', text: 'Tekan Tempah — sesi ditolak dari pakej. Slot penuh? Masuk senarai menunggu; anak ditempah automatik bila ada yang batal. Tiada masa sesuai? Tekan Mohon slot.' },
+      { img: shot('p-personal'), ico: '🎯', title: 'Personal coaching', text: 'Pilih coach (lihat bintang & kepakaran), pilih 1-to-1, 2-to-1 atau 3-to-1, dan pilih masa lapang coach. Status Menunggu court sehingga admin tempah court.' },
       { img: shot('p-jadual'), ico: '🗓️', title: 'Jadual, batal & tukar jadual', text: 'Lihat semua sesi yang ditempah. Batal atau tukar jadual sekurang-kurangnya 48 jam sebelum sesi. Kecemasan? Hantar bukti dalam app.' },
       { img: shot('p-yuran'), ico: '💳', title: 'Yuran & bayaran', text: 'Lihat invois, bayar melalui QR atau FPX dan muat naik bukti bayaran. Resit dan invois boleh dimuat turun sebagai PDF.' },
       { img: shot('p-progres'), ico: '📈', title: 'Progres & laporan coach', text: 'Laporan coach selepas sesi, gambar dan video latihan, laporan bulanan dan sijil anak anda. Selepas sesi, beri rating kepada coach.' },

@@ -1,6 +1,31 @@
 // Kamus Portal Admin: 'teks BM': ['English', '中文'].
 // Bahagian 1: menu, Dashboard, Senarai Pelajar, Jadual Kelas, Kehadiran, Tetapan. Halaman lain ditambah berperingkat.
 export const AD = {
+  // v129 portal coach: slot
+  "Slot hampir penuh — boleh sambung?": ["Slot almost full — can you extend?", "时段快满了——可以加开吗？"],
+  "Ibu bapa masih mahu tempat. Jika anda boleh ajar sesi sambungan, admin akan tempah court & buka slot.": ["Parents still want places. If you can teach an extra session, admin will book a court & open the slot.", "家长仍需要名额。如果您可以加开一节课，管理员会预订场地并开放时段。"],
+  "Boleh": ["Yes, I can", "可以"],
+  "Tak boleh": ["Can't", "不行"],
+  "Laporan sesi belum diisi": ["Session report not filled", "课程报告未填写"],
+  "Isi dalam 24 jam: fokus latihan, nota ringkas setiap pelajar, gambar/video jika ada. Ibu bapa akan menerimanya.": ["Fill within 24 hours: training focus, a short note for each student, photos/videos if any. Parents will receive it.", "请在24小时内填写：训练重点、每位学员简短备注、照片/视频（如有）。家长将会收到。"],
+  "Isi laporan": ["Fill report", "填写报告"],
+  "Laporan sesi": ["Session report", "课程报告"],
+  "Simpan & hantar": ["Save & send", "保存并发送"],
+  "Fokus latihan hari ini": ["Today's training focus", "今日训练重点"],
+  "Nota ringkas: apa yang bagus, apa perlu baiki": ["Short note: what went well, what to improve", "简短备注：做得好的地方、需改进的地方"],
+  "Gambar / video": ["Photo / video", "照片 / 视频"],
+  "Cuti & masa tambahan (ikut tarikh)": ["Leave & extra time (by date)", "休假与额外时间（按日期）"],
+  "Admin buka slot berdasarkan ketersediaan anda. Tandakan tarikh cuti atau masa tambahan di sini.": ["Admin opens slots based on your availability. Mark leave dates or extra time here.", "管理员根据您的可用时间开放时段。在此标记休假日期或额外时间。"],
+  "+ Tambah": ["+ Add", "+ 添加"],
+  "Cuti / tidak tersedia": ["Leave / unavailable", "休假 / 不可用"],
+  "Masa tambahan": ["Extra time", "额外时间"],
+  "Sepanjang hari": ["All day", "全天"],
+  "Tiada tarikh khas. Ketersediaan mingguan anda digunakan.": ["No special dates. Your weekly availability is used.", "没有特别日期。将使用您的每周可用时间。"],
+  "Tambah tarikh khas": ["Add special date", "添加特别日期"],
+  "Masa tambahan (boleh ajar)": ["Extra time (can teach)", "额外时间（可授课）"],
+  "Penilaian ibu bapa": ["Parent ratings", "家长评分"],
+  "Purata daripada ibu bapa yang anaknya hadir. Komen dipaparkan selepas disemak admin.": ["Average from parents whose child attended. Comments are shown after admin review.", "来自孩子出席的家长的平均分。评论经管理员审核后显示。"],
+  "Sesi sambungan": ["Extra session", "加开课程"],
   "Padam maklum balas?": ["Delete feedback?", "删除反馈？"],
   // v31
   "(tanda semua lokasi pelajar berlatih — boleh lebih daripada satu)": ["(tick every location the student trains at — more than one allowed)", "（勾选学员训练的所有地点 — 可多选）"],

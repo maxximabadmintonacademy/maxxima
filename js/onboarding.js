@@ -5,7 +5,7 @@
 // navigasi, simpanan kemajuan, langkah bersama (bahasa, pasang app, notifikasi) dan animasi tamat.
 import { S, rpc, ensurePush } from './data.js';
 import { esc, toast, app, friendlyError } from './ui.js';
-import { t, langSwitch } from './i18n.js';
+import { t, langSwitch, getLang } from './i18n.js';
 import { themeSwitch } from './theme.js';
 import { isIOS, standalone } from './install.js';
 import { LOGO_DATA } from './logo-data.js';
@@ -49,8 +49,8 @@ export const STEP_LANG = {
 /** Langkah slaid bergambar (gambar sebenar app). slides: [{img, title, text}] */
 export const slidesStep = (id, label, slides) => ({
   id, label,
-  html: st => { const i = st.slide || 0, s = slides[i];
-    return `<div class="ob-shot">${s.img ? `<img src="${s.img}" alt="" loading="eager" onerror="this.parentNode.classList.add('noimg')">` : ''}<div class="ob-shot-ico">${s.ico || '📱'}</div></div>
+  html: st => { const i = st.slide || 0, s = slides[i], src = s.img ? s.img.replace('{L}', getLang()) : '';
+    return `<div class="ob-shot">${src ? `<img src="${src}" alt="" loading="eager" onerror="if(this.src.indexOf('/ms/')<0&&!this.dataset.f){this.dataset.f=1;this.src=this.src.replace(/\/(en|zh)\//,'/ms/')}else{this.parentNode.classList.add('noimg')}">` : ''}<div class="ob-shot-ico">${s.ico || '📱'}</div></div>
       <h2>${t(s.title)}</h2><p class="ob-lead">${t(s.text)}</p>
       <div class="ob-sdots">${slides.map((_, k) => `<button type="button" class="${k === i ? 'on' : ''}" data-ob="slide" data-n="${k}" aria-label="${k + 1}"></button>`).join('')}</div>
       <div class="ob-snav"><button type="button" class="btn sm" data-ob="slide" data-n="${i - 1}" ${i ? '' : 'disabled'}>← ${t('Sebelum')}</button><span class="muted">${i + 1} / ${slides.length}</span><button type="button" class="btn sm ${i < slides.length - 1 ? 'primary' : ''}" data-ob="slide" data-n="${i + 1}" ${i < slides.length - 1 ? '' : 'disabled'}>${t('Seterusnya')} →</button></div>`; },
