@@ -23,6 +23,23 @@ async function after(msg, tables = ['class_sessions', 'attendance', 'booking_req
   if (live()) await refresh(tables);
   S.aSlots = null; if (msg) toast(msg); await load(true);
 }
+const courtFirst = () => rules().court_first !== false;
+const hasCourt = x => !!(x.court || (x.groups || []).some(g => g.court));
+const CO_ST = { ok: ['Tersedia', 'b-ok'], outside: ['Luar masa tersedia', 'b-warn'], clash: ['Ada sesi lain', 'b-bad'], off: ['Cuti', 'b-bad'] };
+async function coachOptions(o) {
+  if (live()) return await rpc('slot_coach_options', { p_venue: o.venue_id, p_date: o.date, p_start: o.start, p_end: o.end, p_prog: o.programme_id, p_ignore: o.id || null }) || [];
+  return T('staff').filter(s => s.active !== false).map(s => ({ id: s.id, name: s.full_name, status: 'ok', teaches: T('classes').some(c => c.coach_id === s.id && c.programme_id === o.programme_id), week: 0, rank: 0 }));
+}
+/** Senarai coach pintar (radio) — diisi selepas modal dibuka. */
+const coachPick = cur => `<div class="f full"><b>Coach</b><div class="muted" style="font-size:12px">Disusun: tersedia & mengajar program ini dahulu, kemudian paling kurang sesi minggu itu.</div><div id="aslCo" class="asl-co"><span class="muted">Memuatkan coach…</span></div><input type="hidden" name="coach_id" value="${esc(cur || '')}"></div>`;
+async function fillCoaches(o, cur) {
+  const box = document.getElementById('aslCo'); if (!box) return;
+  try { const L = await coachOptions(o);
+    box.innerHTML = L.map(c => { const [l, tone] = CO_ST[c.status] || [c.status, 'b-muted'];
+      return `<label class="asl-coi ${c.status !== 'ok' ? 'dim' : ''}"><input type="radio" name="co_pick" value="${c.id}" ${c.id === cur ? 'checked' : ''} onchange="this.form.coach_id.value=this.value"><b>${esc(c.name)}</b>
+        <span class="badge ${tone}">${l}</span>${c.teaches ? '<span class="badge b-info">Ajar program ini</span>' : ''}<small class="muted">${c.week || 0} sesi minggu ini${c.rating ? ' · ★ ' + c.rating : ''}${c.type === 'part_time' ? ' · part time' : ''}</small></label>`; }).join('') || '<span class="muted">Tiada coach aktif.</span>';
+  } catch (e) { box.innerHTML = `<span class="t-bad">${esc(e.message)}</span>`; }
+}
 const run = async (fn, msg) => { try { await fn(); await after(msg); } catch (e) { console.error(e); toast(e.message || String(e), true); } };
 
 /* ---------------- Senarai tindakan ---------------- */
@@ -53,9 +70,11 @@ function queue(L) {
       <div class="actions"><button class="btn sm primary" data-action="asl-new" data-id="${g.map(x => x.id).join(',')}">Cipta slot</button></div></li>`); });
   const pr = personalReqs(); if (pr.length) items.push(`<li class="list-item"><div class="li-main"><div class="li-title">🎯 ${pr.length} permintaan personal — Menunggu court</div><div class="li-sub">${pr.slice(0, 4).map(b => esc(byId('students', b.student_id)?.full_name || '') + (b.coach_id ? ' (Coach ' + esc(staffName(b.coach_id)) + ')' : '')).join(', ')}</div></div><a class="btn sm" href="#tempahan">Buka Tempahan</a></li>`);
   L.filter(x => ['draft', 'open'].includes(x.state) && x.coach_ok && x.coach_ok !== 'ok').forEach(x => items.push(`<li class="list-item q-warn"><div class="li-main"><div class="li-title">👤 Semak coach — ${esc(lbl(x))}</div><div class="li-sub">Coach ${esc(x.coach || '—')}: ${{ off: 'bercuti pada tarikh ini', outside: 'di luar masa tersedia', clash: 'ada sesi lain bertindih' }[x.coach_ok] || x.coach_ok}</div></div><button class="btn sm" data-action="asl-edit" data-id="${x.id}">Tukar coach</button></li>`));
-  const drafts = L.filter(x => x.state === 'draft' && x.coach_ok === 'ok');
+  const noCourt = L.filter(x => x.state === 'draft' && courtFirst() && !hasCourt(x));
+  if (noCourt.length) items.push(`<li class="list-item"><div class="li-main"><div class="li-title">🏟️ ${noCourt.length} slot draf perlu court dahulu</div><div class="li-sub">Langkah 1: tempah court di Courtsite / venue, isi no. court & pilih coach yang tersedia. Langkah 2: buka slot kepada ibu bapa.</div></div><button class="btn sm primary" data-action="asl-court" data-id="${noCourt[0].id}">Mula — ${esc(dayLbl(noCourt[0].date))} ${hm(noCourt[0].start)}</button></li>`);
+  const drafts = L.filter(x => x.state === 'draft' && x.coach_ok === 'ok' && (!courtFirst() || hasCourt(x)));
   if (drafts.length) items.push(`<li class="list-item"><div class="li-main"><div class="li-title">📢 ${drafts.length} slot draf sedia dibuka</div><div class="li-sub">Pastikan coach & had betul, kemudian buka — ibu bapa program & lokasi berkaitan akan dimaklumkan.</div></div><button class="btn sm primary" data-action="asl-open-drafts">Buka semua draf</button></li>`);
-  return items.length ? `<div class="card mb"><div class="card-head"><div><h3>Perlu tindakan</h3><div class="sub">Aliran: draf → dibuka → panggilan terakhir (T-${rules().last_call_hours}j) → ditutup (T-${rules().close_hours}j) → court ditempah</div></div></div><ul class="list">${items.join('')}</ul></div>` : `<div class="card card-pad mb muted">Tiada tindakan buat masa ini. ✅</div>`;
+  return items.length ? `<div class="card mb"><div class="card-head"><div><h3>Perlu tindakan</h3><div class="sub">${courtFirst() ? `Aliran: tempah court & coach → buka slot → panggilan terakhir (T-${rules().last_call_hours}j) → keputusan minimum (T-${rules().decision_hours || 54}j, sempat batal court) → tutup & disahkan automatik (T-${rules().close_hours}j)` : `Aliran: draf → dibuka → panggilan terakhir (T-${rules().last_call_hours}j) → ditutup (T-${rules().close_hours}j) → court ditempah`}</div></div></div><ul class="list">${items.join('')}</ul></div>` : `<div class="card card-pad mb muted">Tiada tindakan buat masa ini. ✅</div>`;
 }
 const ageNow = (b, on) => { const x = parseISO(b), d = parseISO(on || todayISO()); let a = d.getFullYear() - x.getFullYear(); if (d < new Date(d.getFullYear(), x.getMonth(), x.getDate())) a--; return a; };
 const lbl = x => `${dayLbl(x.date)} ${hm(x.start)}–${hm(x.end)} · ${progName(x.programme_id)} · ${x.venue || ''}`;
@@ -84,13 +103,13 @@ function row(x) {
   const [sl, tone] = STATE[x.state] || [x.state, 'b-muted'], sel = UI.aslSel;
   return `<li class="list-item asl-row" style="flex-wrap:wrap"><input type="checkbox" data-on-change="asl-chk" data-key="${x.id}" ${sel.has(x.id) ? 'checked' : ''} style="width:auto;height:auto">
     <div class="li-main" style="min-width:240px"><div class="li-title">${hm(x.start)}–${hm(x.end)} · ${esc(x.programme)}${x.age_band ? ` <span class="badge b-info">${bandLbl(x.age_band)}</span>` : ''} <span class="badge ${tone}">${sl}</span>${x.ext ? ' <span class="badge b-purple">Sambungan</span>' : ''}${x.kind === 'personal_open' ? ' <span class="badge b-purple">Personal kongsi</span>' : ''}${x.coach_ok && x.coach_ok !== 'ok' ? ' <span class="badge b-bad">Coach?</span>' : ''}</div>
-      <div class="li-sub">📍 ${esc(x.venue || '')}${x.court ? ' · Court ' + esc(x.court) : ''} · Coach ${esc(x.coach || '—')}${x.state === 'open' ? ' · tutup ' + fmtWhen(x.close_at) : ''}${x.last_call_at ? ' · panggilan terakhir ✓' : ''}</div>
+      <div class="li-sub">📍 ${esc(x.venue || '')} · ${hasCourt(x) ? `<b>Court ${esc(x.court || (x.groups || []).map(g => g.court).filter(Boolean).join(', '))}</b>${x.court_at ? ' ✓' : ''}` : '<span style="color:var(--warn)">Court belum ditempah</span>'} · Coach ${esc(x.coach || '—')}${x.state === 'open' ? ' · tutup ' + fmtWhen(x.close_at) : ''}${x.last_call_at ? ' · panggilan terakhir ✓' : ''}</div>
       <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><div style="width:140px">${fill(x.count, x.cap, x.min)}</div><b class="num">${x.count}/${x.cap}</b><span class="muted" style="font-size:12px">min ${x.min}${x.waitlist.length ? ` · ${x.waitlist.length} menunggu` : ''}</span></div>
       <div class="li-sub" style="margin-top:4px">${x.students.map(s => `<span class="asl-st">${esc(s.name)}${s.age != null ? ` <small>${s.age}</small>` : ''}${x.age_band && s.age != null && !fits(s.age, x.age_band) ? ' ⚠' : ''}</span>`).join('') || '<span class="muted">Belum ada tempahan</span>'}${x.waitlist.length ? ` · <i>Menunggu: ${x.waitlist.map(w => esc(w.name)).join(', ')}</i>` : ''}</div></div>
     <div class="actions">
-      ${x.state === 'draft' || x.state === 'closed' ? `<button class="btn sm primary" data-action="asl-set" data-id="${x.id}|open">Buka</button>` : ''}
+      ${(x.state === 'draft' || x.state === 'closed') && courtFirst() && !hasCourt(x) ? `<button class="btn sm primary" data-action="asl-court" data-id="${x.id}">1. Tempah court & coach</button>` : x.state === 'draft' || x.state === 'closed' ? `<button class="btn sm primary" data-action="asl-set" data-id="${x.id}|open">${courtFirst() ? '2. ' : ''}Buka</button>` : ''}
       ${x.state === 'open' ? `<button class="btn sm" data-action="asl-set" data-id="${x.id}|closed">Tutup</button>` : ''}
-      ${x.state !== 'confirmed' ? `<button class="btn sm" data-action="asl-court" data-id="${x.id}">Sahkan court</button>` : ''}
+      ${x.state !== 'confirmed' && (hasCourt(x) || !courtFirst() || x.state === 'open') ? `<button class="btn sm" data-action="asl-court" data-id="${x.id}">${hasCourt(x) ? 'Court / coach' : 'Isi court'}</button>` : ''}
       <button class="btn sm" data-action="asl-add" data-id="${x.id}">+ Pelajar</button>
       <button class="btn sm" data-action="asl-wa" data-id="${x.id}">${ic('msg', 'sm')} Senarai</button>
       <button class="btn sm" data-action="asl-edit" data-id="${x.id}">${ic('edit', 'sm')}</button>
@@ -123,10 +142,21 @@ Object.assign(ACTIONS, {
     confirmModal({ title: `${STATE[op]?.[0] || op} — ${ids.length} slot?`, message: op === 'open' ? 'Ibu bapa berkaitan akan dimaklumkan.' : op === 'closed' ? 'Tempahan baharu ditutup; senarai menunggu tamat dan dimaklumkan.' : 'Slot disembunyikan daripada ibu bapa.', ok: 'Teruskan',
       onOk: () => run(async () => { await setState(ids, op); UI.aslSel = new Set(); }, 'Selesai') }); },
   'asl-lastcall': id => run(async () => { const n = live() ? await rpc('admin_slot_lastcall', { p_ids: [id] }) : 0; toast(`Panggilan terakhir dihantar kepada ${n} ibu bapa`); }, null),
-  'asl-court': id => { const x = slotOf(id);
-    openModal({ title: 'Court ditempah — sahkan sesi', submit: 'Sahkan & maklumkan', body: `<p style="font-size:13.5px;margin-bottom:10px">${esc(lbl(x))} · ${x.count} pelajar</p>${F('No. court', 'court', { value: x.court || '', req: true, ph: 'cth. RC10 atau 3' })}
-      <label class="chk" style="margin-top:10px"><input type="checkbox" name="notify" checked> Maklumkan ibu bapa & coach</label>`,
-      onSubmit: async d => { await run(async () => { await update('class_sessions', id, { court: d.court }); await setState([id], 'confirmed', !!d.notify); }, 'Sesi disahkan'); } }); },
+  'asl-court': id => { const x = slotOf(id); if (!x) return;
+    const closed = x.state === 'closed';
+    openModal({ title: closed ? 'Court ditempah — sahkan sesi' : 'Langkah 1: court & coach', wide: true, submit: closed ? 'Sahkan & maklumkan' : x.state === 'draft' ? 'Simpan' : 'Simpan',
+      body: `<p style="font-size:13.5px;margin-bottom:10px"><b>${esc(lbl(x))}</b> · ${x.count}/${x.cap} pelajar</p>
+      <div class="form-grid">${F('No. court (selepas ditempah di venue)', 'court', { value: x.court || '', req: true, ph: 'cth. RC10 atau Court A' })}</div>
+      ${coachPick(x.coach_id)}
+      ${x.state === 'draft' ? `<label class="chk" style="margin-top:10px"><input type="checkbox" name="open_now" checked> Langkah 2: terus buka slot & maklumkan ibu bapa</label>` : ''}
+      ${closed ? `<label class="chk" style="margin-top:10px"><input type="checkbox" name="notify" checked> Maklumkan ibu bapa & coach</label>` : ''}
+      <p class="muted" style="font-size:12px;margin-top:8px">Polisi court: batal percuma sehingga 48 jam sebelum. Jika slot bawah minimum, sistem beri amaran ${rules().decision_hours || 54} jam sebelum supaya court sempat dibatalkan.</p>`,
+      onSubmit: async d => { await run(async () => {
+        if (live()) { await rpc('admin_slot_court', { p_id: id, p_court: d.court, p_coach: d.coach_id || null, p_open: !!d.open_now });
+          if (closed) await rpc('admin_slot_set', { p_ids: [id], p_state: 'confirmed', p_notify: !!d.notify }); }
+        else { await update('class_sessions', id, { court: d.court, court_at: new Date().toISOString(), coach_id: d.coach_id || byId('class_sessions', id)?.coach_id || null }); if (d.open_now) await setState([id], 'open'); if (closed) await setState([id], 'confirmed'); }
+      }, closed ? 'Sesi disahkan' : d.open_now ? 'Court disimpan & slot dibuka' : 'Court & coach disimpan'); } });
+    setTimeout(() => fillCoaches(x, x.coach_id), 30); },
   'asl-cancel': id => { const x = slotOf(id);
     openModal({ title: 'Batalkan slot?', submit: 'Batalkan slot', body: `<p style="font-size:13.5px">${esc(lbl(x))} · ${x.count} pelajar</p><p class="muted" style="font-size:13px;margin:8px 0">Ibu bapa & coach dimaklumkan. Tempahan dipadam dan sesi tidak ditolak daripada pakej (akademi batalkan — tiada caj).</p>${F('Sebab (dipaparkan kepada ibu bapa)', 'reason', { req: true, full: true, ph: 'cth. tidak cukup minimum pelajar' })}`,
       onSubmit: async d => { await run(async () => { if (live()) await rpc('admin_slot_cancel', { p_id: id, p_reason: d.reason }); else await update('class_sessions', id, { status: 'cancelled', cancel_reason: d.reason }); }, 'Slot dibatalkan'); } });
@@ -186,7 +216,9 @@ Object.assign(ACTIONS, {
       ${F('Program', 'programme_id', { req: true, value: b?.programme_id || '', opts: progs.map(p => [p.id, p.name]) })}
       ${F('Lokasi', 'venue_id', { req: true, value: b?.venue_id || '', opts: [['', '— pilih —'], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])] })}
       ${F('Tarikh', 'date', { type: 'date', req: true, value: d0, min: todayISO() })}${F('Mula', 'start', { type: 'time', req: true, value: st })}${F('Tamat', 'end', { type: 'time', req: true, value: addH(st, 2) })}
-      ${F('Coach', 'coach_id', { opts: [['', '— belum —'], ...coaches.map(c => [c.id, c.full_name])] })}
+      ${F('No. court (jika sudah ditempah)', 'court', { ph: 'cth. RC10' })}
+      <div class="f full"><button type="button" class="btn sm" data-action="asl-cosug">Cadang coach untuk masa ini</button></div>
+      ${coachPick('')}
       ${F('Kumpulan umur', 'age_band', { opts: [['', 'Semua umur'], ...BANDS] })}
       ${F('Had', 'cap', { type: 'number', min: 1, ph: 'ikut program' })}${F('Minimum', 'min', { type: 'number', min: 1, ph: 'ikut program' })}
       ${F('Status', 'state', { opts: [['draft', 'Draf (belum dimaklumkan)'], ['open', 'Terus buka & maklumkan']] })}
@@ -195,8 +227,8 @@ Object.assign(ACTIONS, {
       onSubmit: async d => { if (d.start >= d.end) { toast('Masa tamat mesti selepas mula', true); return false; }
         await run(async () => {
           if (!live()) { toast('Demo: perlu pelayan'); return; }
-          const sid = await rpc('admin_slot_create', { p: { kind: d.kind, programme_id: d.programme_id, venue_id: d.venue_id, date: d.date, start: d.start, end: d.end, coach_id: d.coach_id || '', age_band: d.age_band || '', cap: d.cap || '', min: d.min || '', state: 'draft', note: d.note || '' } });
-          if (d.state === 'open') await rpc('admin_slot_set', { p_ids: [sid], p_state: 'open', p_notify: true });
+          const sid = await rpc('admin_slot_create', { p: { kind: d.kind, programme_id: d.programme_id, venue_id: d.venue_id, date: d.date, start: d.start, end: d.end, coach_id: d.coach_id || '', court: d.court || '', age_band: d.age_band || '', cap: d.cap || '', min: d.min || '', state: 'draft', note: d.note || '' } });
+          if (d.state === 'open') { if (courtFirst() && !d.court) toast('Slot disimpan sebagai draf — isi court dahulu sebelum dibuka.'); else await rpc('admin_slot_set', { p_ids: [sid], p_state: 'open', p_notify: true }); }
           if (d.close_req) for (const r of rq) await update('booking_requests', r.id, { status: 'accepted', handled_at: new Date().toISOString(), admin_note: `Slot dicipta: ${fmtShort(d.date)} ${d.start}` });
           UI.aslFrom = monOf(d.date);
         }, 'Slot dicipta'); } }); },
@@ -205,16 +237,21 @@ Object.assign(ACTIONS, {
     openModal({ title: 'Tetapan slot', submit: 'Simpan', wide: true, body: `<div class="form-grid">
       ${F('Tutup tempahan (jam sebelum sesi)', 'close_hours', { type: 'number', min: 1, value: r.close_hours })}${F('Panggilan terakhir (jam sebelum)', 'last_call_hours', { type: 'number', min: 1, value: r.last_call_hours })}
       ${F('Jana draf berapa minggu', 'open_weeks', { type: 'number', min: 1, max: 9, value: r.open_weeks })}${F('Laporan coach dalam (jam)', 'report_hours', { type: 'number', min: 1, value: r.report_hours })}</div>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" name="auto_last_call" ${r.auto_last_call ? 'checked' : ''}> Hantar panggilan terakhir secara automatik</label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" name="auto_last_call" ${r.auto_last_call ? 'checked' : ''}> Hantar panggilan terakhir secara automatik</label><br>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" name="court_first" ${r.court_first !== false ? 'checked' : ''}> Court dulu: slot hanya boleh dibuka selepas court ditempah</label>
+      <div class="form-grid" style="margin-top:8px">${F('Amaran keputusan minimum (jam sebelum sesi)', 'decision_hours', { type: 'number', min: 49, value: r.decision_hours || 54 })}</div>
       <h4 style="margin:16px 0 6px;font-size:14px">Had & minimum ikut program</h4><table class="tbl"><tr><th>Program</th><th>Had biasa</th><th>Maks (kelulusan)</th><th>Minimum</th></tr>
       ${P.map(p => { const x = { ...r.default, ...(r.programmes?.[p] || {}) }; return `<tr><td>${p}</td><td><input type="number" min="1" name="${p}_cap" value="${x.cap}"></td><td><input type="number" min="1" name="${p}_max" value="${x.max}"></td><td><input type="number" min="1" name="${p}_min" value="${x.min}"></td></tr>`; }).join('')}</table>
       <h4 style="margin:16px 0 6px;font-size:14px">Kumpulan umur & penerangan setiap kelas mingguan</h4><div class="asl-cls">${cls.map(c => `<div class="asl-c"><span>${esc(venueName(c.venue_id))} · ${DAYS[c.weekday]} ${hm(c.start_time)} · ${esc(progName(c.programme_id))}</span>
         <select name="ab_${c.id}"><option value="">Semua umur</option>${BANDS.map(([v, l]) => `<option value="${v}" ${c.age_band === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input name="nt_${c.id}" value="${esc(c.slot_note || '')}" placeholder="Penerangan kad (pilihan)"></div>`).join('')}</div>`,
       onSubmit: async d => {
         const programmes = { ...(r.programmes || {}) }; P.forEach(p => { programmes[p] = { cap: Number(d[p + '_cap']), max: Number(d[p + '_max']), min: Number(d[p + '_min']) }; });
-        await saveSetting('slot_rules', { ...setting0(), close_hours: Number(d.close_hours), last_call_hours: Number(d.last_call_hours), open_weeks: Number(d.open_weeks), report_hours: Number(d.report_hours), auto_last_call: !!d.auto_last_call, programmes });
+        await saveSetting('slot_rules', { ...setting0(), close_hours: Number(d.close_hours), last_call_hours: Number(d.last_call_hours), open_weeks: Number(d.open_weeks), report_hours: Number(d.report_hours), auto_last_call: !!d.auto_last_call, court_first: !!d.court_first, decision_hours: Number(d.decision_hours) || 54, programmes });
         for (const c of cls) { const ab = d['ab_' + c.id] || null, nt = (d['nt_' + c.id] || '').trim() || null; if (ab !== (c.age_band || null) || nt !== (c.slot_note || null)) await update('classes', c.id, { age_band: ab, slot_note: nt }); }
         toast('Tetapan slot disimpan'); S.aSlots = null; render(); } }); },
 });
+ACTIONS['asl-cosug'] = () => { const f = document.getElementById('mform'); if (!f) return; const g = n => f.elements[n]?.value;
+  if (!g('venue_id') || !g('date') || !g('start') || !g('end')) return toast('Isi lokasi, tarikh dan masa dahulu', true);
+  fillCoaches({ venue_id: g('venue_id'), date: g('date'), start: g('start'), end: g('end'), programme_id: g('programme_id') }, g('coach_id')); };
 const setting0 = () => (S.t.settings?.find(s => s.key === 'slot_rules')?.value) || {};
 const addH = (t, h) => `${String(Math.min(Number(t.slice(0, 2)) + h, 23)).padStart(2, '0')}${t.slice(2)}`;

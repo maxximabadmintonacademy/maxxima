@@ -18,6 +18,13 @@ export const docLang = fallback => (active ? lang : fallback);
 
 const D = {
   // v129 slot latihan
+  "Gelanggang ditempah": ["Court booked", "场地已预订"],
+  "{n}/{c} pelajar": ["{n}/{c} players", "{n}/{c} 名学员"],
+  "Tinggal 1 tempat": ["1 spot left", "仅剩1个名额"],
+  "Minimum {n} pelajar": ["Minimum {n} players", "最少 {n} 人"],
+  "perlu {n} lagi untuk sesi berjalan": ["{n} more needed to run", "还需 {n} 人才能开课"],
+  "Minimum dicapai": ["Minimum reached", "已达最低人数"],
+  "Tempah · guna 1 sesi pakej": ["Book · use 1 package session", "预订 · 使用1节配套课程"],
   "Kembali ke slot kumpulan": ["Back to group slots", "返回小组时段"],
   "Tempat anak ditempah": ["Your child's place is booked", "孩子名额已预订"],
   "Gelanggang": ["Court", "场地"],

@@ -36,7 +36,7 @@ function actionFor(x, k) {
   if (m.age === 'no') return `<span class="badge b-muted" title="${esc(t('Pilih slot lain atau guna Mohon slot'))}">${t('Bukan kumpulan umur anak')}</span>`;
   if (m.age === 'ask') return `<button class="btn sm" data-action="sl-book" data-id="${key}">${t('Mohon sertai')}</button>`;
   if (x.seats <= 0) return `<button class="btn sm" data-action="sl-book" data-id="${key}">${t('Masuk senarai menunggu')}</button>`;
-  return `<button class="btn sm primary" data-action="sl-book" data-id="${key}">${t('Tempah')}</button>`;
+  return `<button class="btn primary sl-cta" data-action="sl-book" data-id="${key}">${pkgFor(k.id, x.programme_id, x.date) ? t('Tempah · guna 1 sesi pakej') : t('Tempah')}</button>`;
 }
 function card(x, k) {
   const full = x.seats <= 0, below = x.count < x.min;
@@ -44,11 +44,12 @@ function card(x, k) {
     <div class="sl-top"><div class="sl-time"><b>${hm(x.start)}</b><span>${hm(x.end)}</span></div>
       <div class="sl-main"><div class="sl-title">${esc(tr(x.programme))}${x.age_band ? ` <span class="badge b-info">${t(bandLbl(x.age_band))}</span>` : ''}${x.ext ? ` <span class="badge b-purple">${t('Sesi sambungan')}</span>` : ''}${x.kind === 'personal_open' ? ` <span class="badge b-purple">${t('Personal kongsi')}</span>` : ''}</div>
         <div class="sl-meta">📍 ${esc(x.venue || '')}</div>
-        <div class="sl-meta sl-court">${x.state === 'confirmed' && x.court ? `🏸 ${t('Gelanggang')}: <b>${esc(x.court)}</b> ✓` : x.state === 'confirmed' ? `🏸 ${t('Gelanggang disahkan')} ✓` : `🏸 ${t('Gelanggang belum disahkan')}`}</div>
-        ${x.coach ? `<div class="sl-coach">${photoAvatar(x.coach, x.coach_photo, { size: 24 })}<span>Coach ${esc(x.coach)}</span></div>` : ''}</div>
-      <div class="sl-cnt"><b>${x.count}</b><span>/${x.cap}</span></div></div>
+        <div class="sl-meta sl-court ${x.court_ok || x.state === 'confirmed' ? 'ok' : ''}">${(x.court_ok || x.state === 'confirmed') && x.court ? `✓ ${t('Gelanggang ditempah')}: <b>${esc(x.court)}</b>` : x.court_ok || x.state === 'confirmed' ? `✓ ${t('Gelanggang disahkan')}` : `🕓 ${t('Gelanggang belum disahkan')}`}</div>
+        ${x.coach ? `<div class="sl-coach">${photoAvatar(x.coach, x.coach_photo, { size: 34 })}<span><b>Coach ${esc(x.coach)}</b></span></div>` : ''}</div></div>
+    ${kidDots(x.kids, x.cap)}
+    <div class="sl-row"><b class="sl-joined">${t('{n}/{c} pelajar', { n: x.count, c: x.cap })}</b><span class="sl-left ${full ? 'full' : x.seats === 1 ? 'last' : ''}">${full ? t('Penuh') + (x.waiting ? ' · ' + t('{n} menunggu', { n: x.waiting }) : '') : x.seats === 1 ? t('Tinggal 1 tempat') : t('{n} tempat kosong', { n: x.seats })}</span></div>
     ${fill(x.count, x.cap, x.min)}
-    <div class="sl-row">${kidDots(x.kids, x.cap)}<span class="sl-sub">${full ? `<b class="t-bad">${t('Penuh')}</b>${x.waiting ? ' · ' + t('{n} menunggu', { n: x.waiting }) : ''}` : t('{n} tempat kosong', { n: x.seats })}${below && x.state === 'open' ? ` · ${t('perlu min {n}', { n: x.min })}` : ''}</span></div>
+    <div class="sl-sub">${t('Minimum {n} pelajar', { n: x.min })} · ${below ? t('perlu {n} lagi untuk sesi berjalan', { n: x.min - x.count }) : `<b class="t-ok">✓ ${t('Minimum dicapai')}</b>`}</div>
     ${x.note ? `<div class="sl-note">${esc(x.note)}</div>` : ''}
     <div class="sl-foot"><span class="sl-close">${x.state === 'open' ? `⏳ ${t('Tutup')} ${fmtWhen(closeAt(x))}` : ''}</span><div class="actions">${actionFor(x, k)}</div></div></div>`;
 }

@@ -5,6 +5,7 @@ import { S, rpc } from '../data.js';
 import { esc, app, toast, openModal, todayISO, hm } from '../ui.js';
 import { T, byId } from '../admin/helpers.js';
 import { uploadMedia } from '../media.js';
+import { getLang } from '../i18n.js';
 
 const me = () => T('staff').find(s => s.profile_id === S.profile.id) || (S.mode === 'demo' ? (T('staff').find(s => /alvi/i.test(s.full_name)) || T('staff')[0]) : null);
 export const sop = () => (S.t.settings || []).find(x => x.key === 'coach_sop')?.value || DEFAULT_SOP;
@@ -18,7 +19,10 @@ const DEFAULT_SOP = { version: 1, steps: [
   { icon: '🗣️', title: 'Fokus pada coaching', body: 'Elak berbual panjang. Kurang menunggu. Lebih latihan. Coaching lebih baik.' },
   { icon: '✅', title: 'Selepas sesi', body: 'Tanda kehadiran & tulis nota latihan. Kemas peralatan & CHECK OUT.' },
 ] };
-export const sopHtml = (o = sop()) => `<ol class="sop">${o.steps.map((x, i) => `<li><div class="sop-n">${esc(x.icon || i + 1)}</div><div><b>${i + 1}. ${esc(x.title)}</b><div class="sop-b">${esc(x.body).replace(/\n/g, '<br>')}</div></div></li>`).join('')}</ol>`;
+/** SOP ikut bahasa: terjemahan (value.i18n) dipakai hanya jika teks BM belum diubah selepas diterjemah. */
+export const sopLocal = (o = sop()) => { const l = getLang(), tr = o?.i18n?.[l]?.steps, src = (o.steps || []).map(x => `${x.title}|${x.body}`).join('#');
+  return l !== 'ms' && Array.isArray(tr) && tr.length === o.steps.length && o.i18n.src === src ? { ...o, steps: o.steps.map((x, i) => ({ ...x, title: tr[i].title || x.title, body: tr[i].body || x.body })) } : o; };
+export const sopHtml = (o = sop()) => (o = sopLocal(o), `<ol class="sop" data-noi18n>${o.steps.map((x, i) => `<li><div class="sop-n">${esc(x.icon || i + 1)}</div><div><b>${i + 1}. ${esc(x.title)}</b><div class="sop-b">${esc(x.body).replace(/\n/g, '<br>')}</div></div></li>`).join('')}</ol>`);
 
 /* ---------- SOP ---------- */
 export const sopCard = () => `<a class="card card-pad mb sop-link" href="#sop"><span style="font-size:22px">📋</span><div style="flex:1"><b>SOP Sesi Coach</b><div class="muted" style="font-size:12.5px">Ketibaan, warm-up, multi-shuttle, disiplin telefon & selepas sesi</div></div><span class="muted">›</span></a>`;
