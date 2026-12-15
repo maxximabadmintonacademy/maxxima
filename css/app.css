@@ -830,3 +830,6 @@ body.ob-on{overflow:hidden}
 .asl-c{display:grid;grid-template-columns:1fr 130px 1fr;gap:6px;align-items:center;font-size:12.5px}
 @media (max-width:640px){.asl-c{grid-template-columns:1fr}.sl-grid{grid-template-columns:1fr}}
 li.q-bad{border-left:3px solid var(--bad)}li.q-warn{border-left:3px solid var(--warn)}
+/* v131: elak teks terkeluar skrin kecil */
+.list-item .li-main{min-width:0}.li-sub{overflow-wrap:anywhere}
+.p-court{margin-top:2px}.sl-court{font-size:12.5px}

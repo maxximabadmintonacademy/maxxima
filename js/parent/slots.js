@@ -28,7 +28,7 @@ export const reloadSlots = () => { S.pSlots = null; };
 const kidState = (x, k) => (x.mine || []).find(m => m.student_id === k.id) || { status: null, age: ageCheck(k.birth_date, x.age_band, x.date) };
 function actionFor(x, k) {
   const m = kidState(x, k), key = `${x.id}|${k.id}`, closed = x.state !== 'open' || closeAt(x) < new Date();
-  if (m.status === 'booked' || m.status === 'present' || m.status === 'late') return `<span class="badge b-ok">✓ ${t('Ditempah')}</span><a class="btn sm ghost" href="#jadual">${t('Urus di Jadual')}</a>`;
+  if (m.status === 'booked' || m.status === 'present' || m.status === 'late') return `<span class="badge b-ok">✓ ${t('Tempat anak ditempah')}</span><a class="btn sm ghost" href="#jadual">${t('Urus di Jadual')}</a>`;
   if (m.status === 'enrolled') return `<span class="badge b-muted">${t('Kelas tetap')} ✓</span>`;
   if (m.status === 'waiting') return `<span class="badge b-warn">${t('Senarai menunggu')}</span><button class="btn sm danger-o" data-action="sl-leave" data-id="${key}">${t('Keluar')}</button>`;
   if (m.status === 'pending') return `<span class="badge b-warn">${t('Menunggu pengesahan admin')}</span>`;
@@ -43,7 +43,8 @@ function card(x, k) {
   return `<div class="sl-card st-${x.state}${full ? ' full' : ''}">
     <div class="sl-top"><div class="sl-time"><b>${hm(x.start)}</b><span>${hm(x.end)}</span></div>
       <div class="sl-main"><div class="sl-title">${esc(tr(x.programme))}${x.age_band ? ` <span class="badge b-info">${t(bandLbl(x.age_band))}</span>` : ''}${x.ext ? ` <span class="badge b-purple">${t('Sesi sambungan')}</span>` : ''}${x.kind === 'personal_open' ? ` <span class="badge b-purple">${t('Personal kongsi')}</span>` : ''}</div>
-        <div class="sl-meta">📍 ${esc(x.venue || '')}${x.court ? ' · Court ' + esc(x.court) : ''}</div>
+        <div class="sl-meta">📍 ${esc(x.venue || '')}</div>
+        <div class="sl-meta sl-court">${x.state === 'confirmed' && x.court ? `🏸 ${t('Gelanggang')}: <b>${esc(x.court)}</b> ✓` : x.state === 'confirmed' ? `🏸 ${t('Gelanggang disahkan')} ✓` : `🏸 ${t('Gelanggang belum disahkan')}`}</div>
         ${x.coach ? `<div class="sl-coach">${photoAvatar(x.coach, x.coach_photo, { size: 24 })}<span>Coach ${esc(x.coach)}</span></div>` : ''}</div>
       <div class="sl-cnt"><b>${x.count}</b><span>/${x.cap}</span></div></div>
     ${fill(x.count, x.cap, x.min)}
@@ -61,7 +62,9 @@ export function slotTab(k) {
   const list = all.filter(x => (!vf || x.venue === vf) && (!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no' || kidState(x, k).status));
   const dates = [...new Set(list.map(x => x.date))];
   const r = rules();
-  return `<div class="card card-pad mb sl-intro"><div class="filters">
+  const offers = T('class_offers').filter(o => o.status === 'open').length;
+  return `${offers ? `<div class="card card-pad mb" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><b>🎉 ${t('Kelas baharu dibuka')} (${offers})</b><div class="muted" style="font-size:12.5px">${t('Program atau kelas baharu yang menerima pendaftaran.')}</div></div><button class="btn sm" data-action="p-bk" data-id="offers">${t('Lihat')}</button></div>` : ''}
+  <div class="card card-pad mb sl-intro"><div class="filters">
       <label class="field"><select data-on-change="sl-v"><option value="">${t('Semua lokasi')}</option>${vs.map(v => `<option ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label class="field"><select data-on-change="sl-p"><option value="">${t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(k.full_name.split(' ')[0]) })}</label></div>
@@ -70,7 +73,7 @@ export function slotTab(k) {
     ${dates.map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="sl-grid">${list.filter(x => x.date === d).map(x => card(x, k)).join('')}</div>`).join('')
       || `<div class="card empty">${t('Tiada slot dibuka buat masa ini.')}<br><span class="muted" style="font-size:12.5px">${t('Tak jumpa masa yang sesuai? Tekan "Mohon slot" — admin akan buka slot bila cukup permintaan.')}</span></div>`}
     <div class="card card-pad" style="margin-top:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${t('Tak jumpa slot yang sesuai?')}</b><div class="muted" style="font-size:12.5px">${t('Beritahu kami hari & masa pilihan. Bila cukup permintaan, slot baharu akan dibuka.')}</div></div>
-      <button class="btn" data-action="sl-request" data-id="${k.id}">${t('Mohon slot')}</button></div>`;
+      <div class="actions"><button class="btn" data-action="sl-request" data-id="${k.id}">${t('Mohon slot')}</button><button class="btn ghost" data-action="p-bk" data-id="group">${t('Jadual kelas mingguan')}</button></div></div>`;
 }
 
 INPUTS['sl-v'] = v => { UI.slV = v; render(); };
@@ -136,7 +139,7 @@ export function personalTab(k) {
   const progs = T('programmes').filter(p => p.active !== false && p.kind === 'personal');
   setTimeout(bindPersonal, 0);
   return `<form class="card card-pad mb" id="pcForm" novalidate data-kid="${k.id}">
-    <div class="f full"><b>1. ${t('Pilih coach')}</b><div class="coach-pick">${(S.pCoaches || []).map(c => `<label class="cp"><input type="radio" name="coach_id" value="${c.id}" data-on-change="pc-coach">${photoAvatar(c.full_name, c.photo_path, { size: 52 })}<div><b>${esc(c.full_name)}</b>${fmtRating(c)}<span class="pos">${esc(c.specialty || c.position || 'Coach')}</span>${(c.languages || []).length ? `<span>${c.languages.map(l => ({ ms: 'BM', en: 'EN', zh: '中文', ta: 'TA' })[l] || l).join(' · ')}</span>` : ''}${c.bio ? `<span class="q">${esc(c.bio)}</span>` : c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ''}</div></label>`).join('') || `<div class="muted">${t('Memuatkan coach…')}</div>`}</div></div>
+    <div class="f full"><b>1. ${t('Pilih coach')}</b><div class="coach-pick">${(S.pCoaches || []).map(c => `<label class="cp"><input type="radio" name="coach_id" value="${c.id}" data-on-change="pc-coach">${photoAvatar(c.full_name, c.photo_path, { size: 52 })}<div><b>${esc(c.full_name)}</b>${fmtRating(c)}<span class="pos">${esc(c.specialty || tr(c.position || 'Coach'))}</span>${(c.languages || []).length ? `<span>${c.languages.map(l => ({ ms: 'BM', en: 'EN', zh: '中文', ta: 'TA' })[l] || l).join(' · ')}</span>` : ''}${c.bio ? `<span class="q">${esc(c.bio)}</span>` : c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ''}</div></label>`).join('') || `<div class="muted">${t('Memuatkan coach…')}</div>`}</div></div>
     <div class="f full" style="margin-top:12px"><b>2. ${t('Jenis sesi')}</b><div class="langchk">${[['1', '1-to-1'], ['2', '2-to-1'], ['3', '3-to-1']].map(([v, l], i) => `<label><input type="radio" name="fmt" value="${v}" ${i ? '' : 'checked'}> ${l}</label>`).join('')}</div>
       <div class="muted" style="font-size:12px">${t('2-to-1 / 3-to-1: kongsi coach dengan rakan (yuran dikongsi). Admin boleh buka slot ini kepada pelajar lain.')}</div></div>
     <div class="f full" style="margin-top:12px"><b>3. ${t('Pilih masa')}</b><div id="pcFree" class="pc-free"><span class="muted" style="font-size:13px">${t('Pilih coach dahulu untuk lihat masa lapang.')}</span></div></div>
@@ -156,10 +159,15 @@ function bindPersonal() {
   f.addEventListener('submit', async e => { e.preventDefault(); if (!f.reportValidity()) return; const fd = new FormData(f), kid = f.dataset.kid;
     const coach = fd.get('coach_id'); if (!coach) return toast(t('Sila pilih coach.'), true);
     const [h, m] = String(fd.get('start')).split(':').map(Number), end = new Date(2000, 0, 1, h, m + Number(fd.get('dur') || 60)), endS = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
-    const d = fd.get('date'), fmt = fd.get('fmt') || '1';
+    const d = fd.get('date'), fmt = fd.get('fmt') || '1', st = String(fd.get('start'));
+    if (d < addDays(todayISO(), 2)) return toast(t('Sila pilih tarikh sekurang-kurangnya 48 jam dari sekarang (court perlu ditempah).'), true);
+    let fits = null;   // semak semula masa lapang coach semasa Hantar (data mungkin berubah, atau ibu bapa ubah masa/tempoh)
+    try { const L = S.mode === 'supabase' ? await rpc('coach_free_times', { p_coach: coach, p_from: d, p_days: 1 }) || [] : (S.pcFree || []);
+      fits = L.some(w => w.date === d && w.from <= st && w.to >= endS); } catch (e) { console.warn(e); }
+    if (fits === false && !confirm(t('Masa {a}–{b} pada {d} di luar masa lapang coach (mungkin sudah diambil atau tempoh terlalu panjang). Hantar juga sebagai permintaan untuk admin semak?', { a: st, b: endS, d: fmtShort(d) }))) return;
     try { await insert('booking_requests', { student_id: kid, requested_by: S.mode === 'demo' ? null : me(), kind: 'personal', action: 'book', source: 'portal', programme_id: fd.get('programme_id') || null, venue_id: fd.get('venue_id') || null, coach_id: coach,
         session_date: d, pref_days: [parseISO(d).getDay()], pref_time: `${fd.get('start')}–${endS}`, sessions: 1, notes: [fmt !== '1' ? `[${fmt}-to-1]` : '', fd.get('notes') || ''].filter(Boolean).join(' ') || null, status: 'new' });
-      toast(t('Permintaan dihantar — status: Menunggu court.')); UI.pBk = 'mine'; render(); } catch (err) { toast(friendlyError(err), true); } });
+      toast(t('Permintaan diterima, belum disahkan — status: Menunggu court.')); UI.pBk = 'mine'; render(); } catch (err) { toast(friendlyError(err), true); } });
 }
 INPUTS['pc-coach'] = async v => {
   const box = document.getElementById('pcFree'); if (!box) return;
@@ -168,6 +176,7 @@ INPUTS['pc-coach'] = async v => {
     let L;
     if (S.mode === 'supabase') L = await rpc('coach_free_times', { p_coach: v, p_from: null, p_days: 21 }) || [];
     else { const st = byId('staff', v), av = st?.availability || []; L = []; for (let i = 3; i < 24; i++) { const d = addDays(todayISO(), i); av.filter(a => a.d === parseISO(d).getDay()).forEach(a => L.push({ date: d, from: a.from, to: a.to })); } }
+    S.pcFree = L;
     if (!L.length) { box.innerHTML = `<span class="muted" style="font-size:13px">${t('Coach ini belum isi masa lapang dalam 3 minggu ini. Isi tarikh & masa pilihan di bawah — admin akan semak dengan coach.')}</span>`; return; }
     const byD = {}; L.forEach(x => (byD[x.date] ||= []).push(x));
     box.innerHTML = Object.entries(byD).map(([d, xs]) => `<div class="pc-day"><b>${dayLbl(d)}</b>${xs.map(x => `<button type="button" class="chip" data-action="pc-pick" data-id="${d}|${x.from}|${x.to}">${x.from}–${x.to}</button>`).join('')}</div>`).join('');

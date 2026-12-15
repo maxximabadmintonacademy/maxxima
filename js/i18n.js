@@ -18,6 +18,20 @@ export const docLang = fallback => (active ? lang : fallback);
 
 const D = {
   // v129 slot latihan
+  "Kembali ke slot kumpulan": ["Back to group slots", "返回小组时段"],
+  "Tempat anak ditempah": ["Your child's place is booked", "孩子名额已预订"],
+  "Gelanggang": ["Court", "场地"],
+  "Gelanggang belum disahkan": ["Court not confirmed yet", "场地尚未确认"],
+  "Gelanggang disahkan": ["Court confirmed", "场地已确认"],
+  "Kelas baharu dibuka": ["New classes open", "新课程开放"],
+  "Program atau kelas baharu yang menerima pendaftaran.": ["New programmes or classes accepting registrations.", "正在接受报名的新课程或班级。"],
+  "Lihat": ["View", "查看"],
+  "Jadual kelas mingguan": ["Weekly class schedule", "每周课表"],
+  "Baki <b>{n}</b> sesi": ["<b>{n}</b> sessions left", "剩余 <b>{n}</b> 节"],
+  "{u} daripada {t} digunakan": ["{u} of {t} used", "已用 {u}/{t}"],
+  "Sila pilih tarikh sekurang-kurangnya 48 jam dari sekarang (court perlu ditempah).": ["Please choose a date at least 48 hours from now (the court must be booked).", "请选择至少48小时之后的日期（需预订场地）。"],
+  "Masa {a}–{b} pada {d} di luar masa lapang coach (mungkin sudah diambil atau tempoh terlalu panjang). Hantar juga sebagai permintaan untuk admin semak?": ["{a}–{b} on {d} is outside the coach's free time (it may have been taken, or the duration is too long). Send it anyway as a request for admin to review?", "{d} {a}–{b} 不在教练空闲时间内（可能已被预订或时长过长）。仍要提交请求由管理员审核吗？"],
+  "Permintaan diterima, belum disahkan — status: Menunggu court.": ["Request received, not yet confirmed — status: Awaiting court.", "请求已收到，尚未确认——状态：等待场地。"],
   "Slot dibuka 2–3 minggu awal di tab Tempah. Setiap kad menunjukkan masa, coach, kumpulan umur, tempat kosong dan bila tempahan ditutup (48 jam sebelum sesi).": ["Slots open 2–3 weeks ahead in the Book tab. Each card shows the time, coach, age group, free places and when booking closes (48 hours before the session).", "时段在“预订”页提前2–3周开放。每张卡片显示时间、教练、年龄组、空位以及预订截止时间（课程前48小时）。"],
   "Tempah, senarai menunggu & Mohon slot": ["Book, waiting list & Request a slot", "预订、候补名单与申请时段"],
   "Tekan Tempah — sesi ditolak dari pakej. Slot penuh? Masuk senarai menunggu; anak ditempah automatik bila ada yang batal. Tiada masa sesuai? Tekan Mohon slot.": ["Tap Book — the session is deducted from the package. Slot full? Join the waiting list; your child is booked automatically when someone cancels. No suitable time? Tap Request a slot.", "点击“预订”——课程从配套中扣除。时段已满？加入候补名单；有人取消时孩子会被自动预订。没有合适时间？点击“申请时段”。"],
