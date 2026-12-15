@@ -2,6 +2,7 @@
 import mimetypes
 from pathlib import Path
 import os
+import re
 from urllib.parse import urlsplit
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -83,7 +84,8 @@ def run_case(p, role):
         page.locator('.bottomnav [href="#yuran"]').click()
         expect(page.locator('#view')).to_contain_text('TEST-01')
         expect(page.locator('#view')).to_contain_text('Paid')
-        expect(page.get_by_role('heading',name='Outstanding')).to_have_count(0)
+        expect(page.locator('.card').filter(has=page.get_by_role('heading',name='History'))).to_contain_text('TEST-01')
+        expect(page.locator('.card').filter(has=page.get_by_role('heading',name='Outstanding'))).not_to_contain_text('TEST-01')
         assert 'payments' in delivered
         page.locator('.bottomnav [href="#jadual"]').click()
         original=tables['class_sessions'][0].copy()
@@ -93,7 +95,7 @@ def run_case(p, role):
         tables['class_sessions'][0]=original
     else:
         page.locator('.bottomnav [href="#minggu"]').click()
-        page.locator('#view').get_by_role('button',name=__import__('re').compile(r'^[A-Za-z]+ '+str(TODAY.day + 1 if TODAY.month == (TODAY+timedelta(days=1)).month else 1)+r'$')).click()
+        page.locator('#view').get_by_role('button',name=re.compile(r'^[A-Za-z]+ '+str((TODAY+timedelta(days=1)).day)+r'$')).click()
         expect(page.locator('#view')).to_contain_text('Updated Court')
         assert 'session_assignments' in delivered and 'coach_checkins' in delivered
         assert 'invoices' not in delivered and 'payments' not in delivered
