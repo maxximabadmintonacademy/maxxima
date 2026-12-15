@@ -58,7 +58,7 @@ export function parentSteps(kids) {
     STEP_LANG,
     slidesStep('tour', 'Cara guna app', [
       { img: shot('p-utama'), ico: '🏠', title: 'Utama', text: 'Sesi seterusnya anak anda, baki sesi pakej, tarikh tamat pakej dan pengumuman akademi — semua di halaman pertama.' },
-      { img: shot('p-tempah'), ico: '📅', title: 'Tempah slot latihan', text: 'Admin membuka slot latihan dalam app. Pilih slot, tekan Tempah. Jika penuh, masuk senarai menunggu — anda naik secara automatik bila ada yang batal.' },
+      { img: shot('p-tempah'), ico: '📅', title: 'Tempah slot latihan', text: 'Admin membuka slot latihan dalam app. Pilih slot, tekan Tempah. Jika penuh, semak pilihan senarai menunggu atau slot lain.' },
       { img: shot('p-jadual'), ico: '🗓️', title: 'Jadual, batal & tukar jadual', text: 'Lihat semua sesi yang ditempah. Batal atau tukar jadual sekurang-kurangnya 48 jam sebelum sesi. Kecemasan? Hantar bukti dalam app.' },
       { img: shot('p-yuran'), ico: '💳', title: 'Yuran & bayaran', text: 'Lihat invois, bayar melalui QR atau FPX dan muat naik bukti bayaran. Resit dan invois boleh dimuat turun sebagai PDF.' },
       { img: shot('p-progres'), ico: '📈', title: 'Progres & laporan coach', text: 'Laporan coach selepas sesi, gambar dan video latihan, laporan bulanan dan sijil anak anda. Selepas sesi, beri rating kepada coach.' },
@@ -85,7 +85,7 @@ export function parentSteps(kids) {
           <label class="f">${t('Jantina')}<select name="gender"><option value="">—</option><option value="male" ${k.gender === 'male' ? 'selected' : ''}>${t('Lelaki')}</option><option value="female" ${k.gender === 'female' ? 'selected' : ''}>${t('Perempuan')}</option></select></label>
           <label class="f full">${t('Masalah kesihatan / alahan (jika ada)')}<input name="medical" maxlength="300" value="${esc(k.medical_notes || '')}" placeholder="${t('cth. asma')}"></label>
           <label class="f full">${t('Kenalan kecemasan (nama & no. telefon)')}<input name="emergency" maxlength="150" value="${esc(k.emergency_contact || '')}"></label></div></div>`).join('') || `<p class="muted">${t('Belum ada anak dipautkan. Hubungi admin akademi selepas ini.')}</p>`}
-        <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Gambar profil anak dipaparkan kecil dalam kad slot. Ibu bapa lain dan coach tidak boleh membuka atau memuat turun gambar dalam saiz penuh.')}</p>`; },
+        <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Kad tempahan memaparkan bilangan pemain tanpa nama penuh atau gambar anak lain.')}</p>`; },
       next: async () => {
         for (const el of document.querySelectorAll('#obRoot [data-kid]')) {
           const id = el.dataset.kid, g = n => el.querySelector(`[name=${n}]`).value;

@@ -32,7 +32,7 @@ export function obNeed(role, extraStale = false) {
   const p = S.profile || {};
   if (demo()) { if (!forced()) return null; try { if (localStorage.getItem(LS('done')) === String(OB_V)) return null; } catch { /* abaikan */ } return 'full'; }
   if (p.must_change_pw || Number(p.onboard_v || 0) < OB_V) return 'full';
-  if (role === 'parent' && Number(p.policy_v || 0) < POLICY_V) return 'policy';
+  if (role === 'parent' && (Number(p.policy_v || 0) < POLICY_V || !p.policy_at)) return 'policy';
   if (extraStale) return 'policy';
   return null;
 }

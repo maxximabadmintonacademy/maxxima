@@ -20,6 +20,10 @@ import { openMonthlyReport, openCertificates } from '../docs2.js';
 import { photoAvatar, uploadMedia } from '../media.js';
 import { obNeed, startOnboarding, obActive } from '../onboarding.js';
 import { parentSteps, policyHtml } from './onboard.js';
+import { ageCategory, groupSlotState, remainingSeats } from './booking-eligibility.js';
+import { bookingLifecycle } from '../booking-lifecycle.js';
+import { academyDate } from '../coach/schedule.js';
+import { eligibleFeedback, validRating } from '../coach/session-workflow.js';
 
 const PV = {};
 const NAV = [['utama', 'Utama', 'home'], ['jadual', 'Jadual', 'calendar'], ['tempah', 'Tempah', 'plus'], ['yuran', 'Yuran', 'wallet'], ['progres', 'Progres', 'trend'], ['akaun', 'Akaun', 'user']];
@@ -41,6 +45,15 @@ const when = (date, c, ss = sessionOn(c, date)) => {
   return `${DAYS[new Date(date + 'T00:00:00').getDay()]}, ${fmtShort(date)}${c && a ? ' · ' + a + '–' + b : ''}`;
 };
 const where = (c, s) => c ? `${progName(c.programme_id)} · ${venueName(s?.venue_id || c.venue_id)}${s?.venue_id && s.venue_id !== c.venue_id ? ' (' + t('lokasi sementara') + ')' : ''}` : '';
+// Show a dated assignment linked to this child, never a weekly court default.
+const childCourt = (student, session, attendance) => {
+  if (!session || session.status === 'cancelled') return '';
+  const category = attendance?.category || ageCatOf(student, session.session_date);
+  const groups = T('session_groups').filter(g => g.session_id === session.id && g.court);
+  const found = category ? groups.filter(g => g.category === category) : [];
+  const court = found.length === 1 ? found[0].court : groups.length === 0 ? session.court : '';
+  return court ? ' · ' + t('Gelanggang ditetapkan: {court}', { court: esc(court) }) : '';
+};
 const unread = () => T('notifications').filter(n => !n.read_at);
 
 /* ===================================================================== SHELL */
@@ -192,7 +205,7 @@ PV.utama = () => {
       : `<div class="muted" style="font-size:13px;margin-bottom:10px">${t('Tiada pakej aktif')}${T('student_packages').some(p => p.student_id === k.id && p.status === 'pending') ? ' · ' + t('menunggu bayaran') : ''}.</div>`}
     ${T('student_packages').filter(p => p.student_id === k.id && p.status === 'pending' && T('attendance').some(a => a.student_id === k.id && !a.student_package_id && ['present', 'late', 'absent', 'late_cancel'].includes(a.status) && (a.session_date || '') >= '2026-01-01' && !String(a.review_note || '').startsWith('[Sembunyi]'))).map(p => `<div class="hint" style="margin-bottom:10px;font-size:12.5px">${t('{p} belum dibayar tetapi anak sudah hadir sesi.', { p: esc(tr(p.name)) })} ${pkgReqLine(p, true)}</div>`).join('')}
     ${(() => { const old = T('student_packages').filter(p => p.student_id === k.id && ['completed', 'expired'].includes(p.status) && !((p.starts_on || p.expires_on || '9') < '2026-01-01')).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))); return old.length ? `<details style="margin-bottom:10px;font-size:13px"><summary style="cursor:pointer;color:var(--brand)">${t('Pakej lama')} (${old.length})</summary><div style="margin-top:6px">${old.map(p => `<button type="button" class="btn sm" style="margin:0 6px 6px 0" data-action="pkg-usage" data-id="${p.id}">${esc(tr(p.name))} · ${p.sessions_used}/${p.sessions_total}</button>`).join('')}</div></details>` : ''; })()}
-    <div style="font-size:13px;display:flex;gap:8px;align-items:center">${ic('calendar', 'sm')}${ses ? `<span><b>${t('Sesi seterusnya:')}</b> ${when(ses.date, ses.c, ses.s)}</span>` : `<span class="muted">${t('Tiada sesi akan datang dijadualkan.')}</span>`}</div></div>`; }).join('')}`;
+    <div style="font-size:13px;display:flex;gap:8px;align-items:center">${ic('calendar', 'sm')}${ses ? `<span><b>${t('Sesi seterusnya:')}</b> ${when(ses.date, ses.c, ses.s)}${childCourt(k,ses.s,ses.rec)}</span>` : `<span class="muted">${t('Tiada sesi akan datang dijadualkan.')}</span>`}</div></div>`; }).join('')}`;
 };
 
 /* sesi akan datang untuk seorang anak: kelas berdaftar + tempahan */
@@ -243,11 +256,26 @@ const lessonCard = (l, i) => `<div class="card card-pad mb"><b>${i + 1}. ${esc(l
 PV.berita = () => `${head(t('Berita & acara'), t('Pengumuman daripada Maxxima Badminton Academy'))}${visibleAnns().map(a => annCard(a, t)).join('') || `<div class="card empty">${t('Belum ada berita.')}</div>`}`;
 
 /* ===================================================================== TEMPAH (kumpulan / personal, walaupun belum ada pakej) */
-const ageCatOf = (st, on) => {
-  if (!st?.birth_date) return null; const b = new Date(st.birth_date + 'T00:00:00'), d = new Date(on + 'T00:00:00');
-  let a = d.getFullYear() - b.getFullYear(); if (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate())) a--;
-  const gs = S.t.settings?.find(x => x.key === 'age_groups')?.value || []; return gs.find(g => a >= Number(g.min) && a <= Number(g.max))?.code || null;
+const ageGroups = () => S.t.settings?.find(x => x.key === 'age_groups')?.value;
+const ageCatOf = (st, on) => ageCategory(st?.birth_date, on, ageGroups());
+const GROUP_REASONS = {
+  closed: 'Tempahan untuk slot ini ditutup.',
+  missing: 'Maklumat slot tidak lengkap. Semak semula jadual.',
+  capacity_unknown: 'Kapasiti belum disahkan',
+  full: 'penuh',
+  age_unknown: 'Semak tarikh lahir dan kategori umur dengan admin.',
+  age_review: 'Kategori umur tidak sepadan. Semak pilihan atau pengecualian dengan admin.',
+  booked: 'Sudah ditempah',
+  fixed: 'Kelas tetap',
 };
+function bookingState(k, x) {
+  if (!k || !x) return 'missing';
+  const accepted = T('booking_requests').some(b => b.student_id === k.id && b.class_id === x.class_id && b.session_date === x.session_date && ['new', 'accepted'].includes(b.status));
+  const actual = sessionOn({ id: x.class_id }, x.session_date);
+  const booked = T('attendance').some(a => a.student_id === k.id && a.session_id === actual?.id && !['cancelled', 'late_cancel', 'excused'].includes(a.status));
+  return groupSlotState({ slot: { ...x, status: actual?.status || x.status, start_time: actual?.start_time || x.start_time }, birth: k.birth_date, groups: ageGroups(),
+    alreadyBooked: accepted || booked, fixed: T('class_enrolments').some(e => e.student_id === k.id && e.class_id === x.class_id) });
+}
 let openGeneration = 0;
 async function loadOpen() {
   if (S.pOpen) return;
@@ -278,9 +306,6 @@ PV.tempah = () => {
     if (!S.pOpen || S.pOpen === 'loading') { loadOpen(); body = `<div class="boot">${t('Memuatkan slot…')}</div>`; }
     else {
       const vf = UI.pBkV ?? (k.venue_id || ''), pf = UI.pBkP ?? (k.programme_id || '');
-      const taken = new Set([...T('attendance').filter(a => a.student_id === k.id).map(a => byId('class_sessions', a.session_id)).filter(Boolean).map(s => s.class_id + '|' + s.session_date),
-        ...T('booking_requests').filter(b => b.student_id === k.id && ['new', 'accepted'].includes(b.status)).map(b => b.class_id + '|' + b.session_date)]);
-      const fixed = new Set(T('class_enrolments').filter(e => e.student_id === k.id).map(e => e.class_id));
       const slots = S.pOpen.filter(x => (!vf || x.venue_id === vf) && (!pf || x.programme_id === pf) && x.session_date >= todayISO());
       const vs = [...new Map(S.pOpen.map(x => [x.venue_id, x.venue])).entries()], ps = [...new Map(S.pOpen.map(x => [x.programme_id, x.programme])).entries()];
       body = `<div class="card card-pad mb"><div class="filters">
@@ -289,13 +314,14 @@ PV.tempah = () => {
         <p class="muted" style="font-size:12.5px;margin-top:8px">${has.length ? t('Sesi akan ditolak daripada pakej aktif anak anda.') : t('Belum ada pakej? Tidak mengapa — admin akan sahkan tempahan dan menghantar invois walk-in.')}</p></div>
       <ul class="mx-slot-grid">${slots.slice(0, 60).map(x => {
         const key = x.class_id + '|' + x.session_date;
-        const cap = Number(x.capacity), booked = x.booked == null ? NaN : Number(x.booked);
-        const known = Number.isFinite(booked) && booked >= 0 && Number.isFinite(cap) && cap > 0;
-        const left = known ? Math.max(cap - booked, 0) : null;
+        const cap = Number(x.capacity), booked = Number(x.booked);
+        const left = remainingSeats(x.capacity, x.booked), known = left != null;
+        const state = bookingState(k, x);
         const cat = ageCatOf(k, x.session_date);
         const session = x.session_id ? byId('class_sessions', x.session_id) : null;
         const coach = byId('staff', x.coach_id || session?.coach_id);
         const min = Number(x.min_players ?? x.min_attendance);
+        const flow = bookingLifecycle(x);
         const court = x.court;
         const confirmed = x.court_booking_status === 'confirmed' && court;
         return `<li class="card mx-slot">
@@ -304,16 +330,17 @@ PV.tempah = () => {
           <div class="mx-slot-detail">${ic('pin','sm')}${esc(x.venue)}</div>
           ${coach ? `<div class="mx-slot-detail">${ic('user','sm')}${esc(coach.full_name)}</div>` : ''}
           <div class="mx-slot-detail muted">${confirmed ? t('Court disahkan: {court}',{court:esc(court)}) : t('Pengesahan court belum dipaparkan')}</div>
+          ${flow?.phase === 'last-call' ? `<div class="muted">${t('Peringatan akhir: tempahan tutup 48 jam sebelum sesi.')}</div>` : ''}
           ${cat ? `<div class="muted">${t('Kategori anak')}: ${esc(cat)}</div>` : ''}
           <div class="mx-slot-cap"><span>${known ? t('{n}/{max} ditempah',{n:booked,max:cap}) : t('Kapasiti belum disahkan')}</span>${known ? `<b>${left > 0 ? t('{n} tempat kosong',{n:left}) : t('penuh')}</b>` : ''}</div>
           ${known ? `<progress max="${cap}" value="${Math.min(booked,cap)}" aria-label="${t('{n}/{max} ditempah',{n:booked,max:cap})}"></progress>` : ''}
           ${min > 0 ? `<div class="muted">${t('Minimum {n} pemain',{n:min})}</div>` : ''}
-          ${fixed.has(x.class_id) && !taken.has(key) ? `<span class="badge b-muted">${t('Kelas tetap')} ✓</span>` : taken.has(key) ? `<span class="badge b-info">${t('Sudah ditempah')}</span>` :
-           `<button class="btn primary" data-action="p-req-g" data-id="${esc(key)}" ${left <= 0 ? 'disabled' : ''}>${t('Tempah')}</button>`}
+          ${state === 'open' ? `<button class="btn primary" data-action="p-req-g" data-id="${esc(key)}">${t('Tempah')}</button>`
+            : `<span class="badge ${state === 'booked' ? 'b-info' : 'b-muted'}">${t(GROUP_REASONS[state])}</span>`}
         </li>`; }).join('') || `<li class="card empty">${t('Tiada slot terbuka dalam 3 minggu ini.')}</li>`}</ul>
       ${waitBox(k)}`;
     }
-  } else {
+  } else if (tab === 'personal') {
     const progs = T('programmes').filter(p => p.active && p.kind === 'personal');
     if (!S.pCoaches) { S.pCoaches = []; (S.mode === 'supabase' ? rpc('parent_coaches') : Promise.resolve(T('staff').filter(x => x.active !== false))).then(r => { S.pCoaches = r || []; render(); }).catch(e => console.warn(e)); }
     body = `<form class="card card-pad mb" id="pReqForm" novalidate><div class="form-grid">
@@ -328,9 +355,18 @@ PV.tempah = () => {
       ${F(t('Catatan (tahap, sasaran, coach pilihan)'), 'notes', { type: 'textarea', full: true })}
     </div><button class="btn primary" type="submit" style="margin-top:12px">${t('Hantar permintaan')}</button>
     <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Admin akan hubungi anda untuk sahkan slot, coach dan yuran. Tidak perlu beli pakej dahulu.')}</p></form>`;
-    setTimeout(() => { const f = $('#pReqForm'); if (f && !f._b) { f._b = 1; f.addEventListener('submit', async e => { e.preventDefault(); const fd = new FormData(f);
-      try { await insert('booking_requests', { student_id: k.id, requested_by: S.mode === 'demo' ? null : me(), kind: 'personal', programme_id: fd.get('programme_id') || null, venue_id: fd.get('venue_id') || null, coach_id: fd.get('coach_id') || null, pref_days: fd.getAll('days').map(Number), pref_time: fd.get('pref_time') || null, sessions: Number(fd.get('sessions')) || null, notes: fd.get('notes') || null, status: 'new' });
-        toast(t('Permintaan dihantar. Admin akan menghubungi anda.')); UI.pBk = 'mine'; render(); } catch (err) { toast(friendlyError(err), true); } }); } }, 0);
+    setTimeout(() => { const f = $('#pReqForm'); if (f && !f._b) { f._b = 1; f.addEventListener('submit', async e => { e.preventDefault();
+      if (f._saving) return;
+      const fd = new FormData(f);
+      const sessions = Number(fd.get('sessions'));
+      if (!progs.some(p => p.id === fd.get('programme_id')) || !Number.isSafeInteger(sessions) || sessions < 1 ||
+        (fd.get('coach_id') && !(S.pCoaches || []).some(c => c.id === fd.get('coach_id')))) {
+        toast(t('Semak program, coach dan bilangan sesi.'), true); return;
+      }
+      f._saving = true;
+      f.querySelector('button[type="submit"]').disabled = true;
+      try { await insert('booking_requests', { student_id: k.id, requested_by: S.mode === 'demo' ? null : me(), kind: 'personal', programme_id: fd.get('programme_id') || null, venue_id: fd.get('venue_id') || null, coach_id: fd.get('coach_id') || null, pref_days: fd.getAll('days').map(Number), pref_time: fd.get('pref_time') || null, sessions, notes: fd.get('notes') || null, status: 'new' });
+        toast(t('Permintaan dihantar. Admin akan menghubungi anda.')); UI.pBk = 'mine'; render(); } catch (err) { toast(friendlyError(err), true); } finally { f._saving = false; f.querySelector('button[type="submit"]').disabled = false; } }); } }, 0);
   }
   const reqs = myReq(k);
   return `${head(t('Tempah'), t('Tempah sesi kumpulan atau minta sesi personal'))}${kidTabs()}
@@ -345,7 +381,7 @@ function waitBox(k) {
   if (!S.pClassList) { S.pClassList = []; (S.mode === 'supabase' ? rpc('parent_class_list') : Promise.resolve(T('classes').filter(c => c.active && byId('programmes', c.programme_id)?.kind !== 'personal').map(c => ({ ...c, enrolled: T('class_enrolments').filter(e => e.class_id === c.id).length }))))
     .then(r => { S.pClassList = r || []; render(); }).catch(e => console.warn(e)); }
   const mine = T('waitlist').filter(w => w.student_id === k.id && ['waiting', 'offered'].includes(w.status)), enrolled = new Set(T('class_enrolments').filter(e => e.student_id === k.id).map(e => e.class_id));
-  const full = (S.pClassList || []).filter(c => Number(c.enrolled) >= Number(c.capacity) && !enrolled.has(c.id) && !mine.some(w => w.class_id === c.id));
+  const full = (S.pClassList || []).filter(c => remainingSeats(c.capacity, c.enrolled) === 0 && !enrolled.has(c.id) && !mine.some(w => w.class_id === c.id));
   const lbl = c => `${DAYS[c.weekday]} ${hm(c.start_time)}–${hm(c.end_time)} · ${tr(progName(c.programme_id))} · ${venueName(c.venue_id)}`;
   if (!mine.length && !full.length) return '';
   return `<div class="card card-pad" style="margin-top:14px"><b>${t('Senarai menunggu')}</b><div class="muted" style="font-size:12.5px;margin:4px 0 10px">${t('Kelas tetap penuh? Masuk senarai menunggu — anda akan dimaklumkan bila ada tempat kosong.')}</div>
@@ -370,12 +406,20 @@ Object.assign(ACTIONS, {
       onSubmit: async d => { await insert('booking_requests', { student_id: k.id, requested_by: S.mode === 'demo' ? null : me(), kind: o.otype === 'share_personal' ? 'personal' : 'group', offer_id: o.id, class_id: o.class_id || null, programme_id: o.programme_id || null, venue_id: o.venue_id || null, notes: ['[' + o.title + ']', d.notes].filter(Boolean).join(' '), status: 'new', pref_days: [] }); toast(t('Terima kasih! Admin akan menghubungi anda.')); render(); } }); },
   'p-req-g': async key => {
     const [cid, d] = key.split('|'), k = curKid(), x = (Array.isArray(S.pOpen) ? S.pOpen : []).find(y => y.class_id === cid && y.session_date === d);
+    const initial = bookingState(k, x);
+    if (initial !== 'open') return toast(t(GROUP_REASONS[initial]), true);
     confirmModal({ title: t('Sahkan tempahan?'), message: `${esc(k.full_name)} — ${DAYS[new Date(d + 'T00:00:00').getDay()]}, ${fmtShort(d)} ${x ? hm(x.start_time) + ' · ' + esc(tr(x.programme)) + ' · ' + esc(x.venue) : ''}`, ok: t('Tempah'), onOk: async () => {
+      const fresh = bookingState(k, Array.isArray(S.pOpen) && S.pOpen.find(y => y.class_id === cid && y.session_date === d));
+      if (fresh !== 'open' || curKid()?.id !== k.id) throw new Error(t(GROUP_REASONS[fresh === 'open' ? 'missing' : fresh]));
       await insert('booking_requests', { student_id: k.id, requested_by: S.mode === 'demo' ? null : me(), kind: 'group', class_id: cid, session_date: d, programme_id: x?.programme_id || null, venue_id: x?.venue_id || null, status: 'new' });
       toast(t('Tempahan dihantar. Admin akan sahkan.')); render();
     } });
   },
-  'p-wl': async kid => { const cid = document.getElementById('pWl')?.value; if (!cid) return;
+  'p-wl': async kid => { const cid = document.getElementById('pWl')?.value; if (!cid || curKid()?.id !== kid) return;
+    const c = (S.pClassList || []).find(x => x.id === cid);
+    if (!c || remainingSeats(c.capacity, c.enrolled) !== 0 ||
+      T('class_enrolments').some(e => e.class_id === cid && e.student_id === kid) ||
+      T('waitlist').some(w => w.class_id === cid && w.student_id === kid && ['waiting', 'offered'].includes(w.status))) return;
     await insert('waitlist', { class_id: cid, student_id: kid, status: 'waiting', created_by: S.mode === 'demo' ? null : me() }); toast(t('Anda dalam senarai menunggu. Kami akan maklumkan bila ada tempat.')); render(); },
   'p-wl-x': async id => { await remove('waitlist', id); toast(t('Dikeluarkan dari senarai menunggu')); render(); },
   'p-req-x': async id => { await update('booking_requests', id, { status: 'cancelled' }); toast(t('Permintaan dibatalkan')); render(); },
@@ -397,12 +441,12 @@ const bookable = kid => {
   const enrolled = new Set(T('class_enrolments').filter(e => e.student_id === kid.id).map(e => e.class_id));
   const seen = new Set();
   return S.pOpen.filter(x => x.session_date >= today && x.session_date <= end && x.programme_id === fp.programme_id && (!fp.expires_on || fp.expires_on >= x.session_date)
-      && !mine.has(x.class_id + '|' + x.session_date) && !enrolled.has(x.class_id) && new Date(`${x.session_date}T${hm(x.start_time)}:00+08:00`) > new Date())
+      && !mine.has(x.class_id + '|' + x.session_date) && !enrolled.has(x.class_id) && ['open','full'].includes(bookingState(kid, x)))
     .filter(x => { const k = x.class_id + '|' + x.session_date; if (seen.has(k)) return false; seen.add(k); return true; })
     .map(x => { const c = byId('classes', x.class_id) || { id: x.class_id, start_time: x.start_time, end_time: x.end_time, programme_id: x.programme_id, venue_id: x.venue_id };
       const actual = sessionOn(c, x.session_date);
       const s = { ...(actual || {}), session_date: x.session_date, class_id: x.class_id, start_time: x.start_time || actual?.start_time, end_time: x.end_time || actual?.end_time, venue_id: x.venue_id || actual?.venue_id };
-      return { s, c, key: x.class_id + '|' + x.session_date, seats: Math.max(0, Number(x.capacity) - Number(x.booked || 0)) }; })
+      return { s, c, key: x.class_id + '|' + x.session_date, seats: remainingSeats(x.capacity, x.booked) }; })
     .sort((a, b) => a.s.session_date.localeCompare(b.s.session_date) || (a.c.start_time || '').localeCompare(b.c.start_time || ''));
 };
 
@@ -414,7 +458,7 @@ PV.jadual = () => {
   return `${head(t('Jadual'), t('Sesi akan datang, tempahan dan sejarah kehadiran'))}${kidTabs()}
   <div class="card mb"><div class="card-head"><div><h3>${t('Sesi akan datang')} — ${esc(k.full_name)}</h3><div class="sub">${t('30 hari seterusnya')}</div></div></div>
    <div class="muted" style="font-size:12.5px;padding:0 20px 10px">${t('<b>Kelas tetap</b> = slot mingguan anak (tak perlu tempah). Tekan <b>Ubah / Batal</b> untuk tukar ke slot lain atau batal sesi. Batal sekurang-kurangnya {h} jam sebelum kelas supaya sesi tidak ditolak.', { h: hrs })}</div>
-   ${up.length ? `<ul class="list">${up.map(u => { const pr = pendingReq(k.id, u.c.id, u.date); return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main" style="flex:1 1 100%"><div class="li-title" style="white-space:normal">${when(u.date, u.c, u.s)}</div><div class="li-sub">${esc(where(u.c, u.s))}${u.rec?.note && /Reschedule/.test(u.rec.note) ? ' · ' + esc(u.rec.note) : ''}</div></div>
+   ${up.length ? `<ul class="list">${up.map(u => { const pr = pendingReq(k.id, u.c.id, u.date); return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main" style="flex:1 1 100%"><div class="li-title" style="white-space:normal">${when(u.date, u.c, u.s)}</div><div class="li-sub">${esc(where(u.c, u.s))}${childCourt(k,u.s,u.rec)}${u.rec?.note && /Reschedule/.test(u.rec.note) ? ' · ' + esc(u.rec.note) : ''}</div></div>
      <div class="actions">${u.off ? `<span class="badge b-muted">${u.s?.status === 'cancelled' ? t('Dibatalkan') : esc(tr(LABEL[u.rec?.status] || ''))}</span>` : `${u.booking ? `<span class="badge b-info">${t('Ditempah')}</span>` : isPersonalC(u.c) ? `<span class="badge b-purple">${t('Personal')}</span>` : `<span class="badge b-muted">${t('Kelas tetap')}</span>`}
        ${pr ? `<span class="badge b-warn">${t('Permintaan disemak admin')}</span>` : hoursLeft(u.c, u.date, u.s) > 0 ? `<button class="btn sm" data-action="p-change" data-id="${k.id}|${u.c.id}|${u.date}">${t('Ubah / Batal')}</button>` : ''}`}</div></li>`; }).join('')}</ul>` : `<div class="empty">${t('Tiada sesi dijadualkan dalam 30 hari ini.')}</div>`}</div>
   ${fp ? `<div class="card mb"><div class="card-head"><div><h3>${t('Tempah sesi')}</h3><div class="sub">${t('Pakej fleksibel anda: baki <b>{n}</b> sesi', { n: pkgRemaining(fp) })}${fp.expires_on ? ' · ' + t('sah hingga {d}', { d: fmtDate(fp.expires_on) }) : ''}. ${t('Pembatalan perlu dibuat sekurang-kurangnya {h} jam sebelum kelas.', { h: hrs })}</div></div></div>
@@ -429,8 +473,13 @@ Object.assign(ACTIONS, {
   'p-kid': id => { UI.pKid = id; app.render(); },
   'p-book': async (id, el) => {
     const kid = el.dataset.kid, [cid, sd] = String(id).split('|'), c = byId('classes', cid) || {}, s = T('class_sessions').find(y => y.class_id === cid && y.session_date === sd) || { session_date: sd, class_id: cid };
+    const slot = Array.isArray(S.pOpen) && S.pOpen.find(x => x.class_id === cid && x.session_date === sd);
+    const selected = curKid(), state = bookingState(selected, slot);
+    if (selected?.id !== kid || state !== 'open' || !flexPkg(kid)) return toast(t(GROUP_REASONS[state === 'open' ? 'missing' : state]), true);
     confirmModal({ title: t('Tempah sesi?'), message: `<b>${esc(kidName(kid))}</b><br>${when(s.session_date, c, s)}<br>${esc(where(c, s))}<br><span class="muted">${t('1 sesi akan ditolak daripada pakej fleksibel apabila anak hadir.')}</span>`, ok: t('Tempah'),
       onOk: async () => {
+        const fresh = bookingState(curKid(), Array.isArray(S.pOpen) && S.pOpen.find(x => x.class_id === cid && x.session_date === sd));
+        if (curKid()?.id !== kid || fresh !== 'open') throw new Error(t(GROUP_REASONS[fresh === 'open' ? 'missing' : fresh]));
         if (S.mode === 'demo') { const fp = flexPkg(kid); if (!fp) throw new Error(t('Tiada pakej fleksibel aktif untuk program ini.')); const s2 = T('class_sessions').find(y => y.class_id === cid && y.session_date === sd) || await insert('class_sessions', { class_id: cid, session_date: sd, status: 'scheduled' }); await insert('attendance', { session_id: s2.id, student_id: kid, status: 'booked' }); }
         else { const { error } = await S.client.rpc('book_class_date', { p_student: kid, p_class: cid, p_date: sd }); if (error) throw error; await refresh(['class_sessions', 'attendance', 'student_packages']); }
         S.pOpen = null; toast(t('Sesi ditempah')); app.render();
@@ -766,31 +815,36 @@ Object.assign(ACTIONS, {
 });
 
 /* ---- Maklum balas sesi ---- */
-const fbOf = a => T('feedback').some(f => f.session_id === a.session_id && f.student_id === a.student_id);
+const fbOf = a => T('feedback').some(f => f.kind === 'session' && f.session_id === a.session_id && f.student_id === a.student_id);
+const canRate = a => {
+  if (!a) return false;
+  const {c, s} = classOf(a.session_id), today = academyDate();
+  return eligibleFeedback({ attendance: a, session: s, cls: c, today, cutoff: addDays(today, -14), duplicate: fbOf(a), ownsStudent: kidSet().has(a.student_id) });
+};
 function fbBtn(a) {
-  if (!['present', 'late'].includes(a.status) || !a.session_date || a.session_date < addDays(todayISO(), -14)) return '';
-  return fbOf(a) ? `<span class="badge b-ok">★ ${t('Maklum balas dihantar')}</span>` : `<button class="btn sm" data-action="p-fb" data-id="${a.id}">★ ${t('Maklum balas')}</button>`;
+  if (!a || !kidSet().has(a.student_id)) return '';
+  if (fbOf(a)) return `<span class="badge b-ok">★ ${t('Maklum balas dihantar')}</span>`;
+  return canRate(a) ? `<button type="button" class="btn sm" data-action="p-fb" data-id="${a.id}">★ ${t('Maklum balas')}</button>` : '';
 }
 function fbPrompt() {
-  const a = T('attendance').filter(x => kidSet().has(x.student_id) && ['present', 'late'].includes(x.status) && x.session_date && x.session_date >= addDays(todayISO(), -3) && x.session_date <= todayISO() && !fbOf(x))
-    .sort((x, y) => (y.session_date || '').localeCompare(x.session_date || ''))[0];
+  const a = T('attendance').filter(x => canRate(x) && x.session_date >= addDays(academyDate(), -3))
+    .sort((x, y) => y.session_date.localeCompare(x.session_date))[0];
   if (!a) return '';
-  const { c, s } = classOf(a.session_id);
+  const { c } = classOf(a.session_id);
   return `<div class="card card-pad mb"><b>${t('Bagaimana sesi {name} pada {d}?', { name: esc(kidName(a.student_id).split(' ')[0]), d: fmtShort(a.session_date) })}</b><div class="muted" style="font-size:12.5px">${c ? esc(where(c)) : ''}</div>
-    <div class="stars" style="margin-top:8px">${[1, 2, 3, 4, 5].map(n => `<span data-action="p-fb" data-id="${a.id}|${n}">★</span>`).join('')}</div></div>`;
+    <div class="actions" style="margin-top:8px">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="btn sm" aria-label="${t('Maklum balas')} ${n}/5" data-action="p-fb" data-id="${a.id}|${n}">${n} ★</button>`).join('')}</div></div>`;
 }
-const starsInput = v => `<div class="stars" id="fbStars">${[1, 2, 3, 4, 5].map(n => `<span data-n="${n}" class="${n <= v ? 'on' : ''}">★</span>`).join('')}</div><input type="hidden" name="rating" value="${v || ''}">`;
+const starsInput = v => `<label class="f"><span>${t('Pilih bilangan bintang.')}</span><select name="rating" required><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${'★'.repeat(n)} (${n}/5)</option>`).join('')}</select></label>`;
 ACTIONS['p-fb'] = key => {
-  const [id, pre] = String(key).split('|'), a = byId('attendance', id), { c } = classOf(a.session_id);
-  const f = openModal({ title: t('Maklum balas sesi'), submit: t('Hantar'), body: `<p class="muted" style="font-size:13px;margin-bottom:10px">${esc(kidName(a.student_id))} · ${a.session_date ? fmtDate(a.session_date) : ''}${c ? ' · ' + esc(where(c)) : ''}</p>
-    ${starsInput(Number(pre) || 0)}<label class="f" style="margin-top:12px">${t('Komen (pilihan) — apa yang baik, apa yang boleh diperbaiki')}<textarea name="comment" rows="3"></textarea></label>
+  const [id, pre] = String(key).split('|'), a = byId('attendance', id);
+  if (!canRate(a)) return toast(t('Maklum balas tidak tersedia untuk sesi ini.'), true);
+  const { c } = classOf(a.session_id);
+  openModal({ title: t('Maklum balas sesi'), submit: t('Hantar'), body: `<p class="muted" style="font-size:13px;margin-bottom:10px">${esc(kidName(a.student_id))} · ${fmtDate(a.session_date)}${c ? ' · ' + esc(where(c)) : ''}</p>
+    ${starsInput(validRating(pre) ? Number(pre) : 0)}<label class="f" style="margin-top:12px">${t('Komen (pilihan) — apa yang baik, apa yang boleh diperbaiki')}<textarea name="comment" rows="3"></textarea></label>
     <p class="muted" style="font-size:12px;margin-top:6px">${t('Maklum balas dihantar kepada admin dan coach sesi.')}</p>`,
-    onSubmit: async d => { const r = Number(d.rating); if (!r) throw new Error(t('Pilih bilangan bintang.'));
-      await insert('feedback', { kind: 'session', student_id: a.student_id, session_id: a.session_id, rating: r, comment: d.comment || null, created_by: S.mode === 'demo' ? null : me() });
+    onSubmit: async d => {
+      if (!validRating(d.rating)) throw new Error(t('Pilih bilangan bintang.'));
+      if (!canRate(byId('attendance', id))) throw new Error(t('Maklum balas tidak tersedia untuk sesi ini.'));
+      await insert('feedback', { kind: 'session', student_id: a.student_id, session_id: a.session_id, rating: Number(d.rating), comment: d.comment || null, created_by: S.mode === 'demo' ? null : me() });
       toast(t('Terima kasih atas maklum balas anda!')); render(); } });
-  bindStars(f);
 };
-export function bindStars(f) {
-  const box = f.querySelector('#fbStars'); if (!box) return;
-  box.addEventListener('click', e => { const n = Number(e.target.dataset.n); if (!n) return; f.querySelector('[name=rating]').value = n; box.querySelectorAll('span').forEach(s => s.classList.toggle('on', Number(s.dataset.n) <= n)); });
-}

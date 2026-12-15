@@ -908,12 +908,21 @@ const D = {
 
 /* t('teks BM', { n: 3 }) -> teks dalam bahasa semasa; force = paksa bahasa tertentu (untuk dokumen) */
 const recoveryCopy = {
+  'Tempahan untuk slot ini ditutup.': { en: 'Booking for this slot is closed.', zh: '该时段已停止预订。' },
+  'Maklumat slot tidak lengkap. Semak semula jadual.': { en: 'Slot details are incomplete. Check the schedule again.', zh: '时段信息不完整，请重新查看课表。' },
+  'Semak tarikh lahir dan kategori umur dengan admin.': { en: 'Check the date of birth and age group with Admin.', zh: '请与管理员确认出生日期和年龄组别。' },
+  'Kategori umur tidak sepadan. Semak pilihan atau pengecualian dengan admin.': { en: 'The age group does not match. Ask Admin about alternatives or an exception.', zh: '年龄组别不符，请向管理员咨询其他时段或例外安排。' },
+  'Semak program, coach dan bilangan sesi.': { en: 'Check the programme, coach and number of sessions.', zh: '请检查训练项目、教练和课次数。' },
   'Akses pantas': { en: 'Quick access', zh: '快捷入口' },
   'Baki pakej latihan': { en: 'Training pass balance', zh: '训练配套余额' },
   'Tempahan saya': { en: 'My bookings', zh: '我的预约' },
   'Kapasiti belum disahkan': { en: 'Capacity not confirmed', zh: '名额尚未确认' },
   '{n}/{max} ditempah': { en: '{n}/{max} booked', zh: '{n}/{max} 已预约' },
   'Minimum {n} pemain': { en: 'Minimum {n} players', zh: '至少 {n} 位球员' },
+  'Peringatan akhir: tempahan tutup 48 jam sebelum sesi.': { en: 'Last call: booking closes 48 hours before the session.', zh: '最后提醒：课程开始前 48 小时停止预约。' },
+  'Gelanggang ditetapkan: {court}': { en: 'Assigned court: {court}', zh: '已分配场地：{court}' },
+  'Admin membuka slot latihan dalam app. Pilih slot, tekan Tempah. Jika penuh, semak pilihan senarai menunggu atau slot lain.': { en: 'Admin opens training slots in the app. Choose a slot and tap Book. If it is full, check the waitlist or another slot.', zh: '管理员会在应用内开放训练时段。选择时段并预约。如已满，请查看候补或其他时段。' },
+  'Kad tempahan memaparkan bilangan pemain tanpa nama penuh atau gambar anak lain.': { en: 'Booking cards show total player counts without the names or photos of other children.', zh: '预约卡显示球员人数，不公开其他孩子的姓名或照片。' },
   'Pengesahan court belum dipaparkan': { en: 'Court confirmation not shown yet', zh: '场地确认尚未显示' },
   'Court disahkan: {court}': { en: 'Court confirmed: {court}', zh: '场地已确认：{court}' },
   'Teruskan dalam pelayar': { en: 'Continue in browser', zh: '在浏览器中继续' },

@@ -7,7 +7,7 @@ import { planCard, planView, openPlanEditor, copyPlan } from '../planner.js';
 import { LANGS_ALL } from '../admin/sessions.js';
 import { $, esc, ic, F, avatar, UI, app, toast, openModal, fmtDate, fmtShort, hm, addDays, parseISO, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
 import { T, byId, venueName, progName, attRate, studentName } from '../admin/helpers.js';
-import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, ensureSession, openSession, langName, trialsOf } from '../admin/sessions.js';
+import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, coachMayMark, ensureSession, openSession, langName, trialsOf } from '../admin/sessions.js';
 import { setI18nActive } from '../i18n.js';
 import { annCard, visibleAnns, showAnnPopup } from '../admin/announce.js';
 import { showTour } from '../tour.js';
@@ -19,6 +19,7 @@ import { CV26, sopCard, sopGate, assignBanner, checkStrip, sopHtml, ackSopSilent
 import { obNeed, startOnboarding, obActive } from '../onboarding.js';
 import { coachSteps, sopStale } from './onboard.js';
 import { academyDate as todayISO, coachRoute, sessionInfo } from './schedule.js';
+import { canReport, isReviewedSessionRating } from './session-workflow.js';
 
 const CV = {};
 Object.assign(CV, CV26);
@@ -29,6 +30,11 @@ const mine = (from, to) => { const st = meStaff(); return st ? calItems(from, to
 /** Jadual coach bermula dari tarikh yang ditetapkan admin (Tetapan → coach_portal.from); sesi sebelum itu disembunyikan. */
 const coachFrom = () => setting('coach_portal', {})?.from || '';
 const mineS = (from, to) => { const f = coachFrom(); if (f && to < f) return []; return mine(f && from < f ? f : from, to); };
+const sessionRatings = () => T('feedback').filter(f => {
+  if (!isReviewedSessionRating(f)) return false;
+  const s = byId('class_sessions', f.session_id), c = s && byId('classes', s.class_id);
+  return coachMayMark(s, c, byId('students', f.student_id));
+});
 const unread = () => T('notifications').filter(n => !n.read_at && n.user_id === S.profile.id);
 
 function renderShell() {
@@ -236,7 +242,7 @@ CV.akaun = () => { const me = st(); return `${head('Akaun', '')}${installCard()}
   <div class="actions" style="margin-top:14px">${me ? `<label class="btn" style="cursor:pointer">📷 ${me.photo_path ? 'Tukar gambar profil' : 'Tambah gambar profil'}<input type="file" accept="image/*" style="display:none" data-on-change="c-photo"></label>` : ''}${'Notification' in window && Notification.permission === 'default' ? '<button class="btn" data-action="notif-perm">🔔 Hidupkan notifikasi</button>' : ''}<button class="btn" data-action="tour-open" data-id="coach">📖 Panduan app</button><a class="btn" href="#sop">📋 SOP sesi</a><button class="btn" data-action="c-pw">Tukar kata laluan</button><button class="btn danger-o" data-action="logout">${ic('logout', 'sm')} Log keluar</button></div></div>
   ${coachExtraCards(me)}
   ${penaltyCard()}
-  ${T('feedback').length ? `<div class="card mb"><div class="card-head"><div><h3>Maklum balas ibu bapa</h3><div class="sub">Untuk sesi anda</div></div><b>${(T('feedback').reduce((n, f) => n + f.rating, 0) / T('feedback').length).toFixed(1)} ★</b></div><ul class="list">${T('feedback').slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 10).map(f => `<li class="list-item"><div class="li-main"><div class="li-title"><span style="color:#f5b301">${'★'.repeat(f.rating)}</span><span style="color:#d1d5db">${'★'.repeat(5 - f.rating)}</span> ${esc(studentName(f.student_id) || '')}</div>${f.comment ? `<div class="li-sub">“${esc(f.comment)}”</div>` : ''}<div class="li-sub">${fmtShort((f.created_at || '').slice(0, 10))}</div></div></li>`).join('')}</ul></div>` : ''}
+  ${sessionRatings().length ? `<div class="card mb"><div class="card-head"><div><h3>Maklum balas ibu bapa</h3><div class="sub">Disemak admin · Untuk sesi anda</div></div><b>${(sessionRatings().reduce((n, f) => n + Number(f.rating), 0) / sessionRatings().length).toFixed(1)} ★</b></div><ul class="list">${sessionRatings().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 10).map(f => `<li class="list-item"><div class="li-main"><div class="li-title"><span style="color:#f5b301">${'★'.repeat(f.rating)}</span><span style="color:#d1d5db">${'★'.repeat(5 - f.rating)}</span> ${esc(studentName(f.student_id) || '')}</div>${f.comment ? `<div class="li-sub">“${esc(f.comment)}”</div>` : ''}<div class="li-sub">${fmtShort((f.created_at || '').slice(0, 10))}</div></div></li>`).join('')}</ul></div>` : ''}
   <div class="card card-pad"><b>Tetapan paparan</b>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span>Bahasa</span>${langSwitch()}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><span>Tema</span>${themeSwitch()}</div></div>`; };
@@ -260,18 +266,35 @@ Object.assign(ACTIONS, {
       ${recs.map(r => `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between"><b>${esc(r.title || 'Penilaian')}</b><span class="muted" style="font-size:12px">${fmtShort(r.recorded_on)}</span></div>
         <div class="muted" style="font-size:12.5px;margin-top:4px">${SKILLS.filter(([f]) => r[f]).map(([f, l]) => `${l} ${r[f]}/5`).join(' · ')}</div>${r.notes ? `<p style="font-size:13px;margin-top:6px;white-space:pre-line">${esc(r.notes)}</p>` : ''}${mediaGrid(r.media)}</div>`).join('') || '<div class="empty">Belum ada rekod progres.</div>'}` });
   },
-  'c-prog-add': id => {
+  'c-session-report': key => {
+    const [sid, id] = String(key).split('|');
+    return ACTIONS['c-prog-add'](id, sid);
+  },
+  'c-prog-add': (id, sid) => {
+    const scope = () => {
+      const st = byId('students', id), coach = meStaff(), s = sid && byId('class_sessions', sid), c = s && byId('classes', s.class_id);
+      const a = s && T('attendance').find(r => r.session_id === sid && r.student_id === id);
+      if (!st || !coach || (sid && (!coachMayMark(s, c, st) || !canReport(s, c, a)))) throw new Error('Laporan ini hanya untuk pelajar yang hadir dalam sesi anda yang telah tamat.');
+      return {coach, s, c};
+    };
+    const {s: session, c: cls} = scope();
+    const due = session ? sessionInfo(session, cls, session.session_date).endAt + 86400000 : null;
+    const dueLabel = Number.isFinite(due) ? new Intl.DateTimeFormat('ms-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' }).format(due) : '';
+    const defaultTitle = session ? ('Laporan selepas sesi: ' + (cls.title || progName(cls.programme_id))) : '';
     const sel = n => `<label class="f">${n[1]}<select name="${n[0]}"><option value="">—</option>${[1, 2, 3, 4, 5].map(v => `<option>${v}</option>`).join('')}</select></label>`;
-    openModal({ title: 'Tambah progres — ' + esc(studentName(id)), submit: 'Simpan', wide: true, body: `<div class="form-grid">
-      ${F('Tajuk', 'title', { full: true, ph: 'cth. Latihan smash — minggu 2' })}${SKILLS.map(sel).join('')}
-      ${F('Nota untuk ibu bapa', 'notes', { type: 'textarea', full: true })}
+    openModal({ title: (session ? 'Laporan selepas sesi — ' : 'Tambah progres — ') + esc(studentName(id)), submit: 'Simpan', wide: true, body: `${session ? `<p class="muted">${fmtDate(session.session_date)} · ${esc(venueName(sVenue(session, cls)))}${dueLabel ? `<br>Tarikh akhir laporan: ${esc(dueLabel)} (MYT)` : ''}</p>` : ''}<div class="form-grid">
+      ${F('Tajuk', 'title', { full: true, value: defaultTitle, ph: 'cth. Latihan smash — minggu 2' })}${SKILLS.map(sel).join('')}
+      ${F('Nota untuk ibu bapa', 'notes', { type: 'textarea', full: true, req: !!session })}
       <label class="f full">Gambar / video (boleh pilih beberapa; video maks 50MB)<input type="file" name="files" multiple accept="image/*,video/*"></label></div>`,
       onSubmit: async d => {
+        const {coach, s} = scope();
+        const notes = (d.notes || '').trim();
+        if (s && !notes) throw new Error('Tulis nota latihan sebelum menyimpan laporan.');
         const files = [].concat(d.files || []).filter(f => f && f.size), media = [];
         for (const f of files) { const path = await uploadMedia('progress-media', id, f, { maxMB: f.type.startsWith('video/') ? 50 : 10 }); media.push({ path, type: f.type }); }
-        const row = { student_id: id, coach_id: meStaff()?.id || null, recorded_on: todayISO(), title: d.title || null, notes: d.notes || null, media };
+        const row = { student_id: id, coach_id: coach.id, recorded_on: s?.session_date || todayISO(), title: (d.title || defaultTitle).trim() || null, notes: notes || null, media };
         SKILLS.forEach(([f]) => { if (d[f]) row[f] = Number(d[f]); });
-        await insert('progress_records', row); toast('Progres disimpan — ibu bapa boleh lihat di portal'); setTimeout(() => ACTIONS['c-student'](id), 60);
+        await insert('progress_records', row); toast(session ? 'Laporan disimpan dalam Progres' : 'Progres disimpan — ibu bapa boleh lihat di portal'); setTimeout(() => session ? openSession(sid) : ACTIONS['c-student'](id), 60);
       } });
   },
   'c-lp-new': () => openPlanEditor(null, { coachId: st()?.id || null, onSaved: () => render() }),

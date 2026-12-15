@@ -119,6 +119,9 @@ ACTIONS['c-checkin'] = async raw => {
       const sx = sid ? byId('class_sessions', sid) : T('class_sessions').find(x => x.class_id === c.id && x.session_date === shown.day);
       const currentClass = byId('classes', sx?.class_id || c.id);
       if ((sid && !sx) || !currentClass || sx?.status === 'cancelled') throw new Error('Sesi tidak tersedia lagi. Tutup borang dan semak jadual semula.');
+      const checks = sx ? myChecks(sx.id) : [];
+      if (kind === 'in' && checks.some(k => k.kind === 'in')) throw new Error('Check in sesi ini sudah direkod.');
+      if (kind === 'out' && (!checks.some(k => k.kind === 'in') || checks.some(k => k.kind === 'out'))) throw new Error('Check out tidak tersedia. Semak rekod check in anda.');
       const current = sessionInfo(sx, currentClass, shown.day);
       if (current.day !== shown.day || current.start !== shown.start || current.end !== shown.end || current.venueId !== shown.venueId) throw new Error('Jadual sesi sudah berubah. Tutup borang dan semak jadual semula.');
       const now = Date.now(), opens = current.startAt - ckOpen() * 60000;
@@ -139,7 +142,9 @@ ACTIONS['c-checkin'] = async raw => {
       let row;
       if (S.mode === 'supabase') row = await rpc('coach_check_in', { p_session: sid, p_kind: kind, p_photo: photo, p_lat: g.lat ?? null, p_lng: g.lng ?? null, p_acc: g.acc ?? null, p_note: d.note || null });
       else { row = { id: crypto.randomUUID(), staff_id: m.id, session_id: sid, class_id: c.id, session_date: current.day, kind, at: new Date().toISOString(), photo_path: photo, late_min: Math.round((Date.now() - (current.startAt - 600000)) / 60000), note: d.note || null }; }
-      (S.t.coach_checkins ||= []).push(row);
+      if (!row?.id) throw new Error('Rekod check in atau check out belum dapat disahkan. Buka semula jadual sebelum mencuba lagi.');
+      const checkins = S.t.coach_checkins ||= [];
+      if (!checkins.some(x => x.id === row.id)) checkins.push(row);
       toast(kind === 'in' ? (row.late_min > 0 ? `Check in direkod — lewat ${row.late_min} minit` : 'Check in direkod ✓ Simpan telefon & selamat coaching!') : 'Check out direkod ✓', kind === 'in' && row.late_min > 0);
       app.render();
     } });
