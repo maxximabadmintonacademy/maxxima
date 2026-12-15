@@ -20,7 +20,7 @@ tables = {
  'venues':[{'id':'old','name':'Original Court','active':True},{'id':'new','name':'Updated Court','active':True}],
  'programmes':[{'id':'foundation','name':'Foundation','kind':'group'}],
  'student_packages':[{'id':'package1','student_id':'kid','name':'Foundation 4','status':'active','schedule_mode':'fixed','sessions_total':4,'sessions_used':1,'programme_id':'foundation'}],
- 'invoices':[{'id':'invoice1','student_id':'kid','status':'issued','amount':180,'invoice_no':'TEST-01','issued_on':str(TODAY),'due_date':NEXT}],
+ 'invoices':[{'id':'invoice1','student_id':'kid','status':'issued','amount':180,'number':'TEST-01','issued_on':str(TODAY),'due_date':NEXT}],
  'payments':[{'id':'payment1','invoice_id':'invoice1','status':'confirmed','amount':180}],
  'attendance':[],
  'staff':[{'id':'coach1','profile_id':'coach-user','full_name':'Sample Coach','active':True,'sop_ack_version':999}],
@@ -82,6 +82,8 @@ def run_case(p, role):
         assert 'booking_requests' in delivered and 'student_packages' in delivered and 'attendance' in delivered
         page.locator('.bottomnav [href="#yuran"]').click()
         expect(page.locator('#view')).to_contain_text('TEST-01')
+        expect(page.locator('#view')).to_contain_text('Paid')
+        expect(page.get_by_role('heading',name='Outstanding')).to_have_count(0)
         assert 'payments' in delivered
         page.locator('.bottomnav [href="#jadual"]').click()
         original=tables['class_sessions'][0].copy()
@@ -91,6 +93,7 @@ def run_case(p, role):
         tables['class_sessions'][0]=original
     else:
         page.locator('.bottomnav [href="#minggu"]').click()
+        page.locator('#view').get_by_role('button',name=__import__('re').compile(r'^[A-Za-z]+ '+str(TODAY.day + 1 if TODAY.month == (TODAY+timedelta(days=1)).month else 1)+r'$')).click()
         expect(page.locator('#view')).to_contain_text('Updated Court')
         assert 'session_assignments' in delivered and 'coach_checkins' in delivered
         assert 'invoices' not in delivered and 'payments' not in delivered
