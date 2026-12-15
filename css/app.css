@@ -818,3 +818,14 @@ body.ob-on{overflow:hidden}
 .mx-slot-cap{font-size:.89rem;font-weight:650}
 .mx-slot .btn{min-height:44px;margin-top:5px}
 :where(.mx-quick a,.mx-slot button):focus-visible{outline:3px solid #bb8700;outline-offset:2px}
+
+/* Parent schedule: wrap venue names without truncating the court. */
+.mx-schedule-guide{margin:0 14px 6px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;font-size:.87rem;line-height:1.45;overflow-wrap:anywhere}
+.mx-schedule-guide p{margin:0;color:var(--muted)}
+.mx-schedule-guide p strong,.mx-schedule-guide summary{color:var(--ink);font-weight:700}
+.mx-schedule-guide summary{cursor:pointer;padding:8px 0 2px}
+.mx-schedule-guide details p{margin-top:6px}
+.mx-schedule-row{flex-wrap:wrap;row-gap:9px}.mx-schedule-row .li-main{flex:1 1 100%;min-width:0}
+.mx-schedule-row :is(.li-title,.li-sub),.mx-court{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.mx-court{display:block;font-size:.84rem;font-weight:650;line-height:1.4;margin-top:3px}
+.mx-schedule-row .actions{flex-wrap:wrap;justify-content:flex-start}.mx-schedule-row .actions .btn{min-height:44px}

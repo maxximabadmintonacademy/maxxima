@@ -908,6 +908,23 @@ const D = {
 
 /* t('teks BM', { n: 3 }) -> teks dalam bahasa semasa; force = paksa bahasa tertentu (untuk dokumen) */
 const recoveryCopy = {
+  "Baki belum dapat disahkan": { en: "Balance could not be verified", zh: "暂无法确认剩余次数" },
+  "Baki: {n} {unit}": { en: "Remaining: {n} {unit}", zh: "剩余：{n} {unit}" },
+  "{used} daripada {total} {unit} digunakan": { en: "{used} of {total} {unit} used", zh: "共 {total} {unit}，已使用 {used}" },
+  "Butiran sesi belum lengkap.": { en: "Session history is incomplete.", zh: "课程明细尚不完整。" },
+  "Baki di atas ikut rekod pakej. Jika butiran sesi tidak sepadan, hubungi admin untuk semakan.": { en: "The balance above comes from your package record. If the session history does not match, ask Admin to check.", zh: "上方余额以课包记录为准。如课程明细不符，请联系管理员核对。" },
+  "Daripada {total} {unit} dalam pakej": { en: "Out of {total} {unit} in this package", zh: "本课包共 {total} {unit}" },
+  "Belum pilih cara tempahan untuk {p}. Jadual tetap: slot sama setiap minggu. Fleksibel: tempah sendiri ikut masa yang sesuai.": { en: "Choose how to book {p}. Fixed: same slot every week. Flexible: book the times that suit you.", zh: "请选择 {p} 的预约方式。固定：每周同一时段。灵活：自行预约合适的时间。" },
+  "Pilih cara tempahan": { en: "Choose how to book", zh: "选择预约方式" },
+  "Kelas mingguan": { en: "Weekly class", zh: "每周固定课程" },
+  "Anak sudah ada slot tetap. Tak perlu tempah lagi.": { en: "Your child already has a regular slot. No need to book again.", zh: "孩子已有固定时段，不必重复预约。" },
+  "Cara tukar atau batal sesi": { en: "How to change or cancel a session", zh: "如何改期或取消" },
+  "Tekan “Pilihan sesi” untuk tukar atau batal sesi itu sahaja.": { en: "Tap “Session options” to change or cancel only that session.", zh: "点击“课程选项”，仅更改或取消该次课程。" },
+  "Untuk pembatalan biasa, batal sekurang-kurangnya {h} jam lebih awal supaya sesi tidak ditolak daripada pakej.": { en: "For a standard cancellation, cancel at least {h} hours ahead to avoid using a package session.", zh: "一般取消请至少提前 {h} 小时办理，以免扣除课包次数。" },
+  "Gelanggang: {court}": { en: "Court: {court}", zh: "球场：{court}" },
+  "Gelanggang belum dipaparkan": { en: "Court not shown yet", zh: "球场尚未显示" },
+  "Pilihan sesi": { en: "Session options", zh: "课程选项" },
+
   'Tempahan untuk slot ini ditutup.': { en: 'Booking for this slot is closed.', zh: '该时段已停止预订。' },
   'Maklumat slot tidak lengkap. Semak semula jadual.': { en: 'Slot details are incomplete. Check the schedule again.', zh: '时段信息不完整，请重新查看课表。' },
   'Semak tarikh lahir dan kategori umur dengan admin.': { en: 'Check the date of birth and age group with Admin.', zh: '请与管理员确认出生日期和年龄组别。' },

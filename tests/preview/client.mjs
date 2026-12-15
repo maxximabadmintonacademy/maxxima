@@ -13,13 +13,14 @@ function seed(){
  const students=[{id:'child1',guardian_id:'parent',full_name:'Pemain Contoh A',status:'active',birth_date:(Number(date.slice(0,4))-10)+'-01-02',programme_id:'foundation'},{id:'child2',guardian_id:'parent-new',full_name:'Pemain Contoh B',status:'active',birth_date:(Number(date.slice(0,4))-10)+'-02-03',programme_id:'foundation'}];
  return {profiles,staff, students, classes:[classFor('fixed',date),classFor('group',open)], class_enrolments:[{id:'enr',class_id:'fixed',student_id:'child1'}],
  class_sessions:[{id:'session1',class_id:'fixed',session_date:date,start_time:'10:00:00',end_time:'12:00:00',venue_id:'demo-venue',status:'scheduled',court:'RC7'},
+ {id:'session-previous',class_id:'fixed',session_date:myt(-6),start_time:'09:00:00',end_time:'12:00:00',venue_id:'demo-venue',status:'held'},
  {id:'session2',class_id:'group',session_date:open,start_time:'09:00:00',end_time:'12:00:00',venue_id:'demo-venue',status:'scheduled'}],
  venues:[{id:'demo-venue',name:'Forum SBA · Ujian',active:true}],
  programmes:[{id:'foundation',name:'Foundation',kind:'group',active:true},{id:'personal',name:'Personal 1-to-1',kind:'personal',active:true}],
- student_packages:[{id:'pack1',student_id:'child1',name:'Foundation 4',status:'active',schedule_mode:'fixed',sessions_total:4,sessions_used:1,programme_id:'foundation',start_date:myt(-7),end_date:myt(30)}],
+ student_packages:[{id:'pack1',student_id:'child1',name:'Foundation 4',status:'active',schedule_mode:'fixed',mode_set_at:now(),sessions_total:4,sessions_used:1,programme_id:'foundation',starts_on:myt(-6),expires_on:myt(30)}],
  invoices:[{id:'invoice1',student_id:'child1',status:'issued',amount:180,number:'TEST-01',issued_on:myt(-7),due_date:myt(10)}],
  payments:[{id:'pay1',invoice_id:'invoice1',status:'confirmed',paid_on:myt(-6),amount:180}],
- attendance:[], notifications:[], booking_requests:[], waitlist:[], settings:[{key:'age_groups',value:[{code:'U8',min:5,max:8},{code:'U12',min:9,max:12},{code:'U17',min:13,max:17}]}], progress_records:[] };
+ attendance:[{id:'sample-attendance-1',student_id:'child1',student_package_id:'pack1',session_id:'session-previous',session_date:myt(-6),status:'present',parent_confirmed:true,category:'U12'}], notifications:[], booking_requests:[], waitlist:[], settings:[{key:'age_groups',value:[{code:'U8',min:5,max:8},{code:'U12',min:9,max:12},{code:'U17',min:13,max:17}]}], progress_records:[] };
 }
 export function createClient(){
  let state; try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}

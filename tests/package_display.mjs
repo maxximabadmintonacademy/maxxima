@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { packageDisplay as f } from '../js/package-display.js';
+assert.deepEqual(f({sessions_total:4,sessions_used:1},0,3),{used:1,balance:3,total:4,historyIncomplete:true});
+assert.deepEqual(f({sessions_total:4,sessions_used:1},1,3),{used:1,balance:3,total:4,historyIncomplete:false});
+assert.deepEqual(f({sessions_total:4,sessions_used:0},0,4),{used:0,balance:4,total:4,historyIncomplete:false});
+assert.equal(f({sessions_total:4,sessions_used:null},0,4).balance,null);
+assert.equal(f({sessions_total:'4',sessions_used:'1.50'},1.5,2.5).historyIncomplete,false);
+assert.equal(f({sessions_total:4,sessions_used:1},1,3,false).historyIncomplete,true);
+assert.equal(f({sessions_total:4,sessions_used:5},5,0).balance,0);
+console.log('7 package display regression checks passed');
