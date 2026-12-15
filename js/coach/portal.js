@@ -18,6 +18,7 @@ import { coachExtraCards } from './v25.js';
 import { CV26, sopCard, sopGate, assignBanner, checkStrip, sopHtml, ackSopSilent, penaltyCard } from './v26.js';
 import { obNeed, startOnboarding, obActive } from '../onboarding.js';
 import { coachSteps, sopStale } from './onboard.js';
+import { askCard, reportTodo, availDatesCard, ratingLine } from './slots.js';
 
 const CV = {};
 Object.assign(CV, CV26);
@@ -148,8 +149,10 @@ CV.hari = () => {
   const rest = list.filter(x => x !== next);
   return `${head(`Hai, ${esc(me.full_name.split(' ')[0])} 👋`, `${DAYS[parseISO(today).getDay()]}, ${fmtDate(today)} · ${list.length ? list.length + ' sesi hari ini' : 'tiada sesi hari ini'}`)}
   ${assignBanner()}
+  ${askCard()}
   ${next ? heroCard(next) : `<div class="card card-pad mb"><b>Belum ada sesi ditugaskan kepada anda</b><p class="muted" style="font-size:13px;margin-top:6px">Sesi akan muncul di sini sebaik admin menetapkan anda sebagai coach kelas atau sesi.</p></div>`}
   ${todoCard(past)}
+  ${reportTodo()}
   ${rest.length ? `<h3 class="sec-h">${next && next.date === today ? 'Sesi lain hari ini' : 'Jadual hari ini'}</h3>${rest.map(x => tlItem(x)).join('')}` : ''}
   ${installBanner()}
   ${sopCard()}
@@ -231,6 +234,8 @@ CV.akaun = () => { const me = st(); return `${head('Akaun', '')}${installCard()}
   ${me ? `<p class="muted" style="margin-top:10px;font-size:13px">Bahasa: ${(me.languages || []).map(langName).join(', ') || '—'}${me.qualifications ? '<br>Kelayakan: ' + esc(me.qualifications) : ''}</p>` : ''}
   <div class="actions" style="margin-top:14px">${me ? `<label class="btn" style="cursor:pointer">📷 ${me.photo_path ? 'Tukar gambar profil' : 'Tambah gambar profil'}<input type="file" accept="image/*" style="display:none" data-on-change="c-photo"></label>` : ''}${'Notification' in window && Notification.permission === 'default' ? '<button class="btn" data-action="notif-perm">🔔 Hidupkan notifikasi</button>' : ''}<button class="btn" data-action="tour-open" data-id="coach">📖 Panduan app</button><a class="btn" href="#sop">📋 SOP sesi</a><button class="btn" data-action="c-pw">Tukar kata laluan</button><button class="btn danger-o" data-action="logout">${ic('logout', 'sm')} Log keluar</button></div></div>
   ${coachExtraCards(me)}
+  ${ratingLine()}
+  ${availDatesCard()}
   ${penaltyCard()}
   ${T('feedback').length ? `<div class="card mb"><div class="card-head"><div><h3>Maklum balas ibu bapa</h3><div class="sub">Untuk sesi anda</div></div><b>${(T('feedback').reduce((n, f) => n + f.rating, 0) / T('feedback').length).toFixed(1)} ★</b></div><ul class="list">${T('feedback').slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 10).map(f => `<li class="list-item"><div class="li-main"><div class="li-title"><span style="color:#f5b301">${'★'.repeat(f.rating)}</span><span style="color:#d1d5db">${'★'.repeat(5 - f.rating)}</span> ${esc(studentName(f.student_id) || '')}</div>${f.comment ? `<div class="li-sub">“${esc(f.comment)}”</div>` : ''}<div class="li-sub">${fmtShort((f.created_at || '').slice(0, 10))}</div></div></li>`).join('')}</ul></div>` : ''}
   <div class="card card-pad"><b>Tetapan paparan</b>

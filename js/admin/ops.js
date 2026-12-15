@@ -10,9 +10,11 @@ import { ensureSession, sTime, sHours, isPersonal, openSession } from './session
    TEMPAHAN (daripada portal ibu bapa)
    ===================================================================== */
 export const newBookings = () => T('booking_requests').filter(b => b.status === 'new');
-const ACT = { book: ['Tempahan', 'b-info'], reschedule: ['Reschedule', 'b-purple'], cancel: ['Batal', 'b-muted'], emergency: ['Kecemasan / MC', 'b-bad'] };
+const ACT = { book: ['Tempahan', 'b-info'], reschedule: ['Reschedule', 'b-purple'], cancel: ['Batal', 'b-muted'], emergency: ['Kecemasan / MC', 'b-bad'], join: ['Mohon sertai (umur)', 'b-warn'], request: ['Mohon slot baharu', 'b-purple'] };
 const slotTxt = (cid, d) => { const c = byId('classes', cid); return d ? `${DAYS[parseISO(d).getDay()]} ${fmtShort(d)}${c ? ' ' + hm(c.start_time) + ' · ' + progName(c.programme_id) + ' · ' + venueName(c.venue_id) : ''}` : ''; };
-const bkWhen = b => (b.action && b.action !== 'book')
+const bkWhen = b => b.action === 'request' ? `Pilihan: ${(b.pref_days || []).map(d => DAYS[d]).join(', ')} · ${b.pref_time || ''}${b.programme_id ? ' · ' + progName(b.programme_id) : ''}${b.venue_id ? ' · ' + venueName(b.venue_id) : ''}`
+  : b.action === 'join' ? `Slot: ${slotTxt(b.class_id, b.session_date)}`
+  : (b.action && b.action !== 'book')
   ? `Sesi asal: ${slotTxt(b.from_class_id, b.from_date)}${b.session_date ? ' → ' + slotTxt(b.class_id, b.session_date) : ''}${b.pref_time ? ' · pilihan: ' + b.pref_time : ''}${b.reason ? ' · sebab: ' + b.reason : ''}`
   : b.kind === 'group'
   ? (() => { const c = byId('classes', b.class_id); return `${b.session_date ? DAYS[parseISO(b.session_date).getDay()] + ', ' + fmtDate(b.session_date) : ''}${c ? ' · ' + hm(c.start_time) + '–' + hm(c.end_time) + ' · ' + progName(c.programme_id) + ' · ' + venueName(c.venue_id) : `${b.pref_time ? ' · ' + b.pref_time : ''}${b.programme_id ? ' · ' + progName(b.programme_id) : ''}${b.venue_id ? ' · ' + venueName(b.venue_id) : ''}${b.session_date ? ' · (slot tiada dalam jadual — pilih kelas semasa terima)' : ''}`}`; })()
@@ -154,6 +156,13 @@ Object.assign(ACTIONS, {
   },
   'bk-accept': async id => {
     const b = byId('booking_requests', id);
+    if (b.action === 'request') return ACTIONS['asl-new'](id);
+    if (b.session_id && b.source === 'slot' && ['join', 'book'].includes(b.action || 'book')) {
+      try { const r = S.mode === 'supabase' ? await rpc('slot_accept_request', { p_req: id, p_note: null }) : (await update('booking_requests', id, { status: 'accepted' }), { result: 'booked' });
+        if (S.mode === 'supabase') await refresh(['booking_requests', 'attendance', 'slot_waitlist']); S.aSlots = null;
+        toast(r?.result === 'waitlist' ? 'Slot penuh — pelajar dimasukkan ke senarai menunggu' : 'Diterima & ditempah'); app.render(); } catch (e) { toast(e.message, true); }
+      return;
+    }
     if (b.action && b.action !== 'book') return approveChange(b);
     if (!b.student_id) return toast('Padankan pelajar dahulu', true);
     if (b.kind === 'group') {

@@ -3,6 +3,7 @@ import { reviewCount } from './review.js';
 import { S } from '../data.js';
 import { T, invStatus, pendingPayments, lowPackages, unallocated, setupGaps } from './helpers.js';
 import { sessionGaps } from './sessions.js';
+import { slotQueueCount } from './slots.js';
 
 export const NAV = [
   { group: 'Utama', items: [
@@ -18,6 +19,7 @@ export const NAV = [
     { id: 'trial', label: 'Kelas Percubaan', icon: 'flag', count: () => T('trials').filter(t => ['requested', 'scheduled'].includes(t.status)).length },
     { id: 'kemasukan', label: 'Pendaftaran', icon: 'userplus', count: () => T('students').filter(s => ['pending', 'awaiting_payment'].includes(s.status)).length },
     { id: 'pelajar', label: 'Senarai Pelajar', icon: 'users' },
+    { id: 'slot', label: 'Slot & Tempahan', icon: 'grid', count: () => slotQueueCount(), red: true },
     { id: 'tempahan', label: 'Tempahan', icon: 'calendar', count: () => T('booking_requests').filter(b => b.status === 'new').length, red: true },
     { id: 'importsesi', label: 'Import Sesi Invois', icon: 'calendar', count: () => T('session_import').filter(r => r.state === 'open').length },
   ] },

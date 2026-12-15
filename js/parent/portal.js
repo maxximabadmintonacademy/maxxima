@@ -20,6 +20,7 @@ import { openMonthlyReport, openCertificates } from '../docs2.js';
 import { photoAvatar, uploadMedia } from '../media.js';
 import { obNeed, startOnboarding, obActive } from '../onboarding.js';
 import { parentSteps, policyHtml } from './onboard.js';
+import { slotTab, personalTab, reloadSlots, sessionNotesCard, saveKidThumb } from './slots.js';
 
 const PV = {};
 const NAV = [['utama', 'Utama', 'home'], ['jadual', 'Jadual', 'calendar'], ['tempah', 'Tempah', 'plus'], ['yuran', 'Yuran', 'wallet'], ['progres', 'Progres', 'trend'], ['akaun', 'Akaun', 'user']];
@@ -233,9 +234,11 @@ const myReq = k => T('booking_requests').filter(b => b.student_id === k.id).sort
 const REQ_ST = { new: ['Menunggu pengesahan', 'b-warn'], accepted: ['Diterima', 'b-ok'], rejected: ['Ditolak', 'b-bad'], cancelled: ['Dibatalkan', 'b-muted'] };
 PV.tempah = () => {
   const k = curKid(); if (!k) return head(t('Tempah'), '') + noKids();
-  const tab = UI.pBk || (T('class_offers').some(o => o.status === 'open') ? 'offers' : 'group'), has = activePkgs(k.id);
+  const tab = UI.pBk || 'slot', has = activePkgs(k.id);
   let body = '';
-  if (tab === 'group') {
+  if (tab === 'slot') body = slotTab(k);
+  else if (tab === 'personal') body = personalTab(k);
+  else if (tab === 'group') {
     if (!S.pOpen || S.pOpen === 'loading') { loadOpen(); body = `<div class="boot">${t('Memuatkan slot…')}</div>`; }
     else {
       const vf = UI.pBkV ?? (k.venue_id || ''), pf = UI.pBkP ?? (k.programme_id || '');
@@ -254,31 +257,13 @@ PV.tempah = () => {
           ${fixed.has(x.class_id) && !taken.has(key) ? `<span class="badge b-muted" title="${t('Slot mingguan anak — tak perlu tempah')}">${t('Kelas tetap')} ✓</span>` : taken.has(key) ? `<span class="badge b-info">${t('Sudah ditempah')}</span>` : `<button class="btn sm primary" data-action="p-req-g" data-id="${key}" ${left <= 0 ? 'disabled' : ''}>${t('Tempah')}</button>`}</li>`; }).join('') || `<li class="empty">${t('Tiada slot terbuka dalam 3 minggu ini.')}</li>`}</ul></div>
       ${waitBox(k)}`;
     }
-  } else {
-    const progs = T('programmes').filter(p => p.active && p.kind === 'personal');
-    if (!S.pCoaches) { S.pCoaches = []; (S.mode === 'supabase' ? rpc('parent_coaches') : Promise.resolve(T('staff').filter(x => x.active !== false))).then(r => { S.pCoaches = r || []; render(); }).catch(e => console.warn(e)); }
-    body = `<form class="card card-pad mb" id="pReqForm" novalidate><div class="form-grid">
-      ${F(t('Program'), 'programme_id', { req: true, opts: progs.map(p => [p.id, tr(p.name)]) })}
-      ${F(t('Lokasi pilihan'), 'venue_id', { opts: [['', t('Mana-mana')], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])] })}
-      <div class="f full">${t('Coach pilihan')}<div class="coach-pick">
-        <label class="cp"><input type="radio" name="coach_id" value="" checked><div class="avatar">?</div><div><b>${t('Mana-mana coach')}</b><span>${t('Admin akan padankan')}</span></div></label>
-        ${(S.pCoaches || []).map(c => `<label class="cp"><input type="radio" name="coach_id" value="${c.id}">${photoAvatar(c.full_name, c.photo_path, { size: 52 })}<div><b>${esc(c.full_name)}</b><span class="pos">${esc(c.position || 'Coach')}</span>${(c.languages || []).length ? `<span>${c.languages.map(l => ({ ms: 'BM', en: 'EN', zh: '中文', ta: 'TA' })[l] || l).join(' · ')}</span>` : ''}${c.qualifications ? `<span class="q">${esc(c.qualifications)}</span>` : ''}</div></label>`).join('')}</div></div>
-      <div class="f full">${t('Hari pilihan')}<div class="langchk">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="days" value="${d}"> ${DAYS[d]}</label>`).join('')}</div></div>
-      ${F(t('Masa pilihan (cth. 6pm–8pm)'), 'pref_time', {})}
-      ${F(t('Bilangan sesi'), 'sessions', { type: 'number', min: 1, value: 4 })}
-      ${F(t('Catatan (tahap, sasaran, coach pilihan)'), 'notes', { type: 'textarea', full: true })}
-    </div><button class="btn primary" type="submit" style="margin-top:12px">${t('Hantar permintaan')}</button>
-    <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Admin akan hubungi anda untuk sahkan slot, coach dan yuran. Tidak perlu beli pakej dahulu.')}</p></form>`;
-    setTimeout(() => { const f = $('#pReqForm'); if (f && !f._b) { f._b = 1; f.addEventListener('submit', async e => { e.preventDefault(); const fd = new FormData(f);
-      try { await insert('booking_requests', { student_id: k.id, requested_by: S.mode === 'demo' ? null : me(), kind: 'personal', programme_id: fd.get('programme_id') || null, venue_id: fd.get('venue_id') || null, coach_id: fd.get('coach_id') || null, pref_days: fd.getAll('days').map(Number), pref_time: fd.get('pref_time') || null, sessions: Number(fd.get('sessions')) || null, notes: fd.get('notes') || null, status: 'new' });
-        toast(t('Permintaan dihantar. Admin akan menghubungi anda.')); UI.pBk = 'mine'; render(); } catch (err) { toast(friendlyError(err), true); } }); } }, 0);
   }
   const reqs = myReq(k);
   return `${head(t('Tempah'), t('Tempah sesi kumpulan atau minta sesi personal'))}${kidTabs()}
-  <div class="chips">${[['offers', 'Kelas dibuka'], ['group', 'Sesi kumpulan'], ['personal', 'Sesi personal'], ['mine', 'Permintaan saya']].map(([x, l]) => `<button class="chip ${tab === x ? 'on' : ''}" style="cursor:pointer" data-action="p-bk" data-id="${x}">${t(l)}${x === 'mine' && reqs.filter(r => r.status === 'new').length ? ` <span class="n">${reqs.filter(r => r.status === 'new').length}</span>` : ''}</button>`).join('')}</div>
-  ${tab === 'offers' ? offersBody(k) : tab === 'mine' ? `<div class="card"><ul class="list">${reqs.map(b => { const c = byId('classes', b.class_id), [lbl, tone] = REQ_ST[b.status] || [b.status, 'b-muted']; return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main">
-      <div class="li-title">${b.kind === 'group' ? t('Sesi kumpulan') : t('Sesi personal')} <span class="badge ${tone}">${t(lbl)}</span></div>
-      <div class="li-sub">${b.kind === 'group' ? `${b.session_date ? when(b.session_date, c || { start_time: '', end_time: '' }) : ''}${c ? ' · ' + esc(where(c)) : ''}` : `${(b.pref_days || []).map(d => DAYS[d]).join(', ')}${b.pref_time ? ' · ' + esc(b.pref_time) : ''}`}${b.admin_note ? ' · ' + esc(b.admin_note) : ''}</div></div>
+  <div class="chips">${[['slot', 'Slot latihan'], ['personal', 'Personal coaching'], ['offers', 'Kelas dibuka'], ['group', 'Jadual kelas'], ['mine', 'Permintaan saya']].map(([x, l]) => `<button class="chip ${tab === x ? 'on' : ''}" style="cursor:pointer" data-action="p-bk" data-id="${x}">${t(l)}${x === 'mine' && reqs.filter(r => r.status === 'new').length ? ` <span class="n">${reqs.filter(r => r.status === 'new').length}</span>` : ''}</button>`).join('')}</div>
+  ${tab === 'offers' ? offersBody(k) : tab === 'mine' ? `<div class="card"><ul class="list">${reqs.map(b => { const c = byId('classes', b.class_id), [lbl, tone] = b.status === 'new' && b.kind === 'personal' ? ['Menunggu court', 'b-warn'] : b.status === 'new' && b.action === 'join' ? ['Menunggu semakan umur', 'b-warn'] : REQ_ST[b.status] || [b.status, 'b-muted']; return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main">
+      <div class="li-title">${b.action === 'request' ? t('Mohon slot') : b.kind === 'group' ? t('Sesi kumpulan') : t('Sesi personal')} <span class="badge ${tone}">${t(lbl)}</span></div>
+      <div class="li-sub">${b.kind === 'group' && b.action !== 'request' ? `${b.session_date ? when(b.session_date, c || { start_time: '', end_time: '' }) : ''}${c ? ' · ' + esc(where(c)) : ''}` : `${b.session_date ? fmtShort(b.session_date) + ' · ' : (b.pref_days || []).map(d => DAYS[d]).join(', ')}${b.pref_time ? ' · ' + esc(b.pref_time) : ''}${b.coach_id ? ' · Coach ' + esc(staffName(b.coach_id)) : ''}`}${b.admin_note ? ' · ' + esc(b.admin_note) : ''}</div></div>
       ${b.status === 'new' ? `<button class="btn sm danger-o" data-action="p-req-x" data-id="${b.id}">${t('Batal')}</button>` : ''}</li>`; }).join('') || `<li class="empty">${t('Belum ada permintaan.')}</li>`}</ul></div>` : body}`;
 };
 /* Senarai menunggu: kelas penuh */
@@ -318,7 +303,7 @@ Object.assign(ACTIONS, {
   'p-wl': async kid => { const cid = document.getElementById('pWl')?.value; if (!cid) return;
     await insert('waitlist', { class_id: cid, student_id: kid, status: 'waiting', created_by: S.mode === 'demo' ? null : me() }); toast(t('Anda dalam senarai menunggu. Kami akan maklumkan bila ada tempat.')); render(); },
   'p-wl-x': async id => { await remove('waitlist', id); toast(t('Dikeluarkan dari senarai menunggu')); render(); },
-  'p-req-x': async id => { await update('booking_requests', id, { status: 'cancelled' }); toast(t('Permintaan dibatalkan')); render(); },
+  'p-req-x': async id => { await update('booking_requests', id, { status: 'cancelled' }); reloadSlots(); toast(t('Permintaan dibatalkan')); render(); },
 });
 
 /* ===================================================================== JADUAL */
@@ -616,6 +601,7 @@ PV.progres = () => {
   <div class="card card-pad mb"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${t('Laporan progres bulanan')}</b><div class="muted" style="font-size:12.5px">${t('Kehadiran, fokus latihan dan penilaian coach — boleh cetak / simpan PDF')}</div></div>
     <div class="actions">${months.map(m => `<button class="btn sm" data-action="p-report" data-id="${k.id}|${m}">${ic('file', 'sm')} ${esc(new Date(m + '-01T00:00:00').toLocaleDateString({ ms: 'ms-MY', en: 'en-GB', zh: 'zh-CN' }[document.documentElement.lang] || 'ms-MY', { month: 'short', year: 'numeric' }))}</button>`).join('')}</div></div></div>
   ${ents.length ? `<div class="card mb"><div class="card-head"><div><h3>${t('Sijil kejohanan')}</h3></div></div><ul class="list">${ents.map(x => `<li class="list-item"><div class="li-main"><div class="li-title">${esc(x.tn.name)}</div><div class="li-sub">${esc(x.c.name)}${x.tn.start_date ? ' · ' + fmtShort(x.tn.start_date) : ''}</div></div><button class="btn sm" data-action="p-cert" data-id="${x.e.id}">${ic('award', 'sm')} ${t('Sijil')}</button></li>`).join('')}</ul></div>` : ''}
+  ${sessionNotesCard(k)}
   ${recs.length ? recs.slice(0, 10).map(r => `<div class="card card-pad mb"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${fmtDate(r.recorded_on)}</b><span class="muted" style="font-size:12px">${esc(r.coach_id ? staffName(r.coach_id) : '')}</span></div>
     ${SK.map(([f, l]) => r[f] ? `<div style="display:flex;align-items:center;gap:10px;font-size:13px;margin:5px 0"><span style="width:84px">${t(l)}</span><div class="bar" style="flex:1"><span style="width:${r[f] * 20}%;background:var(--ok)"></span></div><b class="num">${r[f]}/5</b></div>` : '').join('')}
     ${r.title ? `<div style="margin-top:10px;font-weight:700">${esc(r.title)}</div>` : ''}${r.notes ? `<div class="muted" style="margin-top:6px;font-size:13px;white-space:pre-line">${esc(r.notes)}</div>` : ''}${mediaGrid(r.media)}</div>`).join('') : `<div class="card card-pad"><div class="empty">${t('Belum ada penilaian untuk {name}.', { name: esc(k.full_name) })}</div></div>`}`;
@@ -680,6 +666,7 @@ INPUTS['p-kid-photo'] = async (v, el) => {
   const f = el.files?.[0]; if (!f) return;
   try { const path = await uploadMedia('progress-media', el.dataset.key, f, { maxMB: 5 });
     if (S.mode === 'supabase') await rpc('parent_set_child_photo', { p_student: el.dataset.key, p_path: path });
+    try { await saveKidThumb(el.dataset.key, f); } catch (e) { console.warn('thumb', e); }
     const k = byId('students', el.dataset.key); if (k) k.photo_path = path; toast(t('Gambar profil disimpan')); render(); }
   catch (e) { toast(friendlyError(e), true); }
 };
