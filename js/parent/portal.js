@@ -535,8 +535,9 @@ Object.assign(ACTIONS, {
 const BANK = () => ({ bank_name: 'Maybank', bank_account: '5142-0866-3231', bank_holder: 'Muhaimin Badminton Academy', ...(S.t.settings?.find(s => s.key === 'academy')?.value || {}) });
 PV.yuran = () => {
   const ks = kids(); if (!ks.length) return head(t('Yuran'), '') + noKids();
-  const invs = myInvoices().filter(i => i.status !== 'void' || creditOf(i) > 0).sort((a, b) => (b.issued_on || '').localeCompare(a.issued_on || '') || b.number.localeCompare(a.number));
-  const open = invs.filter(i => i.status === 'issued'), done = invs.filter(i => i.status !== 'issued');
+  const invs = myInvoices().filter(i => i.status !== 'void' || creditOf(i) > 0).sort((a, b) => (b.issued_on || '').localeCompare(a.issued_on || '') || String(b.number || '').localeCompare(String(a.number || '')));
+  const outstanding = i => i.status === 'issued' && balanceOf(i) > 0.001;
+  const open = invs.filter(outstanding), done = invs.filter(i => !outstanding(i));
   const row = i => {
     const st = invStatus(i), pend = pendingOf(i), cr = creditOf(i), pays = T('payments').filter(p => p.invoice_id === i.id), conf = pays.filter(p => p.status === 'confirmed'), rej = pays.filter(p => p.status === 'rejected').slice(-1)[0];
     return `<li class="list-item" style="flex-wrap:wrap;align-items:flex-start"><div class="li-main" style="min-width:220px"><div class="li-title">${esc(kidName(i.student_id))} · <span class="num">${RM(i.amount)}</span> ${badge(st)}</div>
