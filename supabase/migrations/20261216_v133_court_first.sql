@@ -177,3 +177,80 @@ begin
   if coalesce(trim(p->>'court'), '') <> '' then update public.class_sessions set court = trim(p->>'court'), court_at = now() where id = sid; end if;
   return sid;
 end $$;
+
+-- ===== Jadual tetap vs fleksibel =====
+-- (a) Pelajar tetap batal satu sesi (excused / late_cancel) → tempat kosong → senarai menunggu dinaikkan
+create or replace function public.slot_watch() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+declare sid uuid := coalesce(new.session_id, old.session_id); st text;
+begin
+  select slot_state into st from public.class_sessions where id = sid;
+  if st is distinct from 'open' then return null; end if;
+  if tg_op = 'DELETE' then
+    if old.status in ('booked','present','late') then perform public.slot_promote(sid); end if;
+  elsif tg_op = 'UPDATE' and old.status in ('booked','present','late') and new.status not in ('booked','present','late') then
+    perform public.slot_promote(sid);
+  elsif new.status in ('excused','late_cancel') and (tg_op = 'INSERT' or old.status not in ('excused','late_cancel')) then
+    perform public.slot_promote(sid);
+  end if;
+  if tg_op <> 'DELETE' and new.status = 'booked' then perform public.slot_check_full(sid); end if;
+  return null;
+end $$;
+
+-- (b) Pelajar keluar dari jadual tetap → tempat dalam slot dibuka dinaikkan kepada senarai menunggu
+create or replace function public.trg_enrol_freed() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+declare s uuid;
+begin
+  for s in select id from public.class_sessions where class_id = old.class_id and slot_state = 'open' and status = 'scheduled'
+            and session_date >= (now() at time zone 'Asia/Kuala_Lumpur')::date loop
+    perform public.slot_promote(s);
+  end loop;
+  return null;
+end $$;
+drop trigger if exists trg_enrol_freed on public.class_enrolments;
+create trigger trg_enrol_freed after delete on public.class_enrolments for each row execute function public.trg_enrol_freed();
+
+-- (c) Tukar tetap → fleksibel: slot yang SUDAH dibuka/disahkan dikekalkan sebagai tempahan (tempat anak tidak hilang)
+do $$ declare d text; begin
+  select pg_get_functiondef('public.parent_set_mode(uuid,text,uuid,uuid[])'::regprocedure) into d;
+  if position('tukar ke fleksibel' in d) = 0 then
+    d := replace(d, '    -- fleksibel: buang slot mingguan tetap bagi program ini supaya ibu bapa tempah sendiri',
+'    -- slot yang sudah dibuka / disahkan dikekalkan sebagai tempahan (tukar ke fleksibel); slot akan datang ditempah sendiri
+    insert into public.attendance (session_id, student_id, status, student_package_id, note)
+    select s.id, sp.student_id, ''booked'', sp.id, ''Dari jadual tetap (tukar ke fleksibel)''
+      from public.class_sessions s join public.class_enrolments e on e.class_id = s.class_id and e.student_id = sp.student_id
+      join public.classes k on k.id = s.class_id and k.programme_id = sp.programme_id
+     where s.status = ''scheduled'' and s.slot_state is not null and s.session_date >= (now() at time zone ''Asia/Kuala_Lumpur'')::date
+       and (sp.expires_on is null or s.session_date <= sp.expires_on)
+       and not exists (select 1 from public.attendance a where a.session_id = s.id and a.student_id = sp.student_id);
+    -- fleksibel: buang slot mingguan tetap bagi program ini supaya ibu bapa tempah sendiri');
+    execute d;
+  end if;
+end $$;
+
+-- (d) Jana draf: had slot tidak kurang daripada bilangan pelajar tetap
+do $$ declare d text; begin
+  select pg_get_functiondef('public.admin_slot_generate(date,date,uuid[])'::regprocedure) into d;
+  if position('pelajar tetap' in d) = 0 then
+    d := replace(d, '* (1 + coalesce(array_length(c.extra_coach_ids, 1), 0)));',
+      '* (1 + coalesce(array_length(c.extra_coach_ids, 1), 0)));
+    -- pelajar tetap sentiasa ada tempat
+    v_cap := greatest(v_cap, (select count(*) from public.class_enrolments e join public.students x on x.id = e.student_id where e.class_id = c.id and x.status = ''active'')::int);');
+    execute d;
+  end if;
+end $$;
+
+-- (e) Notifikasi "slot dibuka" tidak dihantar kepada keluarga yang anaknya sudah dalam jadual tetap kelas itu
+do $$ declare d text; begin
+  select pg_get_functiondef('public.admin_slot_set(uuid[],text,boolean)'::regprocedure) into d;
+  if position('ce.class_id = cs.class_id' in d) = 0 then
+    d := replace(d, 'where cs.id = any(opened) and public.slot_age_check(st.id, cs.id) <> ''no''',
+      'where cs.id = any(opened) and public.slot_age_check(st.id, cs.id) <> ''no''
+                and not exists (select 1 from public.class_enrolments ce where ce.class_id = cs.class_id and ce.student_id = st.id)');
+    execute d;
+  end if;
+end $$;
+
+-- v133b: court pada slot draf tidak dimaklumkan kepada ibu bapa (notis keluar bila slot dibuka / disahkan)
+-- (trg_session_court: tambah `if new.slot_state = 'draft' then return new; end if;`)
