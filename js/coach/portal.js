@@ -1,11 +1,11 @@
 import { installCard, installBanner } from '../install.js';
 // Portal Coach: sesi hari ini & minggu ini (termasuk kategori umur yang diberi), tanda kehadiran, pelajar, akaun.
 import { ACTIONS, INPUTS } from '../registry.js';
-import { S, setting, loadCoach, markRead, subscribeNotifications, subscribeTables, setPassword, insert, rpc } from '../data.js';
+import { S, setting, loadCoach, markRead, subscribeNotifications, subscribeTables, setPassword, insert, rpc, refresh } from '../data.js';
 import { uploadMedia, mediaGrid, publicUrl, photoAvatar } from '../media.js';
 import { planCard, planView, openPlanEditor, copyPlan } from '../planner.js';
 import { LANGS_ALL } from '../admin/sessions.js';
-import { $, esc, ic, F, avatar, UI, app, toast, openModal, fmtDate, fmtShort, hm, todayISO, addDays, parseISO, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
+import { $, esc, ic, F, avatar, UI, app, toast, openModal, fmtDate, fmtShort, hm, addDays, parseISO, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
 import { T, byId, venueName, progName, attRate, studentName } from '../admin/helpers.js';
 import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, ensureSession, openSession, langName, trialsOf } from '../admin/sessions.js';
 import { setI18nActive } from '../i18n.js';
@@ -18,6 +18,7 @@ import { coachExtraCards } from './v25.js';
 import { CV26, sopCard, sopGate, assignBanner, checkStrip, sopHtml, ackSopSilent, penaltyCard } from './v26.js';
 import { obNeed, startOnboarding, obActive } from '../onboarding.js';
 import { coachSteps, sopStale } from './onboard.js';
+import { academyDate as todayISO, coachRoute, sessionInfo } from './schedule.js';
 
 const CV = {};
 Object.assign(CV, CV26);
@@ -38,18 +39,21 @@ function renderShell() {
       <div class="side-foot"><div class="avatar lime">${esc((S.profile.full_name || 'C').slice(0, 2).toUpperCase())}</div><div style="min-width:0;flex:1"><div class="who">${esc(S.profile.full_name || S.profile.email)}</div><div class="role">Coach</div></div>
       <button class="icon-btn dark" data-action="logout" title="Log keluar">${ic('logout', 'sm')}</button></div></aside>
     <div class="overlay" data-action="close-nav"></div>
-    <div class="main-col"><header class="topbar"><button class="menu-btn" data-action="open-nav">${ic('menu')}</button>
+    <div class="main-col"><header class="topbar"><button class="menu-btn" data-action="open-nav" aria-label="Buka menu">${ic('menu')}</button>
       <div class="crumb"><div class="crumb-top">Maxxima Badminton Academy</div><div class="crumb-title" id="crumbTitle"></div></div>
       ${S.mode === 'demo' ? '<span class="demo-pill">DEMO</span>' : ''}<button class="icon-btn" data-action="c-notif" id="bellBtn" aria-label="Notifikasi"></button></header>
       <main id="view"></main></div></div>
   <nav class="bottomnav" id="bottomnav"></nav>`;
 }
-const parse = () => { const id = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0]; return CV[id] ? id : 'hari'; };
+const parse = () => coachRoute(location.hash, CV);
 function render() {
   if (!$('#view')) return;
   if (UI.cob) { $('#view').innerHTML = onboard(); $('#crumbTitle').textContent = 'Selamat datang'; $('#nav').innerHTML = ''; $('#bottomnav').innerHTML = ''; $('#bellBtn').innerHTML = ic('bell') + (unread().length ? '<span class="dot"></span>' : ''); return; }
   const id = parse(), sy = window.scrollY;
-  try { $('#view').innerHTML = CV[id](); } catch (e) { console.error(e); $('#view').innerHTML = `<div class="card card-pad"><b>Ralat memaparkan halaman.</b><p class="muted">${esc(e.message)}</p></div>`; }
+  try {
+    const unlinked = !meStaff() && ['hari', 'minggu', 'pelajar'].includes(id);
+    $('#view').innerHTML = unlinked ? '<div class="card card-pad" role="status"><b>Akaun belum dipautkan kepada rekod coach.</b><p class="muted">Hubungi admin Maxxima untuk memautkan rekod coach dan jadual anda.</p></div>' : CV[id]();
+  } catch (e) { console.error(e); $('#view').innerHTML = `<div class="card card-pad"><b>Ralat memaparkan halaman.</b><p class="muted">${esc(e.message)}</p></div>`; }
   const item = NAV.find(n => n[0] === id) || [id, id === 'kursus' ? 'Kursus' : id === 'sop' ? 'SOP Sesi' : 'Berita & acara', 'msg'];
   $('#crumbTitle').textContent = item[1]; document.title = `${item[1]} — Maxxima Coach`;
   $('#nav').innerHTML = `<div class="nav-group">${NAV.map(([k, l, i]) => `<a href="#${k}" class="nav-link ${k === id ? 'active' : ''}">${ic(i)}<span>${l}</span></a>`).join('')}</div>`;
@@ -63,9 +67,9 @@ export async function enterCoach() {
   renderShell(); app.render = render; app.relang = () => { renderShell(); render(); };
   $('#view').innerHTML = `<div class="boot">Memuatkan jadual anda…</div>`;
   try { await loadCoach(); } catch (e) { console.error(e); $('#view').innerHTML = loadErrorBox(e); return; }
-  const need = obNeed('coach', sopStale());   // v128: onboarding wajib (gantikan langkah lama UI.cob)
+  const need = meStaff() && obNeed('coach', sopStale());   // Wait for staff linkage before staff-only onboarding RPCs.
   subscribeNotifications(n => { if (n?.title) toast('🔔 ' + n.title); liveRender(render); });
-  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'booking_requests', 'lesson_plans'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); });
+  subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'classes', 'class_enrolments', 'session_groups', 'students', 'staff', 'settings', 'venues', 'programmes', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'lesson_plans'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); }, { snapshot: true });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   render();
   if (need) startOnboarding({ role: 'coach', steps: coachSteps(), mode: need, onFinish: async () => {
@@ -110,7 +114,7 @@ const card = ({ s, c, date }, showDate) => {
 
 /* ---------- Bantuan paparan v69 ---------- */
 const kindOf = c => isPersonal(c) ? 'personal' : /trial|percubaan/i.test(progName(c.programme_id) + ' ' + (c.title || '')) ? 'trial' : 'group';
-const startAt = x => new Date(`${x.date}T${sTime(x.s, x.c)[0]}:00`), endAt = x => new Date(`${x.date}T${sTime(x.s, x.c)[1]}:00`);
+const startAt = x => new Date(sessionInfo(x.s, x.c, x.date).startAt), endAt = x => new Date(sessionInfo(x.s, x.c, x.date).endAt);
 const trN = (s, c, date) => { const n = (s || date) && !isPersonal(c) && s?.status !== 'cancelled' ? trialsOf(s || { session_date: date }, c).length : 0; return n ? ` · <b style="color:var(--warn)">+${n} trial</b>` : ''; };
 const isDone = x => { if (!x.s) return false; if (x.s.status === 'held') return true; const n = rosterOf(x.s, x.c).length; return n > 0 && T('attendance').filter(a => a.session_id === x.s.id && a.status !== 'booked').length >= n; };
 const rel = ms => { const m = Math.round(ms / 60000); if (m < 60) return `${m} minit`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} jam ${r} minit` : `${h} jam`; };
@@ -211,14 +215,14 @@ Object.assign(ACTIONS, {
     else if (UI.cview === 'month') { const [y, m] = sel.split('-').map(Number), d = new Date(y, m - 1 + k, 1); UI.cday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
     else UI.cday = addDays(sel, 7 * k);
     render(); },
-  'cw-go': d => { UI.cday = d; UI.cview = 'week'; location.hash = '#minggu'; },
+  'cw-go': d => { UI.cday = d; UI.cview = 'week'; if (parse() === 'minggu') render(); else location.hash = '#minggu'; },
 });
 /* leret jalur minggu (kiri/kanan) */
 let swX = null;
 document.addEventListener('touchstart', e => { if (e.target.closest?.('[data-swipe]')) swX = e.touches[0].clientX; }, { passive: true });
 document.addEventListener('touchend', e => { if (swX == null) return; const dx = e.changedTouches[0].clientX - swX; swX = null; if (Math.abs(dx) > 50) ACTIONS['cw-nav'](dx < 0 ? 1 : -1); }, { passive: true });
 /* kiraan detik kad "Sesi seterusnya" — kemas kini setiap 30 saat tanpa render semula */
-setInterval(() => { document.querySelectorAll('[data-cd]').forEach(el => { const [d, a, b] = el.dataset.cd.split('|'), now = Date.now(), A = new Date(`${d}T${a}:00`).getTime(), B = new Date(`${d}T${b}:00`).getTime();
+setInterval(() => { document.querySelectorAll('[data-cd]').forEach(el => { const [d, a, b] = el.dataset.cd.split('|'), now = Date.now(), {startAt: A, endAt: B} = sessionInfo(null, {start_time: a, end_time: b}, d);
   if (d !== todayISO()) return; el.innerHTML = now >= A && now < B ? `<b style="color:var(--ok)">● Sedang berlangsung</b> · tamat dalam ${rel(B - now)}` : now < A ? `Mula dalam <b>${rel(A - now)}</b>` : 'Selesai'; }); }, 30000);
 CV.pelajar = () => {
   const today = todayISO(), ids = new Set(); mine(addDays(today, -60), addDays(today, 14)).forEach(({ s, c }) => rosterOf(s, c).forEach(x => ids.add(x.id)));
@@ -277,7 +281,16 @@ Object.assign(ACTIONS, {
   'c-open': async key => {
     if (!key.includes('|')) return openSession(key);
     const [cid, d] = key.split('|');
-    try { const s = await ensureSession(cid, d); openSession(s.id); render(); }
+    try {
+      const cached = T('class_sessions').find(x => x.class_id === cid && x.session_date === d);
+      let sid = cached?.id;
+      if (!sid && S.mode === 'supabase') {
+        sid = await rpc('coach_ensure_session', { p_class: cid, p_date: d });
+        await refresh(['class_sessions', 'session_groups', 'attendance']);
+      } else if (!sid) sid = (await ensureSession(cid, d)).id;
+      if (!sid || !byId('class_sessions', sid)) throw new Error('Sesi tidak tersedia');
+      openSession(sid); render();
+    }
     catch (e) { toast('Sesi belum dijana oleh admin — hubungi admin.', true); }
   },
   'c-pw': () => openModal({ title: 'Tukar Kata Laluan', submit: 'Simpan', body: `<div class="form-grid">${F('Kata laluan baharu (min. 8 aksara)', 'p1', { type: 'password', req: true, full: true })}${F('Ulang kata laluan', 'p2', { type: 'password', req: true, full: true })}</div>`,

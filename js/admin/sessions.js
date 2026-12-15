@@ -176,9 +176,9 @@ export function openSession(sid) {
     const a = T('attendance').find(x => x.session_id === s.id && x.student_id === st.id);
     return `<li class="list-item" style="padding:8px 4px;flex-wrap:wrap">${photoAvatar(st.full_name, st.photo_path, { priv: true })}<div class="li-main"><div class="li-title">${esc(st.full_name)} ${a?.status === 'booked' ? '<span class="badge b-info">ditempah</span>' : ''}${st.birth_date ? ` <span class="muted" style="font-size:11.5px">${ageOn(st.birth_date, s.session_date)} thn</span>` : ''}</div>${st.medical_notes ? `<div class="li-sub" style="color:var(--bad)">⚕ ${esc(st.medical_notes)}</div>` : ''}${pkgLine(st.id, a)}</div>
       ${personal && !isCoach() ? `<input class="date-input" style="width:70px" type="number" step="0.25" min="0" title="Jam" placeholder="${sHours(s, c)}" value="${a?.hours ?? ''}" data-on-change="sp-hours" data-key="${s.id}|${st.id}">` : ''}
-      ${multi ? `<select class="att-select" title="Pindah ke kumpulan lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}">${[...new Set([...sessCats(s, c), ...(sessCats(s, c) === (c.categories || []) ? ageGroups().map(g => g.code) : [])])].map(k => { const g = gs.find(x => x.category === k); return `<option value="${esc(k)}" ${catFor(st, s, c) === k ? 'selected' : ''}>${esc(k)}${g?.coach_id && g.coach_id !== sc ? ' · ' + esc(staffName(g.coach_id).split(' ')[0]) : ''}</option>`; }).join('')}</select>` : ''}
-      ${coMode ? `<select class="att-select" title="Pindah ke coach lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}"><option value="">— Pilih coach —</option>${coG.map(g => `<option value="${esc(g.category)}" ${coOf(st) === g.category ? 'selected' : ''}>${esc(staffName(g.coach_id))}</option>`).join('')}</select>` : ''}
-      <select class="att-select ${a ? 'a-' + a.status : ''}" data-on-change="sp-att" data-key="${s.id}|${st.id}"><option value="">${a?.status === 'booked' ? 'ditempah — belum direkod' : '— belum direkod —'}</option>${ATT_OPTS.map(o => `<option value="${o}" ${a?.status === o ? 'selected' : ''}>${LABEL[o]}</option>`).join('')}</select>${isCoach() ? '' : `<button type="button" class="sp-x" data-action="sp-rm" data-id="${s.id}|${st.id}" title="Keluarkan ${esc(st.full_name)} dari sesi">✕</button>`}</li>`;
+      ${multi && !isCoach() && s.status !== 'cancelled' ? `<select class="att-select" title="Pindah ke kumpulan lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}">${[...new Set([...sessCats(s, c), ...(sessCats(s, c) === (c.categories || []) ? ageGroups().map(g => g.code) : [])])].map(k => { const g = gs.find(x => x.category === k); return `<option value="${esc(k)}" ${catFor(st, s, c) === k ? 'selected' : ''}>${esc(k)}${g?.coach_id && g.coach_id !== sc ? ' · ' + esc(staffName(g.coach_id).split(' ')[0]) : ''}</option>`; }).join('')}</select>` : ''}
+      ${coMode && !isCoach() && s.status !== 'cancelled' ? `<select class="att-select" title="Pindah ke coach lain" data-on-change="sp-cat" data-key="${s.id}|${st.id}"><option value="">— Pilih coach —</option>${coG.map(g => `<option value="${esc(g.category)}" ${coOf(st) === g.category ? 'selected' : ''}>${esc(staffName(g.coach_id))}</option>`).join('')}</select>` : ''}
+      <select class="att-select ${a ? 'a-' + a.status : ''}" ${s.status === 'cancelled' ? 'disabled' : ''} data-on-change="sp-att" data-key="${s.id}|${st.id}"><option value="">${a?.status === 'booked' ? 'ditempah — belum direkod' : '— belum direkod —'}</option>${ATT_OPTS.map(o => `<option value="${o}" ${a?.status === o ? 'selected' : ''}>${LABEL[o]}</option>`).join('')}</select>${isCoach() ? '' : `<button type="button" class="sp-x" data-action="sp-rm" data-id="${s.id}|${st.id}" title="Keluarkan ${esc(st.full_name)} dari sesi">✕</button>`}</li>`;
   };
   // Satu kumpulan sahaja → ikut coach & court sesi (tiada isian berulang). Beberapa kumpulan → boleh asingkan, kosong = ikut sesi.
   const oneGroup = cats.size <= 1;
@@ -208,7 +208,7 @@ export function openSession(sid) {
     ${planBox(s, c)}
     <label class="f" style="margin-top:12px">Pelan / nota sesi<textarea data-on-change="sp-plan" data-key="${s.id}" placeholder="Fokus latihan hari ini…">${esc(s.lesson_plan || '')}</textarea></label>
     <div class="actions" style="margin-top:14px;flex-wrap:wrap">
-      ${s.status !== 'cancelled' ? `<button type="button" class="btn sm" data-action="sp-all" data-id="${s.id}">Semua hadir</button>` : ''}
+      ${s.status !== 'cancelled' && (!isCoach() || !tabs.length) ? `<button type="button" class="btn sm" data-action="sp-all" data-id="${s.id}">Semua hadir</button>` : ''}
       ${s.status === 'scheduled' ? `<button type="button" class="btn sm" data-action="sp-held" data-id="${s.id}">Tandakan selesai</button>` : ''}
       ${isCoach() ? '' : s.status !== 'cancelled' ? `<button type="button" class="btn sm" data-action="sess-cancel" data-id="${s.id}">Batal sesi</button>` : `<button type="button" class="btn sm" data-action="sess-reopen" data-id="${s.id}">Buka semula</button>`}
       ${isCoach() || !personal ? '' : `<button type="button" class="btn sm danger-o" data-action="sp-del" data-id="${s.id}">${ic('trash', 'sm')} Padam sesi</button>`}
@@ -288,7 +288,9 @@ async function setGroup(sid, cat, patch) {
   const g = T('session_groups').find(x => x.session_id === sid && x.category === cat);
   if (g) await update('session_groups', g.id, patch); else await insert('session_groups', { session_id: sid, category: cat, ...patch });
 }
+const isMutableSession = sid => { const s = byId('class_sessions', sid); return s && s.status !== 'cancelled'; };
 async function setAtt(sid, stid, patch) {
+  if (!isMutableSession(sid)) throw new Error('Sesi dibatalkan atau tidak lagi tersedia.');
   const rec = T('attendance').find(a => a.session_id === sid && a.student_id === stid);
   if (rec) return update('attendance', rec.id, patch);
   return insert('attendance', { session_id: sid, student_id: stid, status: 'booked', ...patch });
@@ -297,12 +299,13 @@ async function setAtt(sid, stid, patch) {
 Object.assign(INPUTS, {
   'sp-att': async (v, el) => {
     const [sid, stid] = keyOf(el), rec = T('attendance').find(a => a.session_id === sid && a.student_id === stid);
+    if (!isMutableSession(sid)) return reopen();
     if (!v) { if (rec && rec.status !== 'booked') await update('attendance', rec.id, { status: 'booked', marked_by: markedBy() }); }
     else await setAtt(sid, stid, { status: v, marked_by: markedBy() });
     reopen();
   },
   'sp-hours': async (v, el) => { const [sid, stid] = keyOf(el); await setAtt(sid, stid, { hours: v === '' ? null : Number(v) }); reopen(); },
-  'sp-cat': async (v, el) => { const [sid, stid] = keyOf(el); await setAtt(sid, stid, { category: v }); reopen(); },
+  'sp-cat': async (v, el) => { if (isCoach()) return; const [sid, stid] = keyOf(el); await setAtt(sid, stid, { category: v }); reopen(); },
   // Tukar coach / court sesi → kumpulan yang ikut nilai lama (atau kosong) turut dikemas kini, supaya tiada isian berulang.
   'sp-coach': async (v, el) => { const sid = keyOf(el)[0], s = byId('class_sessions', sid), old = sCoach(s, byId('classes', s.class_id));
     await update('class_sessions', sid, { coach_id: val(v) });
@@ -335,7 +338,10 @@ Object.assign(ACTIONS, {
     toast(`${todo.length} pelajar diagih`); reopen();
   },
   'sp-all': async key => {
-    const [sid, grp] = key.split('|'), s = byId('class_sessions', sid), c = byId('classes', s.class_id);
+    const [sid, grp] = key.split('|'), s = byId('class_sessions', sid);
+    if (!isMutableSession(sid)) return;
+    const c = byId('classes', s.class_id);
+    if (!c || (isCoach() && grp === undefined && ((c.categories || []).length || groupsOf(sid).length))) return;
     const inGrp = st => { if (grp === undefined) return true; const multi = (c.categories || []).length > 0 || groupsOf(sid).some(g => !isCoGroup(g)); if (multi) return catFor(st, s, c) === grp; const k = T('attendance').find(x => x.session_id === sid && x.student_id === st.id)?.category || ''; return grp ? k === grp : !groupsOf(sid).some(g => isCoGroup(g) && g.category === k); };
     for (const st of rosterOf(s, c).filter(inGrp)) { const a = T('attendance').find(x => x.session_id === sid && x.student_id === st.id); if (!a || a.status === 'booked') await setAtt(sid, st.id, { status: 'present', marked_by: markedBy() }); }
     toast('Semua ditandakan hadir'); reopen();
@@ -384,7 +390,7 @@ Object.assign(ACTIONS, {
     toast(st === 'done' ? 'Trial: hadir' : st === 'no_show' ? 'Trial: tidak hadir' : 'Trial: belum direkod'); reopen();
   },
   'sp-trial-res': id => ACTIONS['trial-result']?.(id),
-  'sp-held': async sid => { await update('class_sessions', sid, { status: 'held' }); toast('Sesi ditandakan selesai'); reopen(); },
+  'sp-held': async sid => { if (!isMutableSession(sid)) return; await update('class_sessions', sid, { status: 'held' }); toast('Sesi ditandakan selesai'); reopen(); },
   'sp-rm': key => {
     const [sid, stid] = key.split('|'), s = byId('class_sessions', sid), c = byId('classes', s.class_id), st = byId('students', stid);
     const a = T('attendance').find(x => x.session_id === sid && x.student_id === stid), enr = enrolledIn(c.id).find(e => e.student_id === stid);

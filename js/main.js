@@ -1,4 +1,5 @@
 // Titik masuk: log masuk, penghalaan peranan, shell Portal Admin, router.
+import { CONFIG } from './config.js';
 import { S, init, loadAll, signIn, signOut, resetPassword, setPassword, demoLogin, expirePackages, markRead, subscribeNotifications, subscribeTables, ensurePush, rpc } from './data.js';
 import { APP_VERSION, $, $$, esc, ic, ICONS, toast, app, UI, openModal, closeModal, run, friendlyError, liveRender , loadErrorBox, bindModalBackdrop } from './ui.js';
 import { VIEWS, ACTIONS, INPUTS } from './registry.js';
@@ -22,11 +23,13 @@ function authCard(inner, sw = false) {
     ${inner}</div></div>`;
 }
 
+const previewRole = () => ({ parent: 'Ibu Bapa / Pelajar', coach: 'Coach' })[new URLSearchParams(location.search).get('portal')];
 function showLogin(msg = '') {
   const demo = S.mode === 'demo';
   setI18nActive(true); app.relang = () => showLogin($('#authErr')?.textContent || '');
   authCard(`
-    <h1>${t('Log Masuk')}</h1>
+    <h1>${CONFIG.PREVIEW_READ_ONLY ? 'Pratonton Portal ' + (previewRole() || 'Maxxima') : t('Log Masuk')}</h1>
+    ${CONFIG.PREVIEW_READ_ONLY ? '<p class="hint">Baca sahaja. Guna akaun portal sedia ada. Pratonton tidak menyimpan kehadiran, tempahan atau bayaran.</p>' : ''}
     <p class="muted" style="margin-bottom:18px">${demo ? t('Mod demo: pilih peranan untuk pratonton.') : t('Masuk dengan e-mel dan kata laluan anda.')}</p>
     ${demo ? `<div class="demo-note">Mod demo — data rekaan, tidak disimpan. Sambungkan Supabase dalam <code>js/config.js</code> untuk data sebenar.</div>
       <div class="stack">
@@ -40,10 +43,10 @@ function showLogin(msg = '') {
       <label class="f">${t('Kata laluan')}<input name="password" type="password" autocomplete="current-password" required></label>
       <div class="auth-err" id="authErr">${esc(msg)}</div>
       <button class="btn primary" style="height:44px" type="submit">${t('Log Masuk')}</button>
-      <button class="btn ghost" type="button" data-action="forgot">${t('Lupa kata laluan?')}</button>
+      ${CONFIG.PREVIEW_READ_ONLY ? '' : `<button class="btn ghost" type="button" data-action="forgot">${t('Lupa kata laluan?')}</button>`}
     </form>
-    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:center"><div class="muted" style="font-size:13px;margin-bottom:8px">${t('Ibu bapa pelajar Maxxima tetapi belum ada akaun?')}</div>
-      <button class="btn" type="button" style="width:100%" data-action="signup">${t('Daftar akaun ibu bapa')}</button></div>`}`, true);
+    ${CONFIG.PREVIEW_READ_ONLY ? '' : `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:center"><div class="muted" style="font-size:13px;margin-bottom:8px">${t('Ibu bapa pelajar Maxxima tetapi belum ada akaun?')}</div>
+      <button class="btn" type="button" style="width:100%" data-action="signup">${t('Daftar akaun ibu bapa')}</button></div>`}`}`, true);
   $('#loginForm')?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target; if (!f.reportValidity()) return;
@@ -100,12 +103,13 @@ function startHeartbeat() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beat(); });
 }
 async function enter() {
-  setTimeout(() => ensurePush(), 4000);   // langgan push jika notifikasi sudah dibenarkan
-  startHeartbeat();
+  if (!CONFIG.PREVIEW_READ_ONLY) { setTimeout(() => ensurePush(), 4000); startHeartbeat(); }
   const p = S.profile;
   if (!p) return showMessage('Profil tidak dijumpai', 'Akaun anda sudah wujud tetapi belum mempunyai profil. Hubungi admin akademi.');
+  if (CONFIG.PREVIEW_READ_ONLY && !['parent', 'coach'].includes(p.role)) return showMessage('Pratonton Portal', 'Guna akaun ibu bapa atau coach yang aktif. Portal Admin tidak dibuka di alamat pratonton ini.');
   if (!p.active) return showMessage('Akaun dinyahaktifkan', 'Sila hubungi admin akademi.');
   if (p.lang) setLang(p.lang);   // bahasa diingat pada akaun, bukan hanya peranti
+  if (CONFIG.PREVIEW_READ_ONLY && !$('#previewNotice')) { const notice = document.createElement('div'); notice.id = 'previewNotice'; notice.className = 'preview-banner'; notice.textContent = 'Pratonton baca sahaja · Rekod Maxxima tidak diubah'; root().before(notice); }
   if (p.role === 'parent') { const pp = await import('./parent/portal.js'); return pp.enterParent(); }
   if (p.role === 'coach') { const cp = await import('./coach/portal.js'); return cp.enterCoach(); }
   if (p.role !== 'admin' && p.role !== 'official') return showPortalSoon(p.role);
@@ -272,15 +276,15 @@ async function boot() {
   bindGlobalEvents();
   try { await init(); }
   catch (e) { console.error(e); return authCard(`<h1>Tidak dapat bermula</h1><p class="muted">${esc(friendlyError(e))}</p>`); }
-  if (S.mode === 'supabase' && S.session && S.needsPassword) return showSetPassword();
+  if (!CONFIG.PREVIEW_READ_ONLY && S.mode === 'supabase' && S.session && S.needsPassword) return showSetPassword();
   if (!(S.session || S.profile)) return showLogin();
   await enter();
 }
 boot();
 
 /* PWA: pasang sebagai app (Android/desktop) + kerja luar talian asas */
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
-startUpdateCheck();
+if (!CONFIG.PREVIEW_READ_ONLY && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+if (!CONFIG.PREVIEW_READ_ONLY) startUpdateCheck();
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installPrompt = e; app.render?.(); });
 ACTIONS['pwa-install'] = async () => { const p = window.__installPrompt; if (!p) return toast('Gunakan menu pelayar: "Tambah ke skrin utama" / "Install app".'); p.prompt(); await p.userChoice.catch(() => {}); window.__installPrompt = null; app.render?.(); };
 ACTIONS['notif-perm'] = async () => { try { const r = await Notification.requestPermission(); if (r === 'granted') ensurePush(); toast(r === 'granted' ? 'Notifikasi dihidupkan ✓' : 'Notifikasi tidak dibenarkan oleh pelayar', r !== 'granted'); app.render?.(); } catch (e) { toast(e.message, true); } };

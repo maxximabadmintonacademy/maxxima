@@ -1,6 +1,7 @@
 // Lapisan data: Supabase (sebenar) atau memori (demo). Selebihnya aplikasi
 // hanya memanggil fungsi di sini, jadi tidak tahu mod mana yang sedang jalan.
 import { CONFIG } from './config.js';
+import { previewFetch } from './portal-preview.js';
 import { todayISO, addDays } from './ui.js';
 import { createEngine } from './engine.js';
 
@@ -36,10 +37,12 @@ export async function init() {
     S.mode = 'supabase';
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
     S.client = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+      ...(CONFIG.PREVIEW_READ_ONLY ? { global: { fetch: previewFetch(CONFIG.SUPABASE_URL) } } : {}),
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
-    const { data } = await S.client.auth.getSession();
-    S.session = data.session;
+    const { data, error } = await S.client.auth.getSession();
+    if (error && !['AuthSessionMissingError', 'refresh_token_not_found', 'refresh_token_already_used'].includes(error.code || error.name)) throw error;
+    S.session = data?.session || null;
     if (S.session) await loadProfile();
     // Minta storan kekal supaya sesi log masuk tidak dibuang oleh telefon (app skrin utama kekal log masuk)
     try { if (S.session && navigator.storage?.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()); } catch { /* abaikan */ }
@@ -74,7 +77,7 @@ export async function signIn(email, password) {
   S.session = data.session; await loadProfile();
 }
 export async function signOut() {
-  if (S.mode === 'supabase') { await dropPush(); await S.client.auth.signOut(); }
+  if (S.mode === 'supabase') { if (!CONFIG.PREVIEW_READ_ONLY) await dropPush(); const { error } = await S.client.auth.signOut({ scope: 'local' }); if (error) throw error; }
   else { S.profile = null; location.reload(); }
 }
 export async function resetPassword(email) {
@@ -271,7 +274,10 @@ export async function refresh(names) {
   if (S.mode !== 'supabase') return;
   const since = addDays(todayISO(), -WINDOW_DAYS);
   const ns = [...new Set(names)];
-  await Promise.all(ns.map(async n => { S.t[n] = await fetchAll(n, since); }));
+  const userId = S.session?.user.id;
+  const rows = await Promise.all(ns.map(async n => [n, await fetchAll(n, since)]));
+  if (!userId || userId !== S.session?.user.id) return;
+  for (const [name, data] of rows) S.t[name] = data;
   // jadual bertingkap dimuat semula hanya 90 hari: rekod lama yang dimuat sebelum ini hilang — muat semula bila perlu
   if (ns.some(n => WINDOWED.has(n))) { histLoaded.clear(); loadedRanges.length = 0; }
 }
@@ -356,30 +362,61 @@ export function subscribeNotifications(onNew) {
 /* ---- Kemas kini langsung (Supabase Realtime): perubahan jadual terus masuk ke cache tanpa muat semula ----
    onChange(tables) dipanggil (debounce) selepas perubahan. Bila app kembali dibuka selepas lama di latar belakang,
    jadual dimuat semula (sambungan realtime telefon biasanya terputus semasa tidur). */
-export function subscribeTables(tables, onChange) {
-  if (S.mode !== 'supabase' || S.syncChannel) return;
-  const pend = new Set(); let tm = null;
-  const flush = () => { tm = null; const list = [...pend]; pend.clear(); try { onChange?.(list); } catch (e) { console.warn(e); } };
-  const bump = t => { pend.add(t); clearTimeout(tm); tm = setTimeout(flush, 350); };
+export function subscribeTables(tables, onChange, { snapshot = false, pollOnly = [] } = {}) {
+  if (S.mode !== 'supabase' || S.syncChannel || !S.session) return;
+  const pending = new Set();
+  const onlyPoll = new Set(pollOnly);
+  let timer, running = false, hiddenAt = 0;
+  const queue = names => {
+    for (const t of names) pending.add(t);
+    clearTimeout(timer);
+    timer = setTimeout(flush, 350);
+  };
+  const flush = async () => {
+    if (running || !pending.size || !S.session) return;
+    running = true;
+    const changed = [...pending];
+    pending.clear();
+    try {
+      if (snapshot) {
+        // Re-read under the current user's RLS, rather than growing rows from realtime.
+        // On a reassignment a previously visible row may no longer be returned.
+        const coupled = ['attendance', 'classes', 'class_enrolments', 'class_sessions', 'session_groups', 'session_assignments', 'student_packages', 'invoices', 'invoice_items', 'payments', 'credit_notes', 'gateway_bills', 'booking_requests', 'coach_checkins', 'students'];
+        if (changed.some(t => coupled.includes(t))) {
+          for (const t of coupled) if (tables.includes(t) && !changed.includes(t)) changed.push(t);
+        }
+        await refresh(changed);
+      }
+      onChange?.(changed);
+    } catch (e) { console.warn('resync', e); }
+    finally { running = false; if (pending.size) queue([]); }
+  };
   let ch = S.client.channel('sync-' + S.session.user.id);
-  for (const t of tables) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
-    const arr = S.t[t] ||= [];
-    if (p.eventType === 'DELETE') { const id = p.old?.id; const i = arr.findIndex(r => r.id === id); if (i >= 0) arr.splice(i, 1); }
-    else if (p.new?.id) { const i = arr.findIndex(r => r.id === p.new.id); if (i >= 0) arr[i] = { ...arr[i], ...p.new }; else arr.unshift(p.new); }
-    bump(t);
+  for (const t of tables) if (!onlyPoll.has(t)) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
+    if (!snapshot) {
+      const arr = S.t[t] ||= [];
+      if (p.eventType === 'DELETE') { const id = p.old?.id; const i = arr.findIndex(r => r.id === id); if (i >= 0) arr.splice(i, 1); }
+      else if (p.new?.id) { const i = arr.findIndex(r => r.id === p.new.id); if (i >= 0) arr[i] = { ...arr[i], ...p.new }; else arr.unshift(p.new); }
+    }
+    queue([t]);
   });
-  S.syncChannel = ch.subscribe();
-  // Sandaran: muat semula jadual bila notifikasi baharu tiba, dan setiap 2 minit semasa app dibuka
-  const resync = async () => { try { await refresh(tables.filter(t => S.t[t])); onChange?.(tables); } catch (e) { console.warn('resync', e); } };
+  let subscribed = false;
+  S.syncChannel = ch.subscribe(status => {
+    if (status === 'SUBSCRIBED') { if (subscribed) S.liveResync?.(); subscribed = true; }
+  });
+  const resync = async () => {
+    const visible = [...tables, 'notifications'].filter(t => S.t[t]);
+    if (snapshot) queue(visible);
+    else try { await refresh(visible); onChange?.(tables); } catch (e) { console.warn('refresh', e); }
+  };
   S.liveResync = resync;
   setInterval(() => { if (!document.hidden) resync(); }, 120000);
-  let hiddenAt = 0;
-  document.addEventListener('visibilitychange', async () => {
+  document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && Date.now() - hiddenAt > 45000) {
-      try { await refresh([...tables, 'notifications'].filter(t => S.t[t])); onChange?.(tables); } catch (e) { console.warn('refresh', e); }
-    }
+    if (hiddenAt && Date.now() - hiddenAt > 10000) resync();
+    hiddenAt = 0;
   });
+  window.addEventListener('online', resync);
 }
 /* Notifikasi telefon (semasa app dibuka / di latar belakang tab) */
 export function browserNotify(n) {

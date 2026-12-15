@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { academyDate, coachRoute, sessionInfo } from '../js/coach/schedule.js';
+
+const weekly = { venue_id: 'goteam', start_time: '09:00:00', end_time: '11:00:00' };
+const override = { venue_id: 'forum', start_time: '16:00:00', end_time: '18:00:00', session_date: '2026-12-20' };
+const effective = sessionInfo(override, weekly, '2026-12-19');
+assert.equal(effective.venueId, 'forum');
+assert.equal(effective.day, '2026-12-20');
+assert.equal(effective.start, '16:00');
+assert.equal(effective.end, '18:00');
+assert.equal(effective.startAt, Date.parse('2026-12-20T08:00:00Z'));
+assert.equal(effective.endAt, Date.parse('2026-12-20T10:00:00Z'));
+assert.equal(sessionInfo(null, weekly, '2026-12-19').venueId, 'goteam');
+assert.equal(sessionInfo({ venue_id: null }, weekly, '2026-12-19').start, '09:00');
+assert.ok(Number.isNaN(sessionInfo(null, {}, '2026-12-19').startAt));
+assert.equal(academyDate(new Date('2026-12-19T16:00:00Z')), '2026-12-20');
+assert.equal(academyDate(new Date('2026-12-19T15:59:59Z')), '2026-12-19');
+const views = { hari() {}, minggu() {} };
+assert.equal(coachRoute('#/minggu/details', views), 'minggu');
+assert.equal(coachRoute('#%E0%A4%A', views), 'hari');
+assert.equal(coachRoute('#__proto__', views), 'hari');
+assert.equal(coachRoute('#billing', views), 'hari');
+console.log('Coach schedule, Malaysia-time, and route regression checks passed.');

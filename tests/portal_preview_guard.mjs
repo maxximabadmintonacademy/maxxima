@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { previewFetch } from '../js/portal-preview.js';
+const base = 'https://test.invalid';
+const sent = [];
+const f = previewFetch(base, async (input, options) => { sent.push([new URL(input.url || input).pathname, options.method || input.method || 'GET']); return new Response('[]'); });
+for (const path of ['/rest/v1/class_sessions', '/rest/v1/attendance', '/rest/v1/student_packages', '/rest/v1/invoices', '/rest/v1/payments', '/rest/v1/booking_requests', '/rest/v1/session_assignments']) assert.equal((await f(base + path)).status, 200);
+for (const path of ['/auth/v1/token', '/auth/v1/logout', '/rest/v1/rpc/parent_open_sessions']) assert.equal((await f(base + path, { method: 'POST' })).status, 200);
+for (const method of ['POST','PUT','PATCH','DELETE']) assert.equal((await f(new Request(base+'/rest/v1/attendance',{method}))).status,403);
+for (const path of ['/auth/v1/signup','/auth/v1/recover','/rest/v1/rpc/coach_checkin','/rest/v1/rpc/book_session','/rest/v1/rpc/touch_me','/storage/v1/object/receipt']) assert.equal((await f(base+path,{method:'POST'})).status,403);
+assert.equal((await f('https://other.invalid/rest/v1/invoices')).status,403);
+assert.equal(sent.length,10);
+console.log('Preview transport: 10 scoped reads/auth calls permitted; 11 mutations or foreign endpoints blocked.');

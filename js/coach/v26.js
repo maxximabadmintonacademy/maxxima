@@ -2,9 +2,10 @@
 // tugasan sesi baharu (terima / tolak dalam 1 jam).
 import { ACTIONS } from '../registry.js';
 import { S, rpc } from '../data.js';
-import { esc, app, toast, openModal, todayISO, hm } from '../ui.js';
+import { esc, app, toast, openModal, hm } from '../ui.js';
 import { T, byId } from '../admin/helpers.js';
 import { uploadMedia } from '../media.js';
+import { academyDate as todayISO, sessionInfo } from './schedule.js';
 
 const me = () => T('staff').find(s => s.profile_id === S.profile.id) || (S.mode === 'demo' ? (T('staff').find(s => /alvi/i.test(s.full_name)) || T('staff')[0]) : null);
 export const sop = () => (S.t.settings || []).find(x => x.key === 'coach_sop')?.value || DEFAULT_SOP;
@@ -65,7 +66,7 @@ ACTIONS['c-asg-no'] = id => openModal({ title: 'Tolak tugasan', submit: 'Hantar'
   onSubmit: d => { if (!(d.r || '').trim()) throw new Error('Nyatakan sebab.'); return respond(id, false, d.r); } });
 
 /* ---------- CHECK IN / CHECK OUT ---------- */
-const fmtT = iso => new Date(iso).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit' });
+const fmtT = iso => new Date(iso).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' });
 const ckOpen = () => Number((T('settings').find(x => x.key === 'checkin')?.value || {}).open_min) || 20;   // check in dibuka N minit sebelum sesi
 const myChecks = sid => T('coach_checkins').filter(k => k.session_id === sid && k.staff_id === me()?.id);
 /** Jalur check-in di bawah kad sesi (hari ini sahaja). */
@@ -77,26 +78,35 @@ export function checkStrip({ s, c, date }) {
   if (date !== todayISO()) return `<div class="ck-strip quiet"><span></span>${coverBtn}</div>`;
   const ins = s ? myChecks(s.id).find(k => k.kind === 'in') : null, out = s ? myChecks(s.id).find(k => k.kind === 'out') : null, id = s ? s.id : `${c.id}|${date}`;
   const ckBy = (() => { const t0 = String(s?.start_time || c.start_time || '00:00').slice(0, 5).split(':').map(Number), m0 = t0[0] * 60 + t0[1] - 10; return `${String(Math.floor(m0 / 60)).padStart(2, '0')}:${String(m0 % 60).padStart(2, '0')}`; })();
-  if (!ins) return `<div class="ck-strip"><span>📍 Check in <b>di dalam court & berkasut</b> sebelum <b>${ckBy}</b> (dibuka ${ckOpen()} min sebelum sesi)</span><span class="ck-btns">${coverBtn}<button class="btn sm primary" data-action="c-checkin" data-id="${id}|in">Check in</button></span></div>`;
+  if (!ins) {
+    const {endAt} = sessionInfo(s, c, date);
+    const now = Date.now(), canCheckIn = S.mode !== 'supabase' || now <= endAt;
+    return `<div class="ck-strip"><span>${now > endAt ? 'Sesi sudah tamat tanpa check in.' : `📍 Check in <b>di dalam court & berkasut</b> sebelum <b>${ckBy}</b> (dibuka ${ckOpen()} min sebelum sesi)`}</span><span class="ck-btns">${now <= endAt ? coverBtn : ''}${canCheckIn ? `<button class="btn sm primary" data-action="c-checkin" data-id="${id}|in">Check in</button>` : ''}</span></div>`;
+  }
   const early = -ins.late_min, lbl = ins.late_min > 0 ? `<b style="color:var(--bad)">lewat ${ins.late_min} min</b>` : `awal ${early} min`;
   return `<div class="ck-strip ok"><span>✓ Masuk ${fmtT(ins.at)} (${lbl})${out ? ` · ✓ Keluar ${fmtT(out.at)}` : ''}</span>${out ? '' : `<button class="btn sm" data-action="c-checkin" data-id="${id}|out">Check out</button>`}</div>`;
 }
-let GEO = null;
-function getGeo() {
-  GEO = { state: 'wait' }; const el = () => document.getElementById('ck-geo');
-  if (!navigator.geolocation) { GEO = { state: 'na' }; return; }
-  navigator.geolocation.getCurrentPosition(p => { GEO = { state: 'ok', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; if (el()) el().innerHTML = `📍 Lokasi diperoleh (±${Math.round(p.coords.accuracy)} m)`; },
-    () => { GEO = { state: 'no' }; if (el()) el().innerHTML = '⚠️ Lokasi tidak dibenarkan — check in tetap direkod tanpa lokasi.'; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+function getGeo(el, kind) {
+  return new Promise(resolve => {
+    const finish = (state, label) => { if (el?.isConnected) el.textContent = label; resolve(state); };
+    if (!navigator.geolocation) return finish({ state: 'na' }, 'Lokasi tidak tersedia pada peranti ini.');
+    navigator.geolocation.getCurrentPosition(p => finish({ state: 'ok', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }, `📍 Lokasi diperoleh (±${Math.round(p.coords.accuracy)} m)`),
+      () => finish({ state: 'no' }, kind === 'in' ? 'Lokasi tidak diperoleh. Nyatakan sebab di ruang Catatan.' : 'Lokasi tidak diperoleh.'), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
 }
 ACTIONS['c-checkin'] = async raw => {
   const parts = raw.split('|'), kind = parts.pop(); let sid = parts.length === 2 ? null : parts[0];
-  const c = sid ? byId('classes', byId('class_sessions', sid)?.class_id) : byId('classes', parts[0]);
-  getGeo();
+  const session = sid ? byId('class_sessions', sid) : null;
+  const c = byId('classes', sid ? session?.class_id : parts[0]);
+  if (!c || session?.status === 'cancelled') return toast('Sesi tidak tersedia untuk check in atau check out.', true);
+  const shown = sessionInfo(session, c, parts[1]);
+  const details = `${esc(byId('programmes', c.programme_id)?.name || '')} · ${esc(byId('venues', shown.venueId)?.name || '')} · ${esc(shown.day)} ${shown.start}–${shown.end}`;
+  let geo;
   openModal({ title: kind === 'in' ? 'Check in sesi' : 'Check out sesi', submit: kind === 'in' ? 'Check in' : 'Check out', body: `
-    <p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c?.programme_id)?.name || '')}</b> · ${esc(byId('venues', c?.venue_id)?.name || '')} · ${hm(c?.start_time)}–${hm(c?.end_time)}</p>
+    <p style="font-size:13.5px;margin-bottom:10px">${details}</p>
     ${kind === 'in' ? `<div class="hint" style="margin-bottom:8px">👟 <b>Masuk court & pakai kasut badminton dahulu.</b> Ambil gambar <b>di dalam court</b> — kasut badminton dan garisan/lantai court mesti kelihatan. Gambar di luar court atau tanpa kasut tidak diterima.</div>` : ''}
     <label class="f full">${kind === 'in' ? '📸 Gambar di dalam court, berkasut (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}<input type="file" name="photo" accept="image/*" capture="environment" ${kind === 'in' ? 'required' : ''}></label>
-    <div id="ck-geo" class="muted" style="font-size:12.5px;margin:8px 0">📍 Mendapatkan lokasi…</div>
+    <div id="ck-geo" class="muted" role="status" style="font-size:12.5px;margin:8px 0">📍 Mendapatkan lokasi…</div>
     ${kind === 'in' ? `<div class="hint" style="margin-top:6px">📵 <b>Selepas check in, simpan telefon.</b> Ibu bapa memberi maklum balas selepas setiap sesi. Fokus kepada pelajar — kurang menunggu, lebih latihan.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px"><input type="checkbox" name="ok" value="1" style="width:auto;height:auto;margin-top:2px"> Saya sudah <b>berada di dalam court, memakai kasut badminton</b>, sediakan shuttle & peralatan, dan akan ikut SOP sesi.</label>`
     : `<div class="hint">✅ Pastikan kehadiran semua pelajar sudah ditanda dan nota latihan ditulis.</div>`}
@@ -106,27 +116,34 @@ ACTIONS['c-checkin'] = async raw => {
       if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Gambar di dalam court (berkasut) diperlukan untuk check in.');
       const m = me(); if (!m) throw new Error('Akaun belum dipautkan kepada rekod coach.');
       // had masa: check in dibuka ckOpen() minit sebelum hingga tamat; check out selepas mula
-      { const sx = sid && byId('class_sessions', sid), dd = sx?.session_date || parts[1] || todayISO(), st0 = new Date(`${dd}T${String(sx?.start_time || c.start_time).slice(0, 5)}:00`), en0 = new Date(`${dd}T${String(sx?.end_time || c.end_time).slice(0, 5)}:00`), now = Date.now();
-        if (S.mode === 'supabase' && kind === 'in' && now < st0 - ckOpen() * 60000) throw new Error(`Check in dibuka ${ckOpen()} minit sebelum sesi (${new Date(st0 - ckOpen() * 60000).toLocaleTimeString('ms-MY', { hour: 'numeric', minute: '2-digit' })}). Masuk court & pakai kasut dahulu.`);
-        if (S.mode === 'supabase' && kind === 'in' && now > en0) throw new Error('Sesi sudah tamat.');
-        if (S.mode === 'supabase' && kind === 'out' && now < st0) throw new Error('Check out hanya selepas sesi bermula.'); }
+      const sx = sid ? byId('class_sessions', sid) : T('class_sessions').find(x => x.class_id === c.id && x.session_date === shown.day);
+      const currentClass = byId('classes', sx?.class_id || c.id);
+      if ((sid && !sx) || !currentClass || sx?.status === 'cancelled') throw new Error('Sesi tidak tersedia lagi. Tutup borang dan semak jadual semula.');
+      const current = sessionInfo(sx, currentClass, shown.day);
+      if (current.day !== shown.day || current.start !== shown.start || current.end !== shown.end || current.venueId !== shown.venueId) throw new Error('Jadual sesi sudah berubah. Tutup borang dan semak jadual semula.');
+      const now = Date.now(), opens = current.startAt - ckOpen() * 60000;
+      if (!Number.isFinite(current.startAt) || !Number.isFinite(current.endAt)) throw new Error('Masa sesi belum lengkap. Hubungi admin.');
+      if (S.mode === 'supabase' && kind === 'in' && now < opens) throw new Error(`Check in dibuka ${ckOpen()} minit sebelum sesi (${fmtT(opens)}).`);
+      if (S.mode === 'supabase' && kind === 'in' && now > current.endAt) throw new Error('Sesi sudah tamat.');
+      if (S.mode === 'supabase' && kind === 'out' && now < current.startAt) throw new Error('Check out hanya selepas sesi bermula.');
       // lokasi: jika jauh dari dewan, wajib nyatakan sebab
-      const ven = byId('venues', (sid && byId('class_sessions', sid)?.venue_id) || c.venue_id), gg = GEO?.state === 'ok' ? GEO : null;
+      const gps = await geo;
+      const ven = byId('venues', current.venueId), gg = gps?.state === 'ok' ? gps : null;
       const dist = gg && ven?.lat != null ? Math.round(distM(gg.lat, gg.lng, ven.lat, ven.lng)) : null;
       if (dist != null && dist > (ven.radius_m || 300) && !(d.note || '').trim()) throw new Error(`Anda kira-kira ${dist} m dari ${ven.name}. Nyatakan sebab di ruang Catatan (cth. dewan berlainan).`);
-      if (kind === 'in' && GEO?.state === 'no' && !(d.note || '').trim()) throw new Error('Lokasi tidak dibenarkan. Hidupkan lokasi (GPS) atau nyatakan sebab di Catatan.');
-      if (d.photo && d.photo.size) d.photo = await stampPhoto(d.photo, [`${m.full_name} · ${kind === 'in' ? 'CHECK IN' : 'CHECK OUT'}`, `${new Date().toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })} · ${ven?.name || ''}`, gg ? `GPS ${gg.lat.toFixed(5)}, ${gg.lng.toFixed(5)} (±${Math.round(gg.acc)} m)${dist != null ? ` · ${dist} m dari dewan` : ''}` : 'GPS tidak tersedia']);
+      if (kind === 'in' && gps?.state === 'no' && !(d.note || '').trim()) throw new Error('Lokasi tidak diperoleh. Hidupkan lokasi (GPS) atau nyatakan sebab di Catatan.');
+      if (d.photo && d.photo.size) d.photo = await stampPhoto(d.photo, [`${m.full_name} · ${kind === 'in' ? 'CHECK IN' : 'CHECK OUT'}`, `${new Date().toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' })} · ${ven?.name || ''}`, gg ? `GPS ${gg.lat.toFixed(5)}, ${gg.lng.toFixed(5)} (±${Math.round(gg.acc)} m)${dist != null ? ` · ${dist} m dari dewan` : ''}` : 'GPS tidak tersedia']);
       if (!sid) { const date = parts[1]; sid = S.mode === 'supabase' ? await rpc('coach_ensure_session', { p_class: parts[0], p_date: date }) : (T('class_sessions').find(x => x.class_id === parts[0] && x.session_date === date)?.id); }
       const photo = d.photo && d.photo.size ? await uploadMedia('checkins', m.id, d.photo, { maxMB: 5 }) : null;
-      const g = GEO?.state === 'ok' ? GEO : {};
+      const g = gg || {};
       let row;
       if (S.mode === 'supabase') row = await rpc('coach_check_in', { p_session: sid, p_kind: kind, p_photo: photo, p_lat: g.lat ?? null, p_lng: g.lng ?? null, p_acc: g.acc ?? null, p_note: d.note || null });
-      else { const s = byId('class_sessions', sid), st = new Date(`${s?.session_date || todayISO()}T${(s?.start_time || c.start_time).slice(0, 5)}:00`);
-        row = { id: crypto.randomUUID(), staff_id: m.id, session_id: sid, class_id: c.id, session_date: s?.session_date || todayISO(), kind, at: new Date().toISOString(), photo_path: photo, late_min: Math.round((Date.now() - (st - 600000)) / 60000), note: d.note || null }; }
+      else { row = { id: crypto.randomUUID(), staff_id: m.id, session_id: sid, class_id: c.id, session_date: current.day, kind, at: new Date().toISOString(), photo_path: photo, late_min: Math.round((Date.now() - (current.startAt - 600000)) / 60000), note: d.note || null }; }
       (S.t.coach_checkins ||= []).push(row);
       toast(kind === 'in' ? (row.late_min > 0 ? `Check in direkod — lewat ${row.late_min} minit` : 'Check in direkod ✓ Simpan telefon & selamat coaching!') : 'Check out direkod ✓', kind === 'in' && row.late_min > 0);
       app.render();
     } });
+  geo = getGeo(document.getElementById('ck-geo'), kind);
 };
 
 /* ---------- Bantuan: jarak GPS & cop masa pada gambar ---------- */
@@ -148,8 +165,11 @@ async function stampPhoto(file, lines) {
 /* ---------- Tidak dapat hadir → minta pengganti ---------- */
 ACTIONS['c-cover'] = raw => {
   const parts = raw.split('|'); let sid = parts.length === 2 ? null : parts[0];
-  const c = sid ? byId('classes', byId('class_sessions', sid)?.class_id) : byId('classes', parts[0]), date = sid ? byId('class_sessions', sid)?.session_date : parts[1];
-  openModal({ title: 'Tidak dapat hadir', submit: 'Hantar kepada admin', body: `<p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c?.programme_id)?.name || '')}</b> · ${esc(byId('venues', c?.venue_id)?.name || '')} · ${esc(date || '')} ${hm(c?.start_time)}</p>
+  const session = sid ? byId('class_sessions', sid) : null;
+  const c = byId('classes', sid ? session?.class_id : parts[0]);
+  if (!c || session?.status === 'cancelled') return toast('Sesi tidak tersedia untuk permohonan pengganti.', true);
+  const details = sessionInfo(session, c, parts[1]);
+  openModal({ title: 'Tidak dapat hadir', submit: 'Hantar kepada admin', body: `<p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c.programme_id)?.name || '')}</b> · ${esc(byId('venues', details.venueId)?.name || '')} · ${esc(details.day)} ${details.start}–${details.end}</p>
     <label class="f full">Sebab (wajib)<textarea name="r" required placeholder="cth. demam / MC, kecemasan keluarga, pertembungan kejohanan"></textarea></label>
     <p class="muted" style="font-size:12.5px;margin-top:8px">Admin akan dimaklumkan segera untuk mencari coach pengganti atau membatalkan sesi. Maklumkan seawal mungkin — sekurang-kurangnya 24 jam sebelum sesi jika boleh.</p>`,
     onSubmit: async d => { if (!(d.r || '').trim()) throw new Error('Nyatakan sebab.');
