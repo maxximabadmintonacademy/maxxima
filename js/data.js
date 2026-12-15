@@ -460,8 +460,9 @@ const b64u = s => { const p = '='.repeat((4 - (s.length % 4)) % 4), b = atob((s 
 /** Langgan push untuk peranti ini (selepas kebenaran notifikasi diberi). Senyap jika tidak disokong / fungsi "push" belum dipasang. */
 export async function ensurePush() {
   try {
-    if (S.mode !== 'supabase' || !S.session || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return false;
-    const reg = await navigator.serviceWorker.ready;
+    if (CONFIG.PREVIEW_READ_ONLY || S.mode !== 'supabase' || !S.session || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return false;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg?.active) return false;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
       let key = localStorage.getItem('mx_vapid');

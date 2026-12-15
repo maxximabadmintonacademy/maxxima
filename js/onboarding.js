@@ -9,12 +9,18 @@ import { t, langSwitch } from './i18n.js';
 import { themeSwitch } from './theme.js';
 import { isIOS, standalone } from './install.js';
 import { LOGO_DATA } from './logo-data.js';
+import { installRecoveryAvailable, notificationUnavailable, resumeIndex } from './onboarding-recovery.js';
 
 export const OB_V = 1;          // naikkan untuk paksa semua pengguna lalu onboarding semula
 export const POLICY_V = 1;      // naikkan bila polisi latihan berubah — hanya langkah polisi diulang
 
 const inApp = () => /FBAN|FBAV|Instagram|Line\/|WhatsApp|wv\)/i.test(navigator.userAgent);
 const mobile = () => /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || isIOS();
+const device = () => ({ mobile: mobile(), embedded: inApp(), secure: window.isSecureContext,
+  serviceWorker: 'serviceWorker' in navigator, push: 'PushManager' in window,
+  notification: 'Notification' in window, permission: perm(), ios: isIOS(), installed: standalone() || !!window.__mxInstalled });
+const maySkipInstall = () => installRecoveryAvailable(device());
+const maySkipNotif = () => notificationUnavailable(device());
 const platform = () => isIOS() ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop';
 const LS = k => `mx_ob_${S.profile?.id || 'x'}_${k}`;
 const demo = () => S.mode !== 'supabase';
@@ -74,9 +80,9 @@ export const STEP_INSTALL = {
       <p class="ob-lead">${t('Maxxima digunakan seperti app biasa dari skrin utama. Ini juga diperlukan untuk notifikasi (terutama iPhone).')}</p>${steps}
       ${ios && !inApp() ? `<div class="hint" style="text-align:left;margin-top:12px">${t('Selepas membuka app dari skrin utama, log masuk sekali lagi. Anda akan sambung terus ke langkah seterusnya.')}</div>` : ''}
       <div class="ob-actions-sm"><button type="button" class="btn sm" data-ob="recheck">↻ ${t('Saya sudah pasang — semak semula')}</button>
-      ${!mobile() ? `<button type="button" class="btn sm" data-ob="skip-install">${t('Saya guna komputer — teruskan')}</button>` : ''}</div>`;
+      ${maySkipInstall() ? `<button type="button" class="btn sm" data-ob="skip-install">${t(mobile() ? 'Teruskan dalam pelayar' : 'Saya guna komputer — teruskan')}</button>` : ''}</div>`;
   },
-  canNext: st => standalone() || window.__mxInstalled || st.skipInstall || t('Sila tambah app ke skrin utama dahulu.'),
+  canNext: st => standalone() || window.__mxInstalled || (st.skipInstall && maySkipInstall()) || t('Sila tambah app ke skrin utama dahulu.'),
   next: async () => { await save({ p_installed: standalone() || !!window.__mxInstalled, p_platform: platform() }); return true; },
 };
 
@@ -85,13 +91,13 @@ export const STEP_NOTIF = {
   id: 'notif', label: 'Notifikasi',
   html: st => {
     const P = perm();
-    if (P === 'granted') return `<div class="ob-ico">🔔</div><h2>${t('Notifikasi sudah dihidupkan')}</h2><p class="ob-lead">${t('Anda akan menerima makluman slot dibuka, last call, perubahan jadual, invois dan laporan coach.')}</p>`;
-    const body = P === 'denied'
+    if (P === 'granted' && !maySkipNotif()) return `<div class="ob-ico">🔔</div><h2>${t('Notifikasi sudah dihidupkan')}</h2><p class="ob-lead">${t('Anda akan menerima makluman slot dibuka, last call, perubahan jadual, invois dan laporan coach.')}</p>`;
+    const body = P === 'denied' && !maySkipNotif()
       ? `<div class="hint warn" style="text-align:left">${t('Notifikasi telah disekat untuk app ini.')}</div><ol class="ob-steps">${isIOS()
         ? `<li>${t('Buka Settings iPhone → Notifications → Maxxima')}</li><li>${t('Hidupkan "Allow Notifications"')}</li>`
         : `<li>${t('Tekan ikon')} <b>🔒</b> / <b>⋮</b> ${t('di sebelah alamat, atau buka Tetapan telefon → Apps → Chrome / Maxxima → Notifikasi')}</li><li>${t('Benarkan notifikasi')}</li>`}<li>${t('Kembali ke app dan tekan Semak semula')}</li></ol>
         <button type="button" class="btn" data-ob="recheck">↻ ${t('Semak semula')}</button>`
-      : P === 'na'
+      : P === 'na' || maySkipNotif()
         ? (isIOS() && !standalone() ? `<div class="hint warn" style="text-align:left">${t('Di iPhone, notifikasi hanya boleh dihidupkan selepas app dibuka dari skrin utama. Sila kembali ke langkah sebelum.')}</div>`
           : `<div class="hint warn" style="text-align:left">${t('Telefon atau pelayar ini tidak menyokong notifikasi. Anda masih boleh guna app, tetapi tidak akan menerima makluman segera — sila semak app setiap hari.')}</div>
              <button type="button" class="btn" data-ob="notif-na">${t('Saya faham — teruskan tanpa notifikasi')}</button>`)
@@ -99,8 +105,14 @@ export const STEP_NOTIF = {
     return `<div class="ob-ico">🔔</div><h2>${t('Hidupkan notifikasi')}</h2>
       <p class="ob-lead">${t('Slot latihan, last call 72 jam, perubahan jadual dan invois dimaklumkan melalui notifikasi app — bukan lagi group WhatsApp.')}</p>${body}`;
   },
-  canNext: st => perm() === 'granted' || st.notifNA || t('Sila hidupkan notifikasi dahulu.'),
-  next: async st => { const ok = perm() === 'granted'; if (ok) await ensurePush(); await save({ p_notif: ok }); return true; },
+  canNext: st => (perm() === 'granted' && !maySkipNotif()) || (st.notifNA && maySkipNotif()) || t('Sila hidupkan notifikasi dahulu.'),
+  next: async st => {
+    const skipped = st.notifNA && maySkipNotif();
+    const ok = !skipped && perm() === 'granted' && (demo() || await ensurePush());
+    if (!ok && !skipped) throw new Error(t('Notifikasi belum berjaya. Semak tetapan dan cuba lagi.'));
+    await save({ p_notif: ok });
+    return true;
+  },
 };
 
 export const STEP_DONE = { id: 'done', label: 'Selesai', html: () => '', final: true };
@@ -111,15 +123,24 @@ let cur = null;
  * Mulakan onboarding. steps: senarai langkah (lihat di atas). onFinish dipanggil selepas animasi.
  * mode 'policy': hanya langkah dengan policy:true + selesai.
  */
-export function startOnboarding({ role, steps, mode = 'full', onFinish }) {
+export function startOnboarding({ role, steps, mode = 'full', onFinish, needsConsent = false }) {
   if (cur) return;
   const list = (mode === 'policy' ? steps.filter(s => s.policy || s.final) : steps).filter(s => !s.skip?.());
-  const saved = savedStep(), at = Math.max(0, list.findIndex(s => s.id === saved));
+  const at = resumeIndex(list, savedStep(), { needsPassword: S.profile?.must_change_pw, needsConsent: needsConsent || role === 'parent' && (Number(S.profile?.policy_v || 0) < POLICY_V || !S.profile?.policy_at) });
   cur = { role, list, i: mode === 'policy' ? 0 : at, st: {}, onFinish, mode };
   document.body.classList.add('ob-on');
+  const background = document.getElementById('root'); if (background) background.inert = true;
   const el = document.createElement('div'); el.id = 'obRoot'; el.className = 'ob'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   document.body.appendChild(el); cur.el = el;
   el.addEventListener('click', onClick);
+  el.tabIndex = -1; el.focus();
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const controls = [...el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(n => n.getClientRects().length > 0);
+    if (!controls.length) { e.preventDefault(); return; }
+    if (e.shiftKey && (document.activeElement === controls[0] || document.activeElement === el)) { e.preventDefault(); controls.at(-1).focus(); }
+    else if (!e.shiftKey && document.activeElement === controls.at(-1)) { e.preventDefault(); controls[0].focus(); }
+  });
   el.addEventListener('change', e => { if (e.target.matches('[data-ob-input]')) cur.list[cur.i].input?.(e.target, cur.st, draw); });
   window.addEventListener('beforeinstallprompt', () => { if (cur) setTimeout(draw, 0); });
   window.addEventListener('appinstalled', () => { window.__mxInstalled = true; if (cur) draw(); });
@@ -136,48 +157,68 @@ function draw() {
   el.innerHTML = `<div class="ob-card"><div class="ob-top"><img src="${LOGO_DATA}" alt="Maxxima" class="ob-logo"><div class="ob-prog"><div style="width:${Math.round(i / total * 100)}%"></div></div><span class="ob-count">${i + 1}/${total}</span></div>
     <div class="ob-label">${esc(t(s.label))}</div>
     <div class="ob-body">${s.html(st)}</div>
-    <div class="ob-nav">${i && !s.noBack ? `<button type="button" class="btn" data-ob="prev">← ${t('Kembali')}</button>` : '<span></span>'}
+    <div class="ob-nav">${i && !s.noBack ? `<button type="button" class="btn" data-ob="prev">← ${t('Kembali')}</button>` : `<button type="button" class="btn" data-ob="sign-out">${t('Log keluar')}</button>`}
       <button type="button" class="btn primary" data-ob="next">${list[i + 1]?.final ? t('Selesai') + ' ✓' : t('Seterusnya') + ' →'}</button></div></div>`;
+  if (['install','notif'].includes(s.id) && i > 0) { const exit = document.createElement('button'); exit.type = 'button'; exit.className = 'btn ghost sm'; exit.dataset.ob = 'sign-out'; exit.textContent = t('Log keluar'); el.querySelector('.ob-body')?.append(exit); }
   s.after?.(el, st, draw);
   el.querySelector('.ob-body').scrollTop = 0;
 }
 
 async function onClick(e) {
   const b = e.target.closest('[data-ob],[data-action="set-lang"],[data-action="set-theme"]'); if (!b || !cur) return;
+  if (cur.busy) return;
   if (b.dataset.action) return setTimeout(draw, 30);   // tindakan global (bahasa/tema) — lukis semula
   const k = b.dataset.ob, s = cur.list[cur.i], st = cur.st;
   if (k === 'slide') { const n = Number(b.dataset.n); if (n < 0 || n >= (s.count || 1)) return; st.slide = n; st.seen = Math.max(st.seen || 0, n); return draw(); }
   if (k === 'prev') { cur.i = Math.max(0, cur.i - 1); cur.st = {}; return draw(); }
   if (k === 'recheck') return draw();
-  if (k === 'install') { const p = window.__installPrompt; if (!p) return draw(); p.prompt(); const r = await p.userChoice.catch(() => null); window.__installPrompt = null; if (r?.outcome === 'accepted') window.__mxInstalled = true; return draw(); }
-  if (k === 'skip-install') { st.skipInstall = true; return draw(); }
-  if (k === 'notif-na') { st.notifNA = true; return go(); }
+  if (k === 'sign-out') { const { signOut } = await import('./data.js'); try { await signOut(); } catch (e) { toast(friendlyError(e), true); } return; }
+  if (k === 'install') { const p = window.__installPrompt; if (!p) return draw(); try { await p.prompt(); await p.userChoice; } catch (e) { toast(friendlyError(e), true); } window.__installPrompt = null; return draw(); }
+  if (k === 'skip-install' && s.id === 'install' && maySkipInstall()) { st.skipInstall = true; return go(b); }
+  if (k === 'notif-na' && s.id === 'notif' && maySkipNotif()) { st.notifNA = true; return go(b); }
   if (k === 'copy') { try { await navigator.clipboard.writeText(location.origin + location.pathname); toast(t('Pautan disalin')); } catch { toast(location.origin + location.pathname); } return; }
-  if (k === 'notif') { try { const r = await Notification.requestPermission(); if (r === 'granted') await ensurePush(); else toast(t('Notifikasi tidak dibenarkan. Ikut langkah untuk membenarkannya.'), true); } catch { /* abaikan */ } return draw(); }
+  if (k === 'notif') { try { const r = await Notification.requestPermission(); if (r !== 'granted') toast(t('Notifikasi tidak dibenarkan. Ikut langkah untuk membenarkannya.'), true); } catch { /* abaikan */ } return draw(); }
   if (k === 'next') return go(b);
   if (s.on?.[k]) { try { await s.on[k](b, st, draw); } catch (err) { toast(friendlyError(err), true); } }
 }
 
 async function go(btn) {
-  const s = cur.list[cur.i], st = cur.st;
+  if (!cur || cur.busy) return;
+  const flow = cur, s = flow.list[flow.i], st = flow.st;
   const ok = s.canNext ? s.canNext(st) : true;
   if (ok !== true) return toast(typeof ok === 'string' ? ok : t('Sila lengkapkan langkah ini dahulu.'), true);
+  flow.busy = true;
   if (btn) { btn.disabled = true; btn.textContent = t('Menyimpan…'); }
   try {
     if (s.next && (await s.next(st)) === false) { if (btn) btn.disabled = false; return draw(); }
-    cur.i++; cur.st = {};
-    const nx = cur.list[cur.i];
-    if (nx && !nx.final && cur.mode === 'full') await save({ p_step: nx.id }).catch(e => console.warn(e));
+    const nx = flow.list[flow.i + 1];
+    if (nx && !nx.final && flow.mode === 'full') await save({ p_step: nx.id });
+    if (nx?.final) { await persistCompletion(flow); }
+    flow.i++; flow.st = {};
     draw();
   } catch (e) { console.error(e); toast(friendlyError(e), true); if (btn) { btn.disabled = false; btn.textContent = t('Seterusnya') + ' →'; } }
+  finally { flow.busy = false; }
 }
 
-async function finish() {
-  const { el, role, onFinish, mode } = cur;
-  try { await save({ p_done: mode === 'full', p_step: 'done' }); } catch (e) { console.warn(e); }
-  if (S.profile) { if (mode === 'full') { S.profile.onboard_v = OB_V; S.profile.onboard_done_at = new Date().toISOString(); } S.profile.onboard_step = 'done'; S.profile.must_change_pw = false; }
+async function persistCompletion(flow) {
+  if (S.profile?.must_change_pw) throw new Error(t('Sila tetapkan kata laluan terlebih dahulu.'));
+  if (flow.role === 'parent' && !demo() && Number(S.profile?.policy_v || 0) < POLICY_V) throw new Error(t('Sila tandakan persetujuan polisi.'));
+  await save({ p_done: flow.mode === 'full', p_step: 'done' });
+  if (!demo()) {
+    const id = S.session?.user.id;
+    if (!id) throw new Error(t('Sila log masuk semula.'));
+    const { data, error } = await S.client.from('profiles').select('onboard_step,onboard_v,policy_v,policy_at,onboard_done_at,must_change_pw').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data || data.onboard_step !== 'done' || (flow.mode === 'full' && Number(data.onboard_v || 0) < OB_V) ||
+      (flow.role === 'parent' && (Number(data.policy_v || 0) < POLICY_V || !data.policy_at)) || data.must_change_pw)
+      throw new Error(t('Kemajuan belum disahkan. Cuba simpan sekali lagi.'));
+    Object.assign(S.profile, data);
+  }
+}
+function finish() {
+  const { el, role, onFinish } = cur;
   try { localStorage.setItem(`mx_tour_${role}_v1`, '1'); } catch { /* panduan lama tidak perlu lagi */ }
-  celebrate(el, () => { el.remove(); document.body.classList.remove('ob-on'); cur = null; onFinish?.(); app.render?.(); });
+  celebrate(el, () => { el.remove(); document.body.classList.remove('ob-on'); const background = document.getElementById('root'); if (background) background.inert = false; cur = null; onFinish?.(); app.render?.(); });
 }
 
 /* ---------------------------------------------------------------- animasi tamat */

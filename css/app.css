@@ -798,3 +798,23 @@ body.ob-on{overflow:hidden}
 }
 
 .preview-banner { background: #fff1ce; color: #5b3a00; text-align: center; padding: 8px 16px; font-size: 13px; font-weight: 650; }
+
+:root { --mx-gold:#f4b400; }
+.ob-prog > div { background: var(--mx-gold); }
+.ob-nav button:focus-visible, .ob-pol:focus-visible { outline: 3px solid var(--mx-gold); outline-offset: 2px; }
+.mx-pass{background:#10284a;color:#fff;border-radius:20px;padding:18px 20px}
+.mx-pass-top,.mx-slot header,.mx-slot-cap{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.mx-pass-top span,.mx-pass-meta{color:#d8e2f0}.mx-pass-top strong{color:#ffd24a;text-align:right}
+.mx-pass-value{margin:8px 0;font-size:clamp(1.9rem,6vw,2.9rem);font-weight:800;line-height:1.08}
+.mx-pass progress,.mx-slot progress{width:100%;accent-color:#bb8700;height:9px}
+.mx-pass progress{accent-color:#ffd24a}
+.mx-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:680px}
+.mx-quick a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;text-align:center;min-height:64px;overflow-wrap:anywhere;font-weight:700;font-size:.83rem;color:var(--ink)}
+.mx-quick a span{background:var(--surface-2,#ebf1fa);border:1px solid var(--line);border-radius:15px;padding:10px;display:grid;place-items:center}
+.mx-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));list-style:none;gap:13px;padding:0;margin:0 0 16px}
+.mx-slot{display:grid;align-content:start;gap:8px;padding:16px;border-top:3px solid #b98a00;min-width:0;overflow-wrap:anywhere}
+.mx-slot header strong{font-size:1.12rem;color:var(--ink)}.mx-slot header .badge{white-space:normal}
+.mx-slot-detail{display:flex;align-items:center;gap:7px;font-size:.9rem}.mx-slot-detail svg{flex:none}
+.mx-slot-cap{font-size:.89rem;font-weight:650}
+.mx-slot .btn{min-height:44px;margin-top:5px}
+:where(.mx-quick a,.mx-slot button):focus-visible{outline:3px solid #bb8700;outline-offset:2px}

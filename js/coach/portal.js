@@ -72,7 +72,7 @@ export async function enterCoach() {
   subscribeTables(['coach_penalties', 'cover_requests', 'session_assignments', 'coach_checkins', 'attendance', 'class_sessions', 'classes', 'class_enrolments', 'session_groups', 'students', 'staff', 'settings', 'venues', 'programmes', 'announcements', 'feedback', 'progress_records', 'trials', 'events', 'lesson_plans'], () => { if (obActive()) return; liveRender(render); if (!UI.cob) setTimeout(() => { if (!obActive()) showAnnPopup(); }, 600); }, { snapshot: true });
   window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); });
   render();
-  if (need) startOnboarding({ role: 'coach', steps: coachSteps(), mode: need, onFinish: async () => {
+  if (need) startOnboarding({ role: 'coach', steps: coachSteps(), mode: need, needsConsent: sopStale(), onFinish: async () => {
     try { if (S.mode === 'supabase') await rpc('user_onboard_done'); } catch (e) { console.warn(e); }
     S.profile.tc_accepted_at = S.profile.tc_accepted_at || new Date().toISOString(); renderShell(); render(); setTimeout(() => showAnnPopup(), 600); } });
   else setTimeout(() => { if (!obActive() && !sopGate()) showAnnPopup(); }, 900);

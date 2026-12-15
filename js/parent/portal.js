@@ -149,11 +149,28 @@ const noKids = () => `<div class="card card-pad"><b>${t('Belum ada anak dipautka
 const head = (title, sub) => `<div class="page-head"><div><h1>${title}</h1><p>${sub || ''}</p></div></div>`;
 const kindLabel = i => esc(tr(firstLine(i.description)) || LABEL[i.kind]);
 
+const quickLinks = [
+  ['Tempah', 'plus', 'tempah', 'group'], ['Tempahan saya', 'check', 'tempah', 'mine'],
+  ['Jadual', 'calendar', 'jadual'], ['Yuran', 'wallet', 'yuran'],
+  ['Sesi personal', 'users', 'tempah', 'personal'], ['Progres', 'trend', 'progres'], ['Akaun', 'user', 'akaun'],
+];
+function parentHomeQuick(k) {
+  const p = activePkgs(k.id)[0];
+  const maximum = Number(p?.sessions_total) || 0;
+  const balance = p ? pkgRemaining(p) : 0;
+  return `${kidTabs()}${p ? `<section class="mx-pass mb"><div class="mx-pass-top"><span>${t('Baki pakej latihan')}</span><strong>${esc(tr(p.name))}</strong></div>
+    <p class="mx-pass-value">${balance} ${t(p.unit === 'jam' ? 'jam' : 'sesi')}</p>
+    ${maximum > 0 ? `<progress max="${maximum}" value="${Math.min(balance, maximum)}" aria-label="${t('Baki pakej latihan')}"></progress><div class="mx-pass-meta">${balance} / ${maximum} ${t(p.unit === 'jam' ? 'jam' : 'sesi')}</div>` : ''}
+    ${p.expires_on ? `<div class="mx-pass-meta">${t('Sah hingga {d}', { d: fmtDate(p.expires_on) })}</div>` : ''}</section>` : ''}`
+    + `<nav aria-label="${t('Akses pantas')}" class="mx-quick mb">${quickLinks.map(([label, icon, route, pane]) => `<a href="#${route}" ${pane ? `data-action="p-shortcut" data-id="${pane}"` : ''}><span>${ic(icon)}</span>${t(label)}</a>`).join('')}</nav>`;
+}
+
 /* ===================================================================== UTAMA */
 PV.utama = () => {
   const ks = kids(); if (!ks.length) return head(t('Selamat datang'), '') + noKids();
   const due = dueNow(), toConfirm = T('attendance').filter(a => kidSet().has(a.student_id) && ['present', 'late'].includes(a.status) && !a.parent_confirmed);
   return `${head(t('Salam, {name} 👋', { name: esc((S.profile.full_name || '').split(' ').slice(0, 2).join(' ')) }), t('Ringkasan anak anda di Maxxima Badminton Academy'))}
+  ${parentHomeQuick(curKid())}
   ${installBanner()}
   ${T('courses').some(c => c.status === 'published') ? `<a class="card card-pad mb" href="#kursus" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit">${ic('award')}<b>${t('Kursus online')}</b><span class="muted" style="font-size:12.5px;margin-left:auto">${t('Belajar peraturan, peralatan, senaman dan lain-lain')} →</span></a>` : ''}
   ${T('tournaments').filter(x => x.public_page && x.slug && x.status === 'open').map(x => { const img = x.poster_path || visibleAnns().find(a => a.image_path && (a.link || '').includes('t=' + x.slug))?.image_path; return img ? `<a class="card mb tn-promo" target="_blank" rel="noopener" href="tournament.html?t=${encodeURIComponent(x.slug)}"><img src="${publicUrl(img)}" alt="${esc(x.name)}" loading="lazy"><div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:170px"><b>${esc(x.name)}</b><div class="muted" style="font-size:12.5px">${x.start_date ? fmtShort(x.start_date) : ''}${x.registration_deadline ? ' · ' + t('tutup pendaftaran') + ' ' + fmtShort(x.registration_deadline) : ''}</div></div><span class="btn sm primary">${t('Daftar sekarang')}</span></div></a>` : ''; }).join('')}
@@ -270,10 +287,30 @@ PV.tempah = () => {
         <label class="field"><select data-on-change="p-bkv"><option value="">${t('Semua lokasi')}</option>${vs.map(([id, n]) => `<option value="${id}" ${vf === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <label class="field"><select data-on-change="p-bkp"><option value="">${t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label></div>
         <p class="muted" style="font-size:12.5px;margin-top:8px">${has.length ? t('Sesi akan ditolak daripada pakej aktif anak anda.') : t('Belum ada pakej? Tidak mengapa — admin akan sahkan tempahan dan menghantar invois walk-in.')}</p></div>
-      <div class="card"><ul class="list">${slots.slice(0, 60).map(x => { const key = x.class_id + '|' + x.session_date, left = Math.max(Number(x.capacity) - Number(x.booked || 0), 0), cat = ageCatOf(k, x.session_date);
-        return `<li class="list-item" style="flex-wrap:wrap"><div class="li-main"><div class="li-title">${DAYS[new Date(x.session_date + 'T00:00:00').getDay()]}, ${fmtShort(x.session_date)} · ${hm(x.start_time)}–${hm(x.end_time)}</div>
-          <div class="li-sub">${esc(tr(x.programme))} · ${esc(x.venue)}${(x.categories || []).length ? ' · ' + x.categories.map(esc).join('/') : ''}${cat ? ` · ${t('Kategori anak')}: <b>${esc(cat)}</b>` : ''} · ${left > 0 ? t('{n} tempat kosong', { n: left }) : `<b style="color:var(--bad)">${t('penuh')}</b>`}</div></div>
-          ${fixed.has(x.class_id) && !taken.has(key) ? `<span class="badge b-muted" title="${t('Slot mingguan anak — tak perlu tempah')}">${t('Kelas tetap')} ✓</span>` : taken.has(key) ? `<span class="badge b-info">${t('Sudah ditempah')}</span>` : `<button class="btn sm primary" data-action="p-req-g" data-id="${key}" ${left <= 0 ? 'disabled' : ''}>${t('Tempah')}</button>`}</li>`; }).join('') || `<li class="empty">${t('Tiada slot terbuka dalam 3 minggu ini.')}</li>`}</ul></div>
+      <ul class="mx-slot-grid">${slots.slice(0, 60).map(x => {
+        const key = x.class_id + '|' + x.session_date;
+        const cap = Number(x.capacity), booked = x.booked == null ? NaN : Number(x.booked);
+        const known = Number.isFinite(booked) && booked >= 0 && Number.isFinite(cap) && cap > 0;
+        const left = known ? Math.max(cap - booked, 0) : null;
+        const cat = ageCatOf(k, x.session_date);
+        const session = x.session_id ? byId('class_sessions', x.session_id) : null;
+        const coach = byId('staff', x.coach_id || session?.coach_id);
+        const min = Number(x.min_players ?? x.min_attendance);
+        const court = x.court;
+        const confirmed = x.court_booking_status === 'confirmed' && court;
+        return `<li class="card mx-slot">
+          <header><strong>${esc(tr(x.programme))}</strong>${(x.categories || []).length ? `<span class="badge b-info">${x.categories.map(esc).join(' / ')}</span>` : ''}</header>
+          <div class="mx-slot-detail">${ic('calendar','sm')}${when(x.session_date, x)}</div>
+          <div class="mx-slot-detail">${ic('pin','sm')}${esc(x.venue)}</div>
+          ${coach ? `<div class="mx-slot-detail">${ic('user','sm')}${esc(coach.full_name)}</div>` : ''}
+          <div class="mx-slot-detail muted">${confirmed ? t('Court disahkan: {court}',{court:esc(court)}) : t('Pengesahan court belum dipaparkan')}</div>
+          ${cat ? `<div class="muted">${t('Kategori anak')}: ${esc(cat)}</div>` : ''}
+          <div class="mx-slot-cap"><span>${known ? t('{n}/{max} ditempah',{n:booked,max:cap}) : t('Kapasiti belum disahkan')}</span>${known ? `<b>${left > 0 ? t('{n} tempat kosong',{n:left}) : t('penuh')}</b>` : ''}</div>
+          ${known ? `<progress max="${cap}" value="${Math.min(booked,cap)}" aria-label="${t('{n}/{max} ditempah',{n:booked,max:cap})}"></progress>` : ''}
+          ${min > 0 ? `<div class="muted">${t('Minimum {n} pemain',{n:min})}</div>` : ''}
+          ${fixed.has(x.class_id) && !taken.has(key) ? `<span class="badge b-muted">${t('Kelas tetap')} ✓</span>` : taken.has(key) ? `<span class="badge b-info">${t('Sudah ditempah')}</span>` :
+           `<button class="btn primary" data-action="p-req-g" data-id="${esc(key)}" ${left <= 0 ? 'disabled' : ''}>${t('Tempah')}</button>`}
+        </li>`; }).join('') || `<li class="card empty">${t('Tiada slot terbuka dalam 3 minggu ini.')}</li>`}</ul>
       ${waitBox(k)}`;
     }
   } else {
@@ -326,6 +363,7 @@ INPUTS['p-bkv'] = v => { UI.pBkV = v; render(); };
 INPUTS['p-bkp'] = v => { UI.pBkP = v; render(); };
 Object.assign(ACTIONS, {
   'p-bk': x => { UI.pBk = x; render(); },
+  'p-shortcut': x => { UI.pBk = x; if (parse() === 'tempah') render(); },
   'p-course': id => { UI.pCourse = id || null; location.hash = 'kursus'; render(); },
   'p-offer': id => { const o = byId('class_offers', id), k = curKid();
     openModal({ title: t('Saya berminat'), submit: t('Hantar'), body: `<p><b>${esc(o.title)}</b></p><p class="muted" style="font-size:13px">${esc(k.full_name)}</p>${F(t('Catatan (pilihan)'), 'notes', { type: 'textarea', full: true, ph: t('cth. boleh mula bulan depan / ada kawan nak join sekali') })}`,

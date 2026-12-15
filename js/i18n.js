@@ -907,13 +907,28 @@ const D = {
 };
 
 /* t('teks BM', { n: 3 }) -> teks dalam bahasa semasa; force = paksa bahasa tertentu (untuk dokumen) */
+const recoveryCopy = {
+  'Akses pantas': { en: 'Quick access', zh: '快捷入口' },
+  'Baki pakej latihan': { en: 'Training pass balance', zh: '训练配套余额' },
+  'Tempahan saya': { en: 'My bookings', zh: '我的预约' },
+  'Kapasiti belum disahkan': { en: 'Capacity not confirmed', zh: '名额尚未确认' },
+  '{n}/{max} ditempah': { en: '{n}/{max} booked', zh: '{n}/{max} 已预约' },
+  'Minimum {n} pemain': { en: 'Minimum {n} players', zh: '至少 {n} 位球员' },
+  'Pengesahan court belum dipaparkan': { en: 'Court confirmation not shown yet', zh: '场地确认尚未显示' },
+  'Court disahkan: {court}': { en: 'Court confirmed: {court}', zh: '场地已确认：{court}' },
+  'Teruskan dalam pelayar': { en: 'Continue in browser', zh: '在浏览器中继续' },
+  'Notifikasi belum berjaya. Semak tetapan dan cuba lagi.': { en: 'Notifications are not ready. Check settings and try again.', zh: '通知尚未启用。请检查设置后重试。' },
+  'Sila tetapkan kata laluan terlebih dahulu.': { en: 'Set your password before continuing.', zh: '请先设置密码再继续。' },
+  'Sila log masuk semula.': { en: 'Please sign in again.', zh: '请重新登录。' },
+  'Kemajuan belum disahkan. Cuba simpan sekali lagi.': { en: 'Your progress was not confirmed. Try saving again.', zh: '尚未确认进度，请重新保存。' },
+};
 export function t(k, vars, force) {
   const l = force || getLang();
-  let s = l === 'ms' ? k : (D[k]?.[l === 'en' ? 0 : 1] ?? k);
+  let s = l === 'ms' ? k : (D[k]?.[l === 'en' ? 0 : 1] ?? recoveryCopy[k]?.[l] ?? k);
   if (vars) for (const [a, b] of Object.entries(vars)) s = String(s).split('{' + a + '}').join(b);
   return s;
 }
-export const hasKey = k => k in D;
+export const hasKey = k => k in D || k in recoveryCopy;
 
 /* Butang pilihan bahasa (tindakan 'set-lang' didaftar di main.js) */
 export const langSwitch = () => `<div class="langsw" role="group" aria-label="Language">${LANGS.map(([c, l]) => `<button type="button" class="${c === lang ? 'on' : ''}" data-action="set-lang" data-id="${c}">${l}</button>`).join('')}</div>`;
