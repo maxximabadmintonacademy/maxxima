@@ -1,7 +1,7 @@
 // v129: Portal ibu bapa — kad slot latihan (tempah / senarai menunggu / mohon sertai), "Mohon slot" dan tempahan personal coaching ikut masa lapang coach.
 import { ACTIONS, INPUTS } from '../registry.js';
 import { S, rpc, insert, refresh } from '../data.js';
-import { esc, F, UI, app, toast, openModal, hm, todayISO, addDays, DAYS, friendlyError, fmtShort, parseISO } from '../ui.js';
+import { esc, shortName, F, UI, app, toast, openModal, hm, todayISO, addDays, DAYS, friendlyError, fmtShort, parseISO } from '../ui.js';
 import { T, byId, venueName, progName, pkgRemaining } from '../admin/helpers.js';
 import { t } from '../i18n.js';
 import { tr } from '../i18n-dom.js';
@@ -10,6 +10,7 @@ import { bandLbl, fill, closeAt, fmtWhen, dayLbl, loadParentSlots, rules, ageChe
 
 const render = () => app.render();
 const me = () => S.profile?.id;
+const kShort = k => shortName(k?.full_name, myKids().map(x => x.full_name));
 const myKids = () => T('students').filter(s => s.guardian_id === me() && !s.merged_into && !s.archived_at);
 const pkgFor = (kid, prog, date) => T('student_packages').filter(p => p.student_id === kid && p.status === 'active' && p.programme_id === prog && (!p.expires_on || p.expires_on >= date) && pkgRemaining(p) > 0)
   .sort((a, b) => (a.expires_on || '9').localeCompare(b.expires_on || '9'))[0];
@@ -66,7 +67,7 @@ export function slotTab(k) {
   return `<div class="card card-pad mb sl-intro"><div class="filters">
       <label class="field"><select data-on-change="sl-v"><option value="">${t('Semua lokasi')}</option>${vs.map(v => `<option ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label class="field"><select data-on-change="sl-p"><option value="">${t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label>
-      <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(k.full_name.split(' ')[0]) })}</label></div>
+      <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(kShort(k)) })}</label></div>
     <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Slot dibuka 2–3 minggu awal. Tempahan tutup {h} jam sebelum sesi (court perlu ditempah). Batal/tukar percuma sebelum {h} jam; selepas itu sesi dikira.', { h: r.close_hours })}</p></div>
     ${S.pSlotsErr ? `<div class="hint warn mb">${esc(S.pSlotsErr)}</div>` : ''}
     ${dates.map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="sl-grid">${list.filter(x => x.date === d).map(x => card(x, k)).join('')}</div>`).join('')
@@ -90,7 +91,7 @@ Object.assign(ACTIONS, {
     const [sid, kid] = key.split('|'), x = (S.pSlots || []).find(y => y.id === sid), k = byId('students', kid); if (!x || !k) return;
     const m = kidState(x, k), pk = pkgFor(kid, x.programme_id, x.date), mode = m.age === 'ask' ? 'ask' : x.seats <= 0 ? 'wait' : 'book';
     const title = { ask: t('Mohon sertai slot'), wait: t('Masuk senarai menunggu'), book: t('Sahkan tempahan') }[mode];
-    const info = mode === 'ask' ? t('Umur {name} di luar kumpulan {band}. Admin akan semak dan sahkan.', { name: esc(k.full_name.split(' ')[0]), band: t(bandLbl(x.age_band)) })
+    const info = mode === 'ask' ? t('Umur {name} di luar kumpulan {band}. Admin akan semak dan sahkan.', { name: esc(kShort(k)), band: t(bandLbl(x.age_band)) })
       : mode === 'wait' ? t('Slot penuh. Anak akan ditempah automatik jika ada tempat kosong (jika pakej masih ada baki), dan anda akan dimaklumkan.')
       : pk ? t('Sesi akan ditolak daripada pakej {p} (baki {n}).', { p: esc(pk.name || ''), n: pkgRemaining(pk) }) : t('Tiada pakej aktif untuk program ini — admin akan sahkan dan menghantar invois. Setiap latihan perlu dibayar dahulu.');
     openModal({ title, submit: { ask: t('Hantar permohonan'), wait: t('Masuk senarai'), book: pk ? t('Tempah') : t('Hantar tempahan') }[mode],

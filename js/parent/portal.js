@@ -8,7 +8,7 @@ import { remindCard } from './v26.js';
 import { mediaGrid, publicUrl } from '../media.js';
 import '../pkg-usage.js';
 import { S, loadParent, insert, update, remove, refresh, markRead, subscribeNotifications, subscribeTables, setPassword, rpc } from '../data.js';
-import { $, esc, ic, F, RM, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, fmtDate, fmtShort, hm, todayISO, addDays, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
+import { $, esc, shortName, ic, F, RM, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, fmtDate, fmtShort, hm, todayISO, addDays, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
 import { T, byId, venueName, progName, staffName, invStatus, paidOf, creditOf, pkgRemaining } from '../admin/helpers.js';
 import { openReceipt } from '../receipt.js';
 import { openInvoice, openCreditNote } from '../invoice.js';
@@ -25,6 +25,7 @@ import { slotTab, personalTab, reloadSlots, sessionNotesCard, saveKidThumb } fro
 const PV = {};
 const NAV = [['utama', 'Utama', 'home'], ['jadual', 'Jadual', 'calendar'], ['tempah', 'Tempah', 'plus'], ['yuran', 'Yuran', 'wallet'], ['progres', 'Progres', 'trend'], ['akaun', 'Akaun', 'user']];
 const me = () => S.profile.id;
+const kidShort = k => shortName(k?.full_name, kids().map(x => x.full_name));
 const kids = () => T('students').filter(s => s.guardian_id === me() && !s.merged_into && !s.archived_at).sort((a, b) => a.full_name.localeCompare(b.full_name));
 const kidSet = () => new Set(kids().map(k => k.id));
 const myInvoices = () => { const ks = kidSet(); return T('invoices').filter(i => ks.has(i.student_id)); };
@@ -142,7 +143,7 @@ function onboardView() {
   return `${head(t('Selamat datang ke Portal Ibu Bapa'), t('Lengkapkan langkah ringkas ini sebelum mula.'))}${bar}<div class="card card-pad">${body}</div>`;
 }
 
-const kidTabs = () => kids().length > 1 ? `<div class="chips mb">${kids().map(k => `<button class="chip ${curKid()?.id === k.id ? 'on' : ''}" data-action="p-kid" data-id="${k.id}">${esc(k.full_name.split(' ')[0])}</button>`).join('')}</div>` : '';
+const kidTabs = () => kids().length > 1 ? `<div class="chips mb">${kids().map(k => `<button class="chip ${curKid()?.id === k.id ? 'on' : ''}" data-action="p-kid" data-id="${k.id}">${esc(kidShort(k))}</button>`).join('')}</div>` : '';
 const noKids = () => `<div class="card card-pad"><b>${t('Belum ada anak dipautkan.')}</b><p class="muted" style="margin-top:6px">${t('Hubungi admin akademi untuk memautkan akaun anda kepada anak anda.')}</p></div>`;
 const head = (title, sub) => `<div class="page-head"><div><h1>${title}</h1><p>${sub || ''}</p></div></div>`;
 const kindLabel = i => esc(tr(firstLine(i.description)) || LABEL[i.kind]);
@@ -621,7 +622,7 @@ function fbPrompt() {
     .sort((x, y) => (y.session_date || '').localeCompare(x.session_date || ''))[0];
   if (!a) return '';
   const { c } = classOf(a.session_id);
-  return `<div class="card card-pad mb"><b>${t('Bagaimana sesi {name} pada {d}?', { name: esc(kidName(a.student_id).split(' ')[0]), d: fmtShort(a.session_date) })}</b><div class="muted" style="font-size:12.5px">${c ? esc(where(c)) : ''}</div>
+  return `<div class="card card-pad mb"><b>${t('Bagaimana sesi {name} pada {d}?', { name: esc(kidShort(kids().find(x => x.id === a.student_id)) || kidName(a.student_id).split(' ')[0]), d: fmtShort(a.session_date) })}</b><div class="muted" style="font-size:12.5px">${c ? esc(where(c)) : ''}</div>
     <div class="stars" style="margin-top:8px">${[1, 2, 3, 4, 5].map(n => `<span data-action="p-fb" data-id="${a.id}|${n}">★</span>`).join('')}</div></div>`;
 }
 const starsInput = v => `<div class="stars" id="fbStars">${[1, 2, 3, 4, 5].map(n => `<span data-n="${n}" class="${n <= v ? 'on' : ''}">★</span>`).join('')}</div><input type="hidden" name="rating" value="${v || ''}">`;

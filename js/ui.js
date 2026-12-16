@@ -1,8 +1,16 @@
-export const APP_VERSION = 'v142';
+export const APP_VERSION = 'v143';
 // Pembantu UI dikongsi: ikon, format, lencana, modal, toast, borang.
 import { t, getLang } from './i18n.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Short display name that stays unique among siblings (e.g. 'Siew Zi Hin' vs 'Siew Cheng' -> 'Zi Hin', 'Cheng')
+export const shortName = (name, sibs = []) => {
+  const w = String(name || '').trim().split(/\s+/), f = w[0] || '';
+  const others = sibs.map(x => String(x || '').trim()).filter(x => x && x !== String(name || '').trim());
+  if (!others.some(o => o.split(/\s+/)[0].toLowerCase() === f.toLowerCase())) return f;
+  const rest = w.slice(1).join(' ');
+  return rest && !others.some(o => o.split(/\s+/).slice(1).join(' ').toLowerCase() === rest.toLowerCase()) ? rest : String(name || '');
+};
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Jambatan supaya modul boleh minta render semula tanpa import bulat */
