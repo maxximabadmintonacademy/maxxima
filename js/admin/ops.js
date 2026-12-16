@@ -15,7 +15,7 @@ const slotTxt = (cid, d) => { const c = byId('classes', cid); return d ? `${DAYS
 const bkWhen = b => b.action === 'request' ? `Pilihan: ${(b.pref_days || []).map(d => DAYS[d]).join(', ')} · ${b.pref_time || ''}${b.programme_id ? ' · ' + progName(b.programme_id) : ''}${b.venue_id ? ' · ' + venueName(b.venue_id) : ''}`
   : b.action === 'join' ? `Slot: ${slotTxt(b.class_id, b.session_date)}`
   : (b.action && b.action !== 'book')
-  ? `Sesi asal: ${slotTxt(b.from_class_id, b.from_date)}${b.session_date ? ' → ' + slotTxt(b.class_id, b.session_date) : ''}${b.pref_time ? ' · pilihan: ' + b.pref_time : ''}${b.reason ? ' · sebab: ' + b.reason : ''}`
+  ? (!b.from_class_id && b.action !== 'reschedule' ? `Sesi: ${slotTxt(b.class_id, b.session_date)}` : `Sesi asal: ${slotTxt(b.from_class_id, b.from_date)}${b.session_date ? ' → ' + slotTxt(b.class_id, b.session_date) : ''}`) + `${b.pref_time ? ' · pilihan: ' + b.pref_time : ''}${b.reason ? ' · sebab: ' + b.reason : ''}`
   : b.kind === 'group'
   ? (() => { const c = byId('classes', b.class_id); return `${b.session_date ? DAYS[parseISO(b.session_date).getDay()] + ', ' + fmtDate(b.session_date) : ''}${c ? ' · ' + hm(c.start_time) + '–' + hm(c.end_time) + ' · ' + progName(c.programme_id) + ' · ' + venueName(c.venue_id) : `${b.pref_time ? ' · ' + b.pref_time : ''}${b.programme_id ? ' · ' + progName(b.programme_id) : ''}${b.venue_id ? ' · ' + venueName(b.venue_id) : ''}${b.session_date ? ' · (slot tiada dalam jadual — pilih kelas semasa terima)' : ''}`}`; })()
   : `Hari pilihan: ${(b.pref_days || []).map(d => DAYS[d]).join(', ') || '—'}${b.pref_time ? ' · ' + b.pref_time : ''}${b.venue_id ? ' · ' + venueName(b.venue_id) : ''}${b.sessions ? ' · ' + b.sessions + ' sesi' : ''}`;
@@ -166,7 +166,12 @@ Object.assign(ACTIONS, {
     if (b.action && b.action !== 'book') return approveChange(b);
     if (!b.student_id) return toast('Padankan pelajar dahulu', true);
     if (b.kind === 'group') {
-      if (!b.session_date) return toast('Tempahan tiada tarikh', true);
+      if (!b.session_date) {   // cth. "Every Sunday 9–11 AM" — admin pilih tarikh sesi pertama
+        const c = byId('classes', b.class_id); let nx = addDays(todayISO(), 1);
+        if (c) for (let i = 1; i <= 7; i++) { const x = addDays(todayISO(), i); if (parseISO(x).getDay() === Number(c.weekday)) { nx = x; break; } }
+        return openModal({ title: 'Pilih tarikh sesi', submit: 'Terima', body: `<p class="muted" style="font-size:13px;margin-bottom:10px">Permintaan ini tiada tarikh${c ? ` (${esc(DAYS[c.weekday])} ${hm(c.start_time)}–${hm(c.end_time)})` : ''}. Pilih tarikh sesi yang mahu ditempah. Untuk jadual tetap setiap minggu, guna <b>Tetapkan slot mingguan</b> di profil pelajar.</p><div class="form">${F('Tarikh sesi', 'date', { type: 'date', value: nx, req: true, min: todayISO() })}</div>`,
+          onSubmit: async d => { b.session_date = d.date; await update('booking_requests', b.id, { session_date: d.date }); setTimeout(() => ACTIONS['bk-accept'](id), 0); } });
+      }
       if (!b.class_id) return pickClass(b, async (cid, same) => { if (!await acceptGroup(b, cid)) throw new Error(CANCELLED_MSG); let n = 1;
         if (same) for (const x of sameSlot(b)) { if (x.student_id) { if (await acceptGroup(x, cid)) n++; } else await update('booking_requests', x.id, { class_id: cid }); }
         toast(`${n} tempahan diterima`); app.render(); });
@@ -205,6 +210,8 @@ async function setFromStatus(b, status, note) {
   return s;
 }
 async function approveChange(b) {
+  if (!b.from_class_id && b.action !== 'reschedule' && b.class_id && b.session_date) b = { ...b, from_class_id: b.class_id, from_date: b.session_date };
+  if (!b.from_class_id || !b.from_date) return toast('Sesi asal tidak diketahui — tolak permintaan ini dan uruskan di Kalendar Sesi', true);
   const pol = { replacement_days: 30, ...(setting('policy', {}) || {}) }, now = new Date().toISOString(), personal = b.kind === 'personal';
   const done = async (note, extra = {}) => { await update('booking_requests', b.id, { status: 'accepted', handled_at: now, admin_note: note, ...extra }); toast('Permintaan diluluskan'); app.render(); };
   if (b.action === 'emergency') {
