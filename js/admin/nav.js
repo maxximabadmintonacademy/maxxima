@@ -25,7 +25,6 @@ export const NAV = [
   ] },
   { group: 'Pemasaran & Acara', items: [
     { id: 'berita', label: 'Pengumuman', icon: 'msg' },
-    { id: 'tawaran', label: 'Kelas & Slot Terbuka', icon: 'target' },
     { id: 'kandungan', label: 'Perancang Kandungan', icon: 'grid' },
     { id: 'acara', label: 'Perancang Acara', icon: 'flag' },
     { id: 'jersi', label: 'Pesanan Jersi', icon: 'tag', count: () => T('jersey_orders').filter(o => o.status === 'new').length },

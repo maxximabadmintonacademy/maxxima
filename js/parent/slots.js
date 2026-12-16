@@ -6,7 +6,7 @@ import { T, byId, venueName, progName, pkgRemaining } from '../admin/helpers.js'
 import { t } from '../i18n.js';
 import { tr } from '../i18n-dom.js';
 import { photoAvatar } from '../media.js';
-import { bandLbl, kidDots, fill, closeAt, fmtWhen, dayLbl, loadParentSlots, rules, ageCheck } from '../slots-core.js';
+import { bandLbl, fill, closeAt, fmtWhen, dayLbl, loadParentSlots, rules, ageCheck } from '../slots-core.js';
 
 const render = () => app.render();
 const me = () => S.profile?.id;
@@ -17,7 +17,7 @@ const pkgFor = (kid, prog, date) => T('student_packages').filter(p => p.student_
 function ensure() {
   if (S.pSlots && S.pSlots !== 'loading') return true;
   if (S.pSlots !== 'loading') {
-    S.pSlots = 'loading';
+    S.pSlots = 'loading'; S.pSlotsErr = null;
     const kids = S.mode === 'demo' ? (myKids().length ? myKids() : T('students').slice(0, 2)) : myKids();
     loadParentSlots(kids).then(r => { S.pSlots = r || []; render(); }).catch(e => { console.warn(e); S.pSlots = []; S.pSlotsErr = friendlyError(e); render(); });
   }
@@ -29,7 +29,7 @@ const kidState = (x, k) => (x.mine || []).find(m => m.student_id === k.id) || { 
 function actionFor(x, k) {
   const m = kidState(x, k), key = `${x.id}|${k.id}`, closed = x.state !== 'open' || closeAt(x) < new Date();
   if (m.status === 'booked' || m.status === 'present' || m.status === 'late') return `<span class="badge b-ok">✓ ${t('Tempat anak ditempah')}</span><a class="btn sm ghost" href="#jadual">${t('Urus di Jadual')}</a>`;
-  if (m.status === 'enrolled') return `<span class="badge b-muted">${t('Kelas tetap')} ✓</span>`;
+  if (m.status === 'enrolled') return `<span class="badge b-muted">${t('Slot tetap')} ✓</span>`;
   if (m.status === 'waiting') return `<span class="badge b-warn">${t('Senarai menunggu')}</span><button class="btn sm danger-o" data-action="sl-leave" data-id="${key}">${t('Keluar')}</button>`;
   if (m.status === 'pending') return `<span class="badge b-warn">${t('Menunggu pengesahan admin')}</span>`;
   if (closed) return `<span class="badge b-muted">${x.state === 'confirmed' ? t('Sesi disahkan') : t('Tempahan ditutup')}</span>`;
@@ -46,7 +46,6 @@ function card(x, k) {
         <div class="sl-meta">📍 ${esc(x.venue || '')}</div>
         <div class="sl-meta sl-court ${x.court_ok || x.state === 'confirmed' ? 'ok' : ''}">${(x.court_ok || x.state === 'confirmed') && x.court ? `✓ ${t('Gelanggang ditempah')}: <b>${esc(x.court)}</b>` : x.court_ok || x.state === 'confirmed' ? `✓ ${t('Gelanggang disahkan')}` : `🕓 ${t('Gelanggang belum disahkan')}`}</div>
         ${x.coach ? `<div class="sl-coach">${photoAvatar(x.coach, x.coach_photo, { size: 34 })}<span><b>Coach ${esc(x.coach)}</b></span></div>` : ''}</div></div>
-    ${kidDots(x.kids, x.cap)}
     <div class="sl-row"><b class="sl-joined">${t('{n}/{c} pelajar', { n: x.count, c: x.cap })}</b><span class="sl-left ${full ? 'full' : x.seats === 1 ? 'last' : ''}">${full ? t('Penuh') + (x.waiting ? ' · ' + t('{n} menunggu', { n: x.waiting }) : '') : x.seats === 1 ? t('Tinggal 1 tempat') : t('{n} tempat kosong', { n: x.seats })}</span></div>
     ${fill(x.count, x.cap, x.min)}
     <div class="sl-sub">${t('Minimum {n} pelajar', { n: x.min })} · ${below ? t('perlu {n} lagi untuk sesi berjalan', { n: x.min - x.count }) : `<b class="t-ok">✓ ${t('Minimum dicapai')}</b>`}</div>
@@ -63,9 +62,7 @@ export function slotTab(k) {
   const list = all.filter(x => (!vf || x.venue === vf) && (!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no' || kidState(x, k).status));
   const dates = [...new Set(list.map(x => x.date))];
   const r = rules();
-  const offers = T('class_offers').filter(o => o.status === 'open').length;
-  return `${offers ? `<div class="card card-pad mb" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><b>🎉 ${t('Kelas baharu dibuka')} (${offers})</b><div class="muted" style="font-size:12.5px">${t('Program atau kelas baharu yang menerima pendaftaran.')}</div></div><button class="btn sm" data-action="p-bk" data-id="offers">${t('Lihat')}</button></div>` : ''}
-  <div class="card card-pad mb sl-intro"><div class="filters">
+  return `<div class="card card-pad mb sl-intro"><div class="filters">
       <label class="field"><select data-on-change="sl-v"><option value="">${t('Semua lokasi')}</option>${vs.map(v => `<option ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label class="field"><select data-on-change="sl-p"><option value="">${t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(k.full_name.split(' ')[0]) })}</label></div>
@@ -74,7 +71,7 @@ export function slotTab(k) {
     ${dates.map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="sl-grid">${list.filter(x => x.date === d).map(x => card(x, k)).join('')}</div>`).join('')
       || `<div class="card empty">${t('Tiada slot dibuka buat masa ini.')}<br><span class="muted" style="font-size:12.5px">${t('Tak jumpa masa yang sesuai? Tekan "Mohon slot" — admin akan buka slot bila cukup permintaan.')}</span></div>`}
     <div class="card card-pad" style="margin-top:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${t('Tak jumpa slot yang sesuai?')}</b><div class="muted" style="font-size:12.5px">${t('Beritahu kami hari & masa pilihan. Bila cukup permintaan, slot baharu akan dibuka.')}</div></div>
-      <div class="actions"><button class="btn" data-action="sl-request" data-id="${k.id}">${t('Mohon slot')}</button><button class="btn ghost" data-action="p-bk" data-id="group">${t('Jadual kelas mingguan')}</button></div></div>`;
+      <div class="actions"><button class="btn" data-action="sl-request" data-id="${k.id}">${t('Mohon slot')}</button></div></div>`;
 }
 
 INPUTS['sl-v'] = v => { UI.slV = v; render(); };

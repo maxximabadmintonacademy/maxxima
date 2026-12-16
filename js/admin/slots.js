@@ -4,7 +4,7 @@ import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, update, remove, refresh, rpc, saveSetting } from '../data.js';
 import { ic, esc, F, UI, app, toast, openModal, confirmModal, pageHead, hm, todayISO, addDays, parseISO, fmtShort, DAYS } from '../ui.js';
 import { T, byId, venueName, progName, staffName } from './helpers.js';
-import { BANDS, bandLbl, STATE, rules, ruleOf, dayLbl, fill, fmtWhen, demoSlots } from '../slots-core.js';
+import { BANDS, bandLbl, STATE, rules, ruleOf, dayLbl, fill, fmtWhen, demoSlots, demoReserveFixedSlot } from '../slots-core.js';
 
 const render = () => app.render();
 const monOf = d => addDays(d, -((parseISO(d).getDay() + 6) % 7));
@@ -82,7 +82,7 @@ const lbl = x => `${dayLbl(x.date)} ${hm(x.start)}–${hm(x.end)} · ${progName(
 /* ---------------- Paparan ---------------- */
 VIEWS.slot = () => {
   load();
-  const head = pageHead('Slot & Tempahan', 'Buka slot 2–3 minggu awal → ibu bapa tempah sendiri → tutup 48 jam sebelum → tempah court → sahkan. Notifikasi ibu bapa hanya dihantar bila anda tekan Buka / Sahkan / Panggilan terakhir.',
+  const head = pageHead('Slot & Tempahan', 'Buka sesi bertarikh di sini. Pelajar slot tetap masuk automatik jika pakej sah dan berbaki; pelajar fleksibel boleh tempah tempat yang masih ada.',
     `<button class="btn" data-action="asl-settings">${ic('cog', 'sm')} Tetapan slot</button><button class="btn" data-action="asl-new">${ic('plus', 'sm')} Slot tambahan</button><button class="btn primary" data-action="asl-gen">${ic('calendar', 'sm')} Jana draf slot</button>`);
   if (!Array.isArray(S.aSlots)) return head + '<div class="boot">Memuatkan slot…</div>';
   const vf = UI.aslV || '', pf = UI.aslP || '', sf = UI.aslS || '', sel = UI.aslSel ||= new Set();
@@ -126,14 +126,23 @@ INPUTS['asl-chk'] = (v, el) => { const s = UI.aslSel ||= new Set(); if (el.check
 /* ---------------- Tindakan ---------------- */
 async function setState(ids, state, notify = true) {
   if (live()) return rpc('admin_slot_set', { p_ids: ids, p_state: state, p_notify: notify });
-  ids.forEach(id => { const s = byId('class_sessions', id); if (s && s.slot_state) { s.slot_state = state; if (state === 'open') s.opened_at ||= new Date().toISOString(); if (state === 'confirmed') s.court_at ||= new Date().toISOString(); } });
-  return ids.length;
+  let changed = 0;
+  for (const id of ids) {
+    const s = byId('class_sessions', id);
+    if (!s?.slot_state || s.status !== 'scheduled' || s.slot_state === state) continue;
+    if (state === 'open' && courtFirst() && !hasCourt({ ...s, groups: T('session_groups').filter(g => g.session_id === id) })) continue;
+    if (state === 'open') { demoReserveFixedSlot(s); s.opened_at ||= new Date().toISOString(); }
+    if (state === 'confirmed') s.court_at ||= new Date().toISOString();
+    s.slot_state = state;
+    changed++;
+  }
+  return changed;
 }
 Object.assign(ACTIONS, {
   'asl-wk': n => { const k = Number(n); UI.aslFrom = k ? addDays(from(), 7 * k) : monOf(todayISO()); S.aSlots = null; UI.aslSel = new Set(); render(); },
   'asl-sel': ids => { const s = UI.aslSel ||= new Set(), L = String(ids).split(',').filter(Boolean); if (L.every(i => s.has(i))) L.forEach(i => s.delete(i)); else L.forEach(i => s.add(i)); render(); },
   'asl-set': key => { const [id, st] = key.split('|'), x = slotOf(id);
-    if (st === 'open') return confirmModal({ title: 'Buka slot?', message: `${esc(lbl(x))}<br><br>Ibu bapa program & lokasi ini akan menerima notifikasi untuk tempah.`, ok: 'Buka & maklumkan', onOk: () => run(() => setState([id], 'open'), 'Slot dibuka') });
+    if (st === 'open') return confirmModal({ title: 'Buka slot?', message: `${esc(lbl(x))}<br><br>Pelajar slot tetap yang layak dimasukkan dahulu. Ibu bapa boleh semak Jadual atau tempah tempat yang masih ada.`, ok: 'Buka & maklumkan', onOk: () => run(() => setState([id], 'open'), 'Slot dibuka') });
     return run(() => setState([id], st), 'Slot dikemas kini'); },
   'asl-open-drafts': () => { const ids = S.aSlots.filter(x => x.state === 'draft' && x.coach_ok === 'ok').map(x => x.id);
     confirmModal({ title: `Buka ${ids.length} slot?`, message: 'Satu notifikasi ringkas dihantar kepada setiap ibu bapa berkaitan (bukan satu per slot). Coach juga dimaklumkan.', ok: 'Buka semua', onOk: () => run(() => setState(ids, 'open'), `${ids.length} slot dibuka`) }); },
