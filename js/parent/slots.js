@@ -29,6 +29,7 @@ const kidState = (x, k) => (x.mine || []).find(m => m.student_id === k.id) || { 
 function actionFor(x, k) {
   const m = kidState(x, k), key = `${x.id}|${k.id}`, closed = x.state !== 'open' || closeAt(x) < new Date();
   if (m.status === 'booked' || m.status === 'present' || m.status === 'late') return `<span class="badge b-ok">✓ ${t('Tempat anak ditempah')}</span><a class="btn sm ghost" href="#jadual">${t('Urus di Jadual')}</a>`;
+  if (m.status === 'unpaid') return `<span class="badge b-warn">${t('Slot tetap — belum ditempah')}</span><a class="btn sm primary" href="#yuran">${t('Bayar untuk dapatkan tempat')}</a>`;
   if (m.status === 'enrolled') return `<span class="badge b-muted">${t('Slot tetap')} ✓</span>`;
   if (m.status === 'waiting') return `<span class="badge b-warn">${t('Senarai menunggu')}</span><button class="btn sm danger-o" data-action="sl-leave" data-id="${key}">${t('Keluar')}</button>`;
   if (m.status === 'pending') return `<span class="badge b-warn">${t('Menunggu pengesahan admin')}</span>`;
