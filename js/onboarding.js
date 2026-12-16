@@ -95,11 +95,15 @@ export const STEP_NOTIF = {
         ? (isIOS() && !standalone() ? `<div class="hint warn" style="text-align:left">${t('Di iPhone, notifikasi hanya boleh dihidupkan selepas app dibuka dari skrin utama. Sila kembali ke langkah sebelum.')}</div>`
           : `<div class="hint warn" style="text-align:left">${t('Telefon atau pelayar ini tidak menyokong notifikasi. Anda masih boleh guna app, tetapi tidak akan menerima makluman segera — sila semak app setiap hari.')}</div>
              <button type="button" class="btn" data-ob="notif-na">${t('Saya faham — teruskan tanpa notifikasi')}</button>`)
-        : `<button type="button" class="btn primary lg" data-ob="notif">🔔 ${t('Hidupkan notifikasi')}</button><p class="muted" style="font-size:12.5px;margin-top:8px">${t('Tekan "Allow" / "Benarkan" apabila diminta.')}</p>`;
+        : `<button type="button" class="btn primary lg" data-ob="notif">🔔 ${t('Hidupkan notifikasi')}</button><p class="muted" style="font-size:12.5px;margin-top:8px">${t('Tekan "Allow" / "Benarkan" apabila diminta.')}</p>
+           ${st.notifTried ? `<div class="hint warn" style="text-align:left;margin-top:10px">${t('Tiada tetingkap "Allow" muncul? Pelayar mungkin menyekatnya secara senyap.')}</div><ol class="ob-steps">${isIOS()
+             ? `<li>${t('Pastikan app dibuka dari ikon di skrin utama (bukan Safari)')}</li><li>${t('Buka Settings iPhone → Notifications → Maxxima → Allow Notifications')}</li>`
+             : `<li>${t('Tekan ikon')} <b>🔒</b> / <b>⋮</b> ${t('di sebelah alamat → Tetapan laman → Notifikasi → Benarkan')}</li><li>${t('Atau buka Tetapan telefon → Apps → Chrome / Maxxima → Notifikasi')}</li>`}</ol>
+             <button type="button" class="btn" data-ob="recheck">↻ ${t('Semak semula')}</button> <button type="button" class="btn" data-ob="notif-na">${t('Teruskan dahulu — hidupkan kemudian di Akaun')}</button>` : ''}`;
     return `<div class="ob-ico">🔔</div><h2>${t('Hidupkan notifikasi')}</h2>
       <p class="ob-lead">${t('Slot latihan, last call 72 jam, perubahan jadual dan invois dimaklumkan melalui notifikasi app — bukan lagi group WhatsApp.')}</p>${body}`;
   },
-  canNext: st => perm() === 'granted' || st.notifNA || t('Sila hidupkan notifikasi dahulu.'),
+  canNext: st => perm() === 'granted' || st.notifNA || st.notifTried || t('Sila tekan "Hidupkan notifikasi" dahulu.'),
   next: async st => { const ok = perm() === 'granted'; if (ok) await ensurePush(); await save({ p_notif: ok }); return true; },
 };
 
@@ -153,7 +157,10 @@ async function onClick(e) {
   if (k === 'skip-install') { st.skipInstall = true; return draw(); }
   if (k === 'notif-na') { st.notifNA = true; return go(); }
   if (k === 'copy') { try { await navigator.clipboard.writeText(location.origin + location.pathname); toast(t('Pautan disalin')); } catch { toast(location.origin + location.pathname); } return; }
-  if (k === 'notif') { try { const r = await Notification.requestPermission(); if (r === 'granted') await ensurePush(); else toast(t('Notifikasi tidak dibenarkan. Ikut langkah untuk membenarkannya.'), true); } catch { /* abaikan */ } return draw(); }
+  if (k === 'notif') {   // sesetengah pelayar tidak tunjuk tetingkap (disekat senyap) atau tidak pernah selesai → beri jalan keluar
+    try { const r = await Promise.race([Notification.requestPermission(), new Promise(res => setTimeout(() => res('timeout'), 8000))]);
+      if (r === 'granted') await ensurePush(); else toast(t('Notifikasi tidak dibenarkan. Ikut langkah untuk membenarkannya.'), true); } catch { /* abaikan */ }
+    if (perm() !== 'granted') st.notifTried = true; return draw(); }
   if (k === 'next') return go(b);
   if (s.on?.[k]) { try { await s.on[k](b, st, draw); } catch (err) { toast(friendlyError(err), true); } }
 }
