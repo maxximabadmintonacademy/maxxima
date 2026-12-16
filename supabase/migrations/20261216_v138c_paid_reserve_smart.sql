@@ -1,0 +1,3 @@
+-- v138c: reserve_fixed_for_student (dipanggil bila bayaran mengaktifkan pakej) kini juga menempah pelajar
+-- jadual tetap ke slot tambahan yang dibuka (smart_reserve_fixed), dan memaklumkan ibu bapa sekali.
+-- Definisi penuh telah digunakan terus ke pangkalan data (apply_migration v138c_paid_reserve_smart).
