@@ -20,7 +20,7 @@ export const NAV = [
     { id: 'kemasukan', label: 'Pendaftaran', icon: 'userplus', count: () => T('students').filter(s => ['pending', 'awaiting_payment'].includes(s.status)).length },
     { id: 'pelajar', label: 'Senarai Pelajar', icon: 'users' },
     { id: 'slot', label: 'Slot & Tempahan', icon: 'grid', count: () => slotQueueCount(), red: true },
-    { id: 'tempahan', label: 'Tempahan', icon: 'calendar', count: () => T('booking_requests').filter(b => b.status === 'new').length, red: true },
+    { id: 'tempahan', label: 'Permintaan Ibu Bapa', icon: 'calendar', count: () => T('booking_requests').filter(b => b.status === 'new').length, red: true },
     { id: 'importsesi', label: 'Import Sesi Invois', icon: 'calendar', count: () => T('session_import').filter(r => r.state === 'open').length },
   ] },
   { group: 'Pemasaran & Acara', items: [
@@ -32,7 +32,7 @@ export const NAV = [
   ] },
   { group: 'Operasi', items: [
     { id: 'kalendar', label: 'Kalendar Sesi', icon: 'calendar', count: () => sessionGaps().length, red: true },
-    { id: 'jadual', label: 'Jadual Mingguan', icon: 'grid' },
+    { id: 'jadual', label: 'Jadual Kelas Mingguan', icon: 'grid' },
     { id: 'kehadiran', label: 'Kehadiran', icon: 'check' },
     { id: 'kejohanan', label: 'Kejohanan', icon: 'trophy' },
     { id: 'skor', label: 'Skor Langsung', icon: 'flag' },

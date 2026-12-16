@@ -2,6 +2,7 @@
 // Bahagian 1: menu, Dashboard, Senarai Pelajar, Jadual Kelas, Kehadiran, Tetapan. Halaman lain ditambah berperingkat.
 export const AD = {
   // v129 portal coach: slot
+  "Sila lengkapkan": ["Please complete", "请完成"],
   "Senior Coach": ["Senior Coach", "高级教练"],
   "Assistant coach": ["Assistant coach", "助理教练"],
   "Jawapan dihantar — belum disahkan admin": ["Reply sent — not yet confirmed by admin", "已回复——管理员尚未确认"],

@@ -85,6 +85,8 @@ export function pkgMode(p) {
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
   return prev?.schedule_mode || 'unset';
 }
+/** Label cara latihan berkesan: Jadual Tetap / Fleksibel / Belum pilih. */
+export const modeLabel = p => ({ fixed: 'Jadual Tetap', flexible: 'Fleksibel', unset: 'Belum pilih (tetap / fleksibel)' })[pkgMode(p)];
 export const classHours = c => { const [a, b] = [c.start_time, c.end_time].map(t => { const [h, m] = String(t).split(':'); return +h + (+m || 0) / 60; }); return b - a; };
 export function ageOf(birth) {
   if (!birth) return null;

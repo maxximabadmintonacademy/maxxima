@@ -18,6 +18,8 @@ export const docLang = fallback => (active ? lang : fallback);
 
 const D = {
   // v129 slot latihan
+  "Jadual tetap — ditempah automatik": ["Fixed schedule — booked automatically", "固定课表——自动预订"],
+  "Fleksibel — tempah sendiri": ["Flexible — book yourself", "灵活——自行预订"],
   "Anak hadir slot yang sama setiap minggu. Tempat dikhaskan secara automatik bila admin buka slot — tidak perlu tempah. Masih boleh tukar / batal 48 jam lebih awal.": ["Your child attends the same slot every week. The place is reserved automatically when admin opens the slot — no need to book. You can still change / cancel 48 hours in advance.", "孩子每周参加同一时段。管理员开放时段时会自动保留名额——无需预订。仍可提前48小时更改/取消。"],
   "Slot yang sudah dibuka kekal ditempah untuk anak; minggu seterusnya anda tempah sendiri.": ["Slots already opened stay booked for your child; for later weeks you book yourself.", "已开放的时段将继续为孩子保留；之后的周次请自行预订。"],
   "Gelanggang ditempah": ["Court booked", "场地已预订"],

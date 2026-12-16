@@ -45,9 +45,9 @@ VIEWS.tempahan = () => {
 };
 const bkHead = tab => {
   const cnt = k => T('booking_requests').filter(b => b.status === k).length;
-  return `${pageHead('Tempahan Ibu Bapa', 'Tempahan sesi kumpulan (slot terbuka) dan permintaan sesi personal daripada portal ibu bapa — termasuk yang belum beli pakej.',
+  return `${pageHead('Permintaan Ibu Bapa', 'Personal coaching (Menunggu court), tukar / batal / kecemasan (dengan bukti), mohon sertai slot (umur) & Mohon slot. Buka slot & lihat tempahan kumpulan di <a href="#slot">Slot & Tempahan</a>.',
     `<button class="btn" data-action="cal-personal">${ic('plus', 'sm')} Sesi Personal</button><button class="btn primary" data-action="bk-manual">${ic('plus', 'sm')} Tempahan Manual / Bulk</button>`)}
-  <div class="chips">${[['new', 'Baharu'], ['accepted', 'Diterima'], ['rejected', 'Ditolak'], ['cancelled', 'Dibatalkan'], ['all', 'Semua'], ['waitlist', 'Senarai menunggu']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="bk-tab" data-id="${k}" style="cursor:pointer">${l}${k === 'waitlist' ? ` <span class="n">${T('waitlist').filter(w => w.status === 'waiting' || w.status === 'offered').length}</span>` : k !== 'all' ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>`;
+  <div class="chips">${[['new', 'Baharu'], ['accepted', 'Diterima'], ['rejected', 'Ditolak'], ['cancelled', 'Dibatalkan'], ['all', 'Semua'], ['waitlist', 'Menunggu jadual tetap']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="bk-tab" data-id="${k}" style="cursor:pointer">${l}${k === 'waitlist' ? ` <span class="n">${T('waitlist').filter(w => w.status === 'waiting' || w.status === 'offered').length}</span>` : k !== 'all' ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>`;
 };
 const nrm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const ph9 = x => String(x || '').replace(/\D/g, '').slice(-9);
@@ -81,7 +81,7 @@ const sameSlot = b => T('booking_requests').filter(x => x.id !== b.id && x.statu
 function waitlistBody() {
   const L = T('waitlist').filter(w => w.status !== 'cancelled' && w.status !== 'enrolled').sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
   const fill = c => T('class_enrolments').filter(e => e.class_id === c.id).length;
-  return `<div class="card card-pad mb muted" style="font-size:13px">Ibu bapa boleh masuk senarai menunggu untuk kelas penuh dari portal. Bila seorang pelajar dikeluarkan dari kelas, giliran pertama ditawarkan tempat secara automatik (notifikasi kepada ibu bapa & admin).
+  return `<div class="card card-pad mb muted" style="font-size:13px"><b>Ini senarai menunggu untuk slot mingguan TETAP</b> (kelas penuh). Senarai menunggu untuk satu tarikh slot diurus automatik di <a href="#slot">Slot & Tempahan</a>. Ibu bapa boleh masuk senarai menunggu untuk kelas penuh dari portal. Bila seorang pelajar dikeluarkan dari kelas, giliran pertama ditawarkan tempat secara automatik (notifikasi kepada ibu bapa & admin).
     <div style="margin-top:8px"><button class="btn sm" data-action="wl-add">${ic('plus', 'sm')} Tambah ke senarai menunggu</button></div></div>
   <div class="card"><ul class="list">${L.map((w, i) => { const c = byId('classes', w.class_id), f = c ? fill(c) : 0, room = c && f < c.capacity;
     return `<li class="list-item" style="flex-wrap:wrap">${avatar(studentName(w.student_id))}<div class="li-main"><div class="li-title">${esc(studentName(w.student_id))} ${w.status === 'offered' ? '<span class="badge b-ok">Ditawarkan</span>' : '<span class="badge b-warn">Menunggu</span>'}</div>

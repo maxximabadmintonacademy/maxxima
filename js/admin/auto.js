@@ -2,7 +2,7 @@
 import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, rpc, loadRange } from '../data.js';
 import { ic, esc, F, RM, UI, app, toast, openModal, confirmModal, pageHead, todayISO, addDays, monthKey, monthLabel, fmtShort } from '../ui.js';
-import { T, byId, progName, studentName, staffName, billing, EXTRA_TASKS } from './helpers.js';
+import { T, byId, progName, studentName, staffName, billing, EXTRA_TASKS, pkgMode } from './helpers.js';
 import { sellPackage } from './finance.js';
 import { itemsOf, saveItems, lineAmount } from './invoice-items.js';
 import { sTime, sHours, isPersonal, groupsOf, sCoach } from './sessions.js';
@@ -30,14 +30,14 @@ export function monthlyCandidates(M) {
       const pkg = byId('packages', last.package_id), price = Number(pkg?.price ?? last.price ?? 0);
       const adj = T('billing_adjustments').filter(a => a.status === 'pending' && a.student_id === st.id && (!a.apply_month || a.apply_month <= M));
       const adjSum = adj.reduce((n, a) => n + (a.kind === 'credit' ? -1 : 1) * Number(a.amount), 0);
-      out.push({ st, sp: last, pkg, price, adj, total: Math.max(price + adjSum, 0), fixed: last.schedule_mode !== 'flexible', auto: !!last.auto_renew });
+      out.push({ st, sp: last, pkg, price, adj, total: Math.max(price + adjSum, 0), fixed: pkgMode(last) === 'fixed', auto: !!last.auto_renew });
     }
   }
   return out.sort((a, b) => a.st.full_name.localeCompare(b.st.full_name));
 }
 async function runOne(x, due) {
   const pkg = x.pkg || { id: x.sp.package_id, name: x.sp.name, programme_id: x.sp.programme_id, sessions: x.sp.sessions_total, unit: x.sp.unit, valid_days: x.sp.valid_days, schedule_mode: x.sp.schedule_mode };
-  const inv = await sellPackage({ studentId: x.st.id, pkg, price: x.price, mode: x.sp.schedule_mode || 'fixed', due, autoRenew: !!x.sp.auto_renew });
+  const inv = await sellPackage({ studentId: x.st.id, pkg, price: x.price, mode: pkgMode(x.sp) === 'unset' ? 'parent' : pkgMode(x.sp), due, autoRenew: !!x.sp.auto_renew });
   const neu = T('student_packages').find(p => p.invoice_id === inv.id);
   if (neu) await update('student_packages', neu.id, { renewal_of: x.sp.id });
   await update('student_packages', x.sp.id, { renewal_sent: true });

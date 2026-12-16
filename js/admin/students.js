@@ -6,7 +6,7 @@ import { msgLeadThanks, msgTrialReminder, msgTrialConfirm, msgTrialCancel, msgEn
 import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory } from '../data.js';
 import { ic, esc, F, RM, sum, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, fmtShort, hm, todayISO, addDays, monthKey, monthLabel, DAYS, waLink, LABEL, barColor } from '../ui.js';
-import { T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, catalogFor, daysLeft, trialSession } from './helpers.js';
+import { T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, catalogFor, daysLeft, trialSession, modeLabel, pkgMode } from './helpers.js';
 import { sellPackage, dueDefault } from './finance.js';
 
 const venueOpts = (blank = '— Pilih lokasi —') => [['', blank], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])];
@@ -205,7 +205,7 @@ function enrolState(s) {
   const enr = T('class_enrolments').filter(e => e.student_id === s.id);
   const invs = T('invoices').filter(i => (i.student_id === s.id || T('invoice_items').some(it => it.invoice_id === i.id && it.student_id === s.id)) && i.status !== 'void');
   const sp = latestPkg(s.id);
-  const placed = !!(s.programme_id && sp && (sp.schedule_mode === 'flexible' || enr.length));
+  const placed = !!(s.programme_id && sp && (pkgMode(sp) !== 'fixed' || enr.length));   // fleksibel / ibu bapa pilih: tiada kelas diperlukan
   const issued = !!(sp && sp.invoice_id);
   const allPaid = issued && invs.every(i => i.status === 'paid');
   const step = !placed ? 2 : !issued ? 3 : !allPaid ? 4 : 5;
@@ -222,7 +222,7 @@ VIEWS.kemasukan = () => {
     return `<div class="card mb enrol-card">
       <div class="enrol-head">
         <div class="cell-person" style="min-width:230px">${avatar(s.full_name)}<div><b>${esc(s.full_name)}</b>${/^Daftar online/.test(s.notes || '') ? ' <span class="badge b-info">Daftar online</span>' : ''}<span>${s.birth_date ? ageOf(s.birth_date) + ' thn · ' : ''}${esc(s.guardian_name || '—')} · ${esc(s.guardian_phone || '')}</span></div></div>
-        <div class="muted" style="font-size:12.5px;flex:1;min-width:200px">${esc(progName(s.programme_id))}${sp ? ` · ${esc(sp.name)} (${LABEL[sp.schedule_mode]}) · <b style="color:var(--ink)">${RM(sp.price)}</b>` : ' · <span style="color:var(--warn)">pakej belum dipilih</span>'}</div>
+        <div class="muted" style="font-size:12.5px;flex:1;min-width:200px">${esc(progName(s.programme_id))}${sp ? ` · ${esc(sp.name)} (${modeLabel(sp)}) · <b style="color:var(--ink)">${RM(sp.price)}</b>` : ' · <span style="color:var(--warn)">pakej belum dipilih</span>'}</div>
         <div class="actions">
           ${s.guardian_phone ? `<a class="btn sm" href="${waLink(s.guardian_phone, withLang(langOf(s), () => msgEnrolEnquiry({ guardian: s.guardian_name, student: s.full_name })))}" target="_blank" rel="noopener">${ic('msg', 'sm')}</a>` : ''}
           <button class="btn sm" data-action="student-edit" data-id="${s.id}">${ic('edit', 'sm')}</button>
@@ -233,7 +233,7 @@ VIEWS.kemasukan = () => {
       <div class="enrol-body">
         ${/^Daftar online/.test(s.notes || '') && st.step <= 2 ? `<div class="enrol-msg" style="font-size:12.5px">${esc(s.notes)}${T('student_programmes').some(x => x.student_id === s.id) ? `<br>Minat: <b>${esc(T('student_programmes').filter(x => x.student_id === s.id).map(x => progName(x.programme_id)).join(', '))}</b>` : ''}${s.venue_id ? ` · Lokasi: <b>${esc(venueName(s.venue_id))}</b>` : ''}</div>` : ''}
         ${st.step === 2 ? `<div class="enrol-msg">Semak maklumat, kemudian terima dengan memilih pakej dan kelas (atau mod fleksibel). Jika tidak sesuai, tekan <b>Tolak</b>.</div><button class="btn primary" data-action="enrol-place" data-id="${s.id}">${ic('tick', 'sm')} Terima & Tetapkan Penempatan</button>` : ''}
-        ${st.step === 3 ? `<div class="enrol-msg">${esc(st.sp.name)}: ${st.sp.schedule_mode === 'flexible' ? '<span class="badge b-info">Fleksibel — ibu bapa tempah sendiri</span>' : st.enr.map(e => { const c = byId('classes', e.class_id); return c ? `<span class="badge b-muted">${DAYS[c.weekday].slice(0, 3)} ${hm(c.start_time)} · ${esc(venueName(c.venue_id))}</span>` : ''; }).join(' ')} <button class="btn sm ghost" data-action="enrol-place" data-id="${s.id}">ubah</button></div><button class="btn primary" data-action="enrol-invoice" data-id="${s.id}">${ic('file', 'sm')} Keluarkan Invois</button>` : ''}
+        ${st.step === 3 ? `<div class="enrol-msg">${esc(st.sp.name)}: ${pkgMode(st.sp) === 'flexible' ? '<span class="badge b-info">Fleksibel — ibu bapa tempah sendiri</span>' : pkgMode(st.sp) === 'unset' ? '<span class="badge b-warn">Ibu bapa akan pilih tetap / fleksibel di portal</span>' : st.enr.map(e => { const c = byId('classes', e.class_id); return c ? `<span class="badge b-muted">${DAYS[c.weekday].slice(0, 3)} ${hm(c.start_time)} · ${esc(venueName(c.venue_id))}</span>` : ''; }).join(' ')} <button class="btn sm ghost" data-action="enrol-place" data-id="${s.id}">ubah</button></div><button class="btn primary" data-action="enrol-invoice" data-id="${s.id}">${ic('file', 'sm')} Keluarkan Invois</button>` : ''}
         ${st.step === 4 ? `<div class="enrol-msg">Invois dikeluarkan — menunggu pembayaran: ${st.invs.map(i => `<span class="badge b-${i.status === 'paid' ? 'ok' : invStatus(i) === 'overdue' ? 'bad' : 'warn'}">${esc(i.number)} · ${RM(i.amount)}</span>`).join(' ')}</div>
           <div class="actions"><button class="btn primary" data-action="enrol-pay" data-id="${s.id}">${ic('wallet', 'sm')} Sahkan Bayaran (${RM(st.owing)})</button>${s.guardian_phone ? `<a class="btn" href="${waLink(s.guardian_phone, withLang(langOf(s), () => msgEnrolInvoice({ guardian: s.guardian_name, student: s.full_name, amount: RM(st.owing), numbers: st.invs.filter(i => i.status === 'issued').map(i => i.number).join(', ') })))}" target="_blank" rel="noopener">${ic('msg', 'sm')} Peringatan</a>` : ''}</div>` : ''}
         ${st.step === 5 ? `<div class="enrol-msg" style="color:var(--ok)"><b>Bayaran penuh disahkan.</b> Tempat pelajar boleh dijamin.</div><button class="btn accent" data-action="enrol-activate" data-id="${s.id}">${ic('tick', 'sm')} Aktifkan Pelajar</button>` : ''}
@@ -254,7 +254,8 @@ function placementInner(s, prog, venue, mode, selectedClasses, pkgId, price) {
       </label>
       ${F('Harga (RM) — ubah untuk kadar lama pelajar sedia ada', 'price', { type: 'number', step: '0.01', min: 0, value: price ?? pkg?.price ?? '', req: true, full: true })}
     </div>
-    ${mode === 'flexible' ? `<div class="hint" style="margin-top:14px">Mod fleksibel: tiada kelas tetap. Ibu bapa menempah sesi sendiri daripada kelas program <b>${esc(progName(prog))}</b> (${T('classes').filter(c => c.active && c.programme_id === prog).length} kelas) di Portal Ibu Bapa.</div>`
+    ${mode === 'parent' ? `<div class="hint" style="margin-top:14px">Ibu bapa akan pilih di portal: <b>jadual tetap</b> (pilih slot mingguan, ditempah automatik) atau <b>fleksibel</b> (tempah sendiri di Slot latihan). Tiada kelas perlu dipilih sekarang.</div>`
+    : mode === 'flexible' ? `<div class="hint" style="margin-top:14px">Mod fleksibel: tiada kelas tetap. Ibu bapa menempah sesi sendiri daripada kelas program <b>${esc(progName(prog))}</b> (${T('classes').filter(c => c.active && c.programme_id === prog).length} kelas) di Portal Ibu Bapa.</div>`
     : `<div class="f" style="margin-top:14px"><span>Kelas tetap${pkg ? ` (pakej ${pkg.sessions} sesi)` : ''}</span>
       <div class="checklist">${classes.map(c => { const n = enrolledIn(c.id).filter(e => e.student_id !== s.id).length, full = n >= c.capacity; return `<label class="check-row ${full ? 'full' : ''}"><input type="checkbox" name="class_ids" value="${c.id}" ${selectedClasses.includes(c.id) ? 'checked' : ''} ${full && !selectedClasses.includes(c.id) ? 'disabled' : ''}><span>${DAYS[c.weekday]} ${hm(c.start_time)}–${hm(c.end_time)} · ${esc(venueName(c.venue_id))} · ${esc(staffName(c.coach_id))}</span><em>${n}/${c.capacity}${full ? ' penuh' : ''}</em></label>`; }).join('') || `<div class="muted" style="padding:10px">Tiada kelas ${esc(progName(prog))}${venue ? ' di ' + esc(venueName(venue)) : ''}. Cipta di <a href="#jadual" data-action="close-modal">Jadual Kelas</a>.</div>`}</div></div>`}`;
 }
@@ -292,16 +293,16 @@ Object.assign(ACTIONS, {
       title: `Penempatan — ${esc(s.full_name)}`, wide: true, submit: 'Simpan Penempatan',
       body: `<div class="form-grid">
         ${F('Program', 'programme_id', { value: s.programme_id, opts: progOpts(), req: true })}
-        ${F('Cara latihan', 'mode', { value: keep?.schedule_mode || 'fixed', opts: [['fixed', 'Jadual tetap (kelas ditetapkan admin)'], ['flexible', 'Fleksibel (ibu bapa tempah sendiri)']] })}
+        ${F('Cara latihan', 'mode', { value: keep?.mode_set_at ? keep.schedule_mode : 'parent', opts: [['parent', 'Ibu bapa pilih di portal (tetap / fleksibel)'], ['fixed', 'Jadual tetap — anak ditempah automatik setiap slot mingguan dibuka'], ['flexible', 'Fleksibel — ibu bapa tempah sendiri di Slot latihan']] })}
         ${F('Tapis lokasi kelas', 'venue_id', { value: s.venue_id || '', opts: venueOpts('Semua lokasi'), full: true })}
-      </div><div id="placeArea" style="margin-top:14px">${placementInner(s, s.programme_id, s.venue_id, keep?.schedule_mode || 'fixed', sel, keep?.package_id, keep?.price)}</div>`,
+      </div><div id="placeArea" style="margin-top:14px">${placementInner(s, s.programme_id, s.venue_id, keep?.mode_set_at ? keep.schedule_mode : 'parent', sel, keep?.package_id, keep?.price)}</div>`,
       onSubmit: async d => {
         const pkg = byId('packages', d.package_id); if (!pkg) { toast('Pilih pakej', true); return false; }
         const ids = [].concat(d.class_ids || []);
         if (d.mode === 'fixed' && !ids.length) { toast('Pilih sekurang-kurangnya satu kelas', true); return false; }
         const venue = d.mode === 'fixed' ? byId('classes', ids[0]).venue_id : val(d.venue_id);
         await update('students', id, { programme_id: d.programme_id, venue_id: venue });
-        const row = { package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, price: Number(d.price), valid_days: pkg.valid_days, schedule_mode: d.mode };
+        const row = { package_id: pkg.id, programme_id: pkg.programme_id, name: pkg.name, sessions_total: pkg.sessions, price: Number(d.price), valid_days: pkg.valid_days, schedule_mode: d.mode === 'parent' ? (pkg.schedule_mode || 'flexible') : d.mode, mode_set_at: d.mode === 'parent' ? null : new Date().toISOString() };
         if (keep) await update('student_packages', keep.id, row); else await insert('student_packages', { ...row, student_id: id, status: 'pending' });
         await syncEnrolments(id, d.mode === 'fixed' ? ids : []); toast('Penempatan disimpan'); app.render();
       },
@@ -318,7 +319,7 @@ Object.assign(ACTIONS, {
     const s = byId('students', id), sp = latestPkg(id);
     openModal({
       title: `Keluarkan Invois — ${esc(s.full_name)}`, submit: 'Keluarkan Invois',
-      body: `<p style="margin-bottom:12px"><b>${esc(sp.name)}</b> · ${LABEL[sp.schedule_mode]} · ${sp.sessions_total} sesi · sah ${sp.valid_days} hari selepas bayaran</p>
+      body: `<p style="margin-bottom:12px"><b>${esc(sp.name)}</b> · ${modeLabel(sp)} · ${sp.sessions_total} sesi · sah ${sp.valid_days} hari selepas bayaran</p>
       <div class="form-grid">
         ${F('Harga pakej (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: sp.price, req: true })}
         ${F('Yuran pendaftaran (RM)', 'reg', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
@@ -530,7 +531,7 @@ VIEWS.pelajar = () => {
         return `<tr class="click ${sel.has(s.id) ? 'sel' : ''}" data-action="student-view" data-id="${s.id}">
           <td class="selcol" data-action="st-sel" data-id="${s.id}"><span class="cbx ${sel.has(s.id) ? 'on' : ''}"></span></td>
           <td><div class="cell-person">${avatar(s.full_name)}<div><b>${esc(s.full_name)}</b><span>${s.birth_date ? ageOf(s.birth_date) + ' thn' : '—'}${s.status !== 'active' ? ' · ' + LABEL[s.status] : ''}${s.archived_at ? ' · Arkib' : ''}${s.merged_into ? ' · digabung ke ' + esc(byId('students', s.merged_into)?.full_name || 'profil lain') : ''}</span>${s.fee_exempt ? '<span class="badge b-lime" style="margin-top:3px">Tiada yuran</span>' : ''}</div></div></td>
-          <td>${esc(progNamesOf(s))}<div class="muted" style="font-size:12px">${lp ? LABEL[lp.schedule_mode] : ''}</div></td>
+          <td>${esc(progNamesOf(s))}<div class="muted" style="font-size:12px">${lp ? modeLabel(lp) : ''}</div></td>
           <td>${esc(venueName(s.venue_id))}</td>
           <td>${esc(s.guardian_name || '—')}<div class="muted" style="font-size:12px">${esc(s.guardian_phone || '')}${guardiansOf(s.id)[0]?.email ? ' · ' + esc(guardiansOf(s.id)[0].email) : ''}</div>${s.guardian_id ? '' : '<span class="badge b-warn" style="margin-top:3px">Belum dipautkan akaun</span>'}</td>
           <td style="min-width:120px" class="qcell" data-action="sq-att" data-id="${s.id}" title="Tanda kehadiran">${r == null ? '<span class="muted">—</span>' : `<div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><span style="width:${r}%;background:${barColor(r)}"></span></div><b class="num" style="font-size:12.5px">${r}%</b></div>`}</td>
@@ -599,7 +600,7 @@ Object.assign(ACTIONS, {
       </dl>
       ${unpaidBlock(id)}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Pakej</h4>
-      ${pkgs.length ? pkgs.slice(0, 4).map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--line)'};margin-bottom:6px"><b>${esc(p.name)}</b> ${badge(p.status === 'pending' ? 'pending' : p.status, p.status === 'pending' ? 'Menunggu bayaran' : p.status === 'completed' ? 'Sesi habis' : undefined)}<div class="meta">${LABEL[p.schedule_mode]} · ${p.status === 'pending' ? 'belum aktif' : `${pkgRemaining(p)} sesi berbaki (${p.sessions_used}/${p.sessions_total})${p.expires_on ? ' · tamat ' + fmtDate(p.expires_on) : ''}`} · ${RM(p.price)}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ada pakej.</div>'}
+      ${pkgs.length ? pkgs.slice(0, 4).map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--line)'};margin-bottom:6px"><b>${esc(p.name)}</b> ${badge(p.status === 'pending' ? 'pending' : p.status, p.status === 'pending' ? 'Menunggu bayaran' : p.status === 'completed' ? 'Sesi habis' : undefined)}<div class="meta">${modeLabel(p)} · ${p.status === 'pending' ? 'belum aktif' : `${pkgRemaining(p)} sesi berbaki (${p.sessions_used}/${p.sessions_total})${p.expires_on ? ' · tamat ' + fmtDate(p.expires_on) : ''}`} · ${RM(p.price)}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ada pakej.</div>'}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Kelas</h4>
       ${enr.length ? enr.map(c => `<div class="slot" style="border-left-color:var(--brand);margin-bottom:6px"><b>${esc(classLabel(c))}</b><div class="meta">${esc(staffName(c.coach_id))}${c.court ? ' · ' + esc(c.court) : ''}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ditempatkan dalam kelas.</div>'}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Invois terkini</h4>

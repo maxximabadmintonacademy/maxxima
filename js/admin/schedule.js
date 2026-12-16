@@ -32,7 +32,7 @@ VIEWS.jadual = () => {
   const nextOn = wd => addDays(t0, (wd - today + 7) % 7);
   const seats = classes.reduce((t, c) => t + seatCount(c.id, nextOn(c.weekday)), 0), cap = classes.reduce((t, c) => t + c.capacity, 0);
   return `
-  ${pageHead('Jadual Kelas', `${classes.length} kelas seminggu · penggunaan kapasiti ${cap ? Math.round(seats / cap * 100) : 0}%`, `<a class="btn" href="#kalendar">${ic('calendar', 'sm')} Kalendar Sesi</a><button class="btn primary" data-action="class-add">${ic('plus', 'sm')} Tambah Kelas</button>`)}
+  ${pageHead('Jadual Kelas Mingguan', `Templat kelas mingguan & slot tetap pelajar · ${classes.length} kelas seminggu. Buka sesi bertarikh untuk ibu bapa di Slot & Tempahan (had slot ikut program).`, `<a class="btn" href="#kalendar">${ic('calendar', 'sm')} Kalendar Sesi</a><button class="btn primary" data-action="class-add">${ic('plus', 'sm')} Tambah Kelas</button>`)}
   <div class="toolbar card" style="margin-bottom:14px;border-radius:var(--radius)">
     <label class="field">${ic('pin', 'sm')}<select data-on-change="sched-venue"><option value="">Semua lokasi</option>${T('venues').filter(v => v.active).map(v => `<option value="${v.id}" ${vf === v.id ? 'selected' : ''}>${esc(v.name)} — ${esc(v.area || '')}</option>`).join('')}</select></label>
     <button class="chip ${UI.showPers !== false ? 'on' : ''}" style="cursor:pointer" data-action="sched-pers">Slot personal (14 hari)</button>
