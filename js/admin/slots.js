@@ -248,6 +248,7 @@ Object.assign(ACTIONS, {
       ${F('Jana draf berapa minggu', 'open_weeks', { type: 'number', min: 1, max: 9, value: r.open_weeks })}${F('Laporan coach dalam (jam)', 'report_hours', { type: 'number', min: 1, value: r.report_hours })}</div>
       <label class="chk" style="margin-top:8px"><input type="checkbox" name="auto_last_call" ${r.auto_last_call ? 'checked' : ''}> Hantar panggilan terakhir secara automatik</label><br>
       <label class="chk" style="margin-top:8px"><input type="checkbox" name="court_first" ${r.court_first !== false ? 'checked' : ''}> Court dulu: slot hanya boleh dibuka selepas court ditempah</label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" name="smart" ${r.smart !== false ? 'checked' : ''}> Smart scheduling: kelas mingguan jadi slot (draf → court → coach → buka). Tempahan dalam sesi lama dipindah automatik ke slot yang dibuka pada masa &amp; lokasi sama</label>
       <div class="form-grid" style="margin-top:8px">${F('Amaran keputusan minimum (jam sebelum sesi)', 'decision_hours', { type: 'number', min: 49, value: r.decision_hours || 54 })}</div>
       <h4 style="margin:16px 0 6px;font-size:14px">Had & minimum ikut program</h4><table class="tbl"><tr><th>Program</th><th>Had biasa</th><th>Maks (kelulusan)</th><th>Minimum</th></tr>
       ${P.map(p => { const x = { ...r.default, ...(r.programmes?.[p] || {}) }; return `<tr><td>${p}</td><td><input type="number" min="1" name="${p}_cap" value="${x.cap}"></td><td><input type="number" min="1" name="${p}_max" value="${x.max}"></td><td><input type="number" min="1" name="${p}_min" value="${x.min}"></td></tr>`; }).join('')}</table>
@@ -255,7 +256,7 @@ Object.assign(ACTIONS, {
         <select name="ab_${c.id}"><option value="">Semua umur</option>${BANDS.map(([v, l]) => `<option value="${v}" ${c.age_band === v ? 'selected' : ''}>${l}</option>`).join('')}</select><input name="nt_${c.id}" value="${esc(c.slot_note || '')}" placeholder="Penerangan kad (pilihan)"></div>`).join('')}</div>`,
       onSubmit: async d => {
         const programmes = { ...(r.programmes || {}) }; P.forEach(p => { programmes[p] = { cap: Number(d[p + '_cap']), max: Number(d[p + '_max']), min: Number(d[p + '_min']) }; });
-        await saveSetting('slot_rules', { ...setting0(), close_hours: Number(d.close_hours), last_call_hours: Number(d.last_call_hours), open_weeks: Number(d.open_weeks), report_hours: Number(d.report_hours), auto_last_call: !!d.auto_last_call, court_first: !!d.court_first, decision_hours: Number(d.decision_hours) || 54, programmes });
+        await saveSetting('slot_rules', { ...setting0(), close_hours: Number(d.close_hours), last_call_hours: Number(d.last_call_hours), open_weeks: Number(d.open_weeks), report_hours: Number(d.report_hours), auto_last_call: !!d.auto_last_call, court_first: !!d.court_first, smart: !!d.smart, decision_hours: Number(d.decision_hours) || 54, programmes });
         for (const c of cls) { const ab = d['ab_' + c.id] || null, nt = (d['nt_' + c.id] || '').trim() || null; if (ab !== (c.age_band || null) || nt !== (c.slot_note || null)) await update('classes', c.id, { age_band: ab, slot_note: nt }); }
         toast('Tetapan slot disimpan'); S.aSlots = null; render(); } }); },
 });

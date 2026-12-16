@@ -98,7 +98,9 @@ export function calItems(from, to, f = {}) {
   const today = todayISO();
   for (let d = from > today ? from : today; d <= to; d = addDays(d, 1)) {
     const wd = parseISO(d).getDay();
-    T('classes').filter(c => c.active && c.weekday === wd && !have.has(c.id + '|' + d)).forEach(c => out.push({ s: null, c, date: d }));
+    T('classes').filter(c => c.active && c.weekday === wd && !have.has(c.id + '|' + d))
+      .filter(c => !(smartOn() && isSlotProg(c.programme_id) && T('class_sessions').some(x => { const xc = byId('classes', x.class_id); return x.session_date === d && x.slot_state && x.status !== 'cancelled' && xc?.programme_id === c.programme_id && sVenue(x, xc) === c.venue_id && sTime(x, xc)[0] === hm(c.start_time); })))
+      .forEach(c => out.push({ s: null, c, date: d }));
   }
   return out.filter(({ s, c }) => {
     if (f.venue && c.venue_id !== f.venue) return false;
@@ -128,8 +130,24 @@ export async function syncCoCoaches(sessionIds) {
     if (extra.length) for (const [n, x] of all.entries()) await insert('session_groups', { session_id: id, category: `Coach ${n + 1}`, coach_id: x, court: ss.court || c.court });
   }
 }
+/** Smart scheduling: program slot (Foundation/Performance/Elite) — sesi kelas mingguan ialah slot. */
+export const smartOn = () => { const r = setting('slot_rules') || {}; return r.enabled !== false && r.smart !== false; };
+export const isSlotProg = pid => { const n = byId('programmes', pid)?.name; return !!(n && (setting('slot_rules')?.programmes || {})[n]) && byId('programmes', pid)?.kind !== 'personal'; };
+/** Slot dibuka pada tarikh, lokasi, program & masa yang sama (untuk tempahan / kalendar). */
+export function openSlotFor(c, date, venue) {
+  if (!c || !smartOn() || !isSlotProg(c.programme_id)) return null;
+  const v = venue || c.venue_id, t0 = hm(c.start_time);
+  const L = T('class_sessions').filter(x => x.session_date === date && ['open', 'confirmed'].includes(x.slot_state) && x.status === 'scheduled' && x.class_id !== c.id)
+    .filter(x => { const xc = byId('classes', x.class_id); return xc && xc.programme_id === c.programme_id && sVenue(x, xc) === v && sTime(x, xc)[0] === t0; });
+  const used = x => T('attendance').filter(a => a.session_id === x.id && ['booked', 'present', 'late'].includes(a.status)).length;
+  return L.filter(x => used(x) < (x.cap || byId('classes', x.class_id)?.capacity || 99)).sort((a, b) => (a.age_band ? 1 : 0) - (b.age_band ? 1 : 0))[0] || null;
+}
 export async function ensureSession(classId, date) {
   const ex = T('class_sessions').find(s => s.class_id === classId && s.session_date === date);
+  const c0 = byId('classes', classId);
+  if (ex && ex.slot_state && ex.slot_state !== 'draft') return ex;
+  const sl = openSlotFor(c0, date, ex ? sVenue(ex, c0) : null);   // tempahan masuk slot yang sudah dibuka, bukan sesi lama
+  if (sl) return sl;
   if (ex) return ex;
   let ns;
   try { ns = await insert('class_sessions', { class_id: classId, session_date: date, status: 'scheduled' }); }
