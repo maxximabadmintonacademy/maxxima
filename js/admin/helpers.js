@@ -62,8 +62,29 @@ export function bookedIn(classId, date) {
   const sids = new Set(T('class_sessions').filter(x => x.class_id === classId && x.session_date === date && x.status !== 'cancelled').map(x => x.id));
   return [...new Set(T('attendance').filter(a => sids.has(a.session_id) && !enr.has(a.student_id) && !NOT_COMING.has(a.status)).map(a => a.student_id))];
 }
-/** Bilangan pelajar untuk satu sesi: pelajar tetap aktif + tempahan fleksibel. */
-export const seatCount = (classId, date) => activeEnrolledIds(classId).length + bookedIn(classId, date).length;
+/** Bilangan pelajar sebenar untuk satu sesi (sama seperti expected_students di pelayan):
+ *  sesi slot bertarikh (fixed_roster) / draf → hanya tempahan sebenar; sesi lama → pelajar tetap (kecuali yang batal) + tempahan. */
+export function seatCount(classId, date) {
+  const s = T('class_sessions').find(x => x.class_id === classId && x.session_date === date && x.status !== 'cancelled');
+  const rows = s ? T('attendance').filter(a => a.session_id === s.id) : [];
+  const coming = new Set(rows.filter(a => ['booked', 'present', 'late'].includes(a.status)).map(a => a.student_id));
+  if (s && (s.fixed_roster || s.slot_state === 'draft')) return coming.size;
+  const off = new Set(rows.filter(a => NOT_COMING.has(a.status)).map(a => a.student_id));
+  activeEnrolledIds(classId).forEach(id => { if (!off.has(id)) coming.add(id); });
+  return coming.size;
+}
+/** Had sebenar sesi: had slot (cap) jika ada, jika tidak had kelas. */
+export const sessionCap = (classId, date) => T('class_sessions').find(x => x.class_id === classId && x.session_date === date && x.status !== 'cancelled')?.cap ?? byId('classes', classId)?.capacity ?? 0;
+/** Cara latihan berkesan bagi pakej: 'fixed' | 'flexible' | 'unset' (belum dipilih).
+ *  Nilai lalai 'fixed' yang belum disahkan tidak dikira — guna polisi pakej, pilihan disahkan, atau pilihan pakej sebelum (pembaharuan). */
+export function pkgMode(p) {
+  const pol = T('packages').find(x => x.id === p.package_id)?.mode_policy;
+  if (pol === 'fixed' || pol === 'flexible') return pol;
+  if (p.mode_set_at) return p.schedule_mode || 'unset';
+  const prev = T('student_packages').filter(x => x.id !== p.id && x.student_id === p.student_id && x.programme_id === p.programme_id && x.mode_set_at)
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+  return prev?.schedule_mode || 'unset';
+}
 export const classHours = c => { const [a, b] = [c.start_time, c.end_time].map(t => { const [h, m] = String(t).split(':'); return +h + (+m || 0) / 60; }); return b - a; };
 export function ageOf(birth) {
   if (!birth) return null;

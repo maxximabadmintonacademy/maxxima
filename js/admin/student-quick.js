@@ -7,7 +7,7 @@ import { ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory, loadRange } from '../data.js';
 import '../pkg-usage.js';
 import { esc, RM, LABEL, badge, openModal, closeModal, toast, todayISO, addDays, fmtShort, DAYS, app } from '../ui.js';
-import { T, byId, progName, venueName, pkgRemaining, studentPackages, isOldPkg } from './helpers.js';
+import { T, byId, progName, venueName, pkgRemaining, studentPackages, isOldPkg, pkgMode } from './helpers.js';
 import { calItems, ensureSession, sTime, isPersonal } from './sessions.js';
 
 const ATT = ['present', 'late', 'absent', 'excused', 'late_cancel', 'trial'];
@@ -232,7 +232,10 @@ export function unscheduled() {
       const fut = T('attendance').some(a => a.student_id === p.student_id && a.session_date >= today && a.status === 'booked' && progKind(byId('classes', byId('class_sessions', a.session_id)?.class_id)?.programme_id) === 'personal');
       if (!fut) { seen.add(key); out.push({ p, kind: 'personal' }); }
     } else {
-      if (p.schedule_mode === 'flexible') {   // fleksibel: ibu bapa tempah sendiri — senarai jika tiada tempahan 14 hari akan datang
+      const mode = pkgMode(p), enrolled = T('class_enrolments').some(e => e.student_id === p.student_id && byId('classes', e.class_id)?.programme_id === p.programme_id && byId('classes', e.class_id)?.active !== false);
+      if (mode === 'unset' && enrolled) continue;   // sudah ada slot mingguan (tetap de facto)
+      if (mode === 'unset') { seen.add(key); out.push({ p, kind: 'choose' }); continue; }   // belum pilih tetap / fleksibel — jangan masukkan kelas lagi
+      if (mode === 'flexible') {   // fleksibel: ibu bapa tempah sendiri melalui Slot latihan — senarai jika tiada tempahan 14 hari akan datang
         if (p.status !== 'active') continue;
         const to = addDays(today, 14), booked = T('attendance').some(a => a.student_id === p.student_id && a.session_date >= today && a.session_date <= to && ['booked', 'present', 'late'].includes(a.status));
         if (!booked) { seen.add(key); out.push({ p, kind: 'flex' }); }
@@ -246,17 +249,17 @@ export function unscheduled() {
 }
 const usRow = ({ p, kind }) => { const s = byId('students', p.student_id);
   return `<li class="list-item"><div class="li-main"><div class="li-title">${esc(s?.full_name || '—')} <span class="badge ${p.status === 'active' ? 'b-ok' : 'b-warn'}">${p.status === 'active' ? 'Dibayar' : 'Menunggu bayaran'}</span></div>
-    <div class="li-sub">${esc(p.name)} · ${esc(progName(p.programme_id))} · baki ${pkgRemaining(p)}${s?.venue_id ? ' · ' + esc(venueName(s.venue_id)) : ''} · ${kind === 'personal' ? 'tiada sesi personal akan datang' : kind === 'flex' ? 'fleksibel · belum tempah 14 hari akan datang' + (p.book_reminded_at ? ' · diingatkan ' + fmtShort(String(p.book_reminded_at).slice(0, 10)) : '') : 'belum dalam kelas'}</div></div>
-    ${kind === 'personal' ? `<button type="button" class="btn sm primary" data-action="us-personal" data-id="${p.id}">Jadualkan sesi</button>` : kind === 'flex' ? `<button type="button" class="btn sm" data-action="us-remind" data-id="${p.id}">Ingatkan ibu bapa</button>` : `<button type="button" class="btn sm primary" data-action="us-enrol" data-id="${p.id}">Masukkan kelas</button>`}</li>`; };
+    <div class="li-sub">${esc(p.name)} · ${esc(progName(p.programme_id))} · baki ${pkgRemaining(p)}${s?.venue_id ? ' · ' + esc(venueName(s.venue_id)) : ''} · ${kind === 'personal' ? 'tiada sesi personal akan datang' : kind === 'choose' ? 'belum pilih jadual tetap / fleksibel' : kind === 'group' ? 'jadual tetap disahkan · belum ada slot mingguan' : kind === 'flex' ? 'fleksibel · belum tempah 14 hari akan datang' + (p.book_reminded_at ? ' · diingatkan ' + fmtShort(String(p.book_reminded_at).slice(0, 10)) : '') : 'belum dalam kelas'}</div></div>
+    ${kind === 'personal' ? `<button type="button" class="btn sm primary" data-action="us-personal" data-id="${p.id}">Jadualkan sesi</button>` : kind === 'flex' ? `<button type="button" class="btn sm" data-action="us-remind" data-id="${p.id}">Ingatkan ibu bapa</button>` : kind === 'choose' ? `<button type="button" class="btn sm" data-action="us-mode" data-id="${p.id}">Tetapkan cara latihan</button>` : `<button type="button" class="btn sm primary" data-action="us-enrol" data-id="${p.id}">Tetapkan slot mingguan</button>`}</li>`; };
 export function unschedCard() {
   const all = unscheduled(); if (!all.length) return '';
-  const L = all.filter(x => x.kind !== 'flex'), F2 = all.filter(x => x.kind === 'flex');
-  return `<div class="card mb" style="border-color:var(--warn)"><div class="card-head"><div><h3>${L.length ? `${L.length} pelajar belum dijadualkan${F2.length ? ` · ${F2.length} fleksibel belum tempah` : ''}` : `${F2.length} pelajar fleksibel belum tempah`}</h3><p>Sudah beli / bayar pakej tetapi belum ada dalam kelas atau jadual sesi</p></div><button type="button" class="btn sm" data-action="us-view">Lihat semua</button></div>
+  const L = all.filter(x => x.kind !== 'flex'), F2 = all.filter(x => x.kind === 'flex'), C = all.filter(x => x.kind === 'choose').length;
+  return `<div class="card mb" style="border-color:var(--warn)"><div class="card-head"><div><h3>${L.length ? `${L.length} pelajar perlu tindakan${F2.length ? ` · ${F2.length} fleksibel belum tempah` : ''}` : `${F2.length} pelajar fleksibel belum tempah`}</h3><p>${C ? `${C} belum pilih cara latihan · ` : ''}Tetap: tetapkan slot mingguan sekali — bila slot bertarikh dibuka, anak ditempah automatik jika pakej aktif & ada baki. Fleksibel: ibu bapa tempah sendiri di Slot latihan.</p></div><button type="button" class="btn sm" data-action="us-view">Lihat semua</button></div>
     <ul class="list">${[...L.slice(0, 4), ...F2.slice(0, L.length >= 4 ? 1 : 5 - L.length)].map(usRow).join('')}</ul></div>`;
 }
 ACTIONS['us-view'] = () => { const all = unscheduled(), L = all.filter(x => x.kind !== 'flex'), F2 = all.filter(x => x.kind === 'flex');
   openModal({ title: 'Pelajar belum dijadualkan', wide: true, cancel: 'Tutup',
-  body: `<h4 style="font-size:13.5px;margin:0 0 6px">Belum dalam kelas / tiada sesi (${L.length})</h4><p class="muted" style="margin-top:0;font-size:12.5px">Pakej kumpulan (jadual tetap) tanpa kelas, dan pakej personal tanpa sesi akan datang.</p>
+  body: `<h4 style="font-size:13.5px;margin:0 0 6px">Perlu tindakan (${L.length})</h4><p class="muted" style="margin-top:0;font-size:12.5px"><b>Belum pilih</b>: tetapkan cara latihan dahulu (ikut pilihan ibu bapa). <b>Jadual tetap</b>: pilih slot mingguan sekali sahaja. <b>Personal</b>: jadualkan sesi individu — bukan kelas tetap. Pelajar fleksibel tidak perlu dimasukkan ke kelas.</p>
     <ul class="list" style="margin:0 -20px 16px">${L.map(usRow).join('') || '<li class="empty">Semua pelajar sudah dijadualkan 🎉</li>'}</ul>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h4 style="font-size:13.5px;margin:0">Fleksibel: belum tempah 14 hari akan datang (${F2.length})</h4>${F2.length ? '<button type="button" class="btn sm primary" data-action="us-remind-all">Ingatkan semua ibu bapa</button>' : ''}</div>
     <p class="muted" style="font-size:12.5px">Ibu bapa tempah sendiri di portal. Peringatan automatik dihantar setiap Isnin 9 pagi (maks. sekali seminggu bagi setiap pakej).</p>
@@ -285,8 +288,20 @@ export async function enrolInto(sid, ids) {
   return n;
 }
 ACTIONS['us-enrol'] = id => { const p = byId('student_packages', id); if (!p) return; const s = byId('students', p.student_id);
-  openModal({ title: `Masukkan kelas — ${esc(s?.full_name || '')}`, submit: 'Daftar ke kelas',
-    body: `<p class="muted" style="margin-top:0">${esc(p.name)} · ${esc(progName(p.programme_id))}. Pilih satu atau lebih kelas (cth. Sabtu & Ahad). Pelajar akan muncul dalam senarai kelas & jadual sesi mingguan.</p>${classPicker(p.student_id, p.programme_id)}`,
-    onSubmit: async d => { const n = await enrolInto(p.student_id, d.cls); if (!n) { toast('Pilih sekurang-kurangnya satu kelas', true); return false; } toast(`Didaftar ke ${n} kelas`); app.render(); } }); };
+  if (pkgMode(p) === 'flexible') return toast('Pakej ini fleksibel — ibu bapa tempah sendiri di Slot latihan. Tukar cara latihan dahulu jika mahu jadual tetap.', true);
+  openModal({ title: `Tetapkan slot mingguan — ${esc(s?.full_name || '')}`, submit: 'Simpan slot mingguan',
+    body: `<p class="muted" style="margin-top:0">${esc(p.name)} · ${esc(progName(p.programme_id))}. Pilih slot mingguan tetap (cth. Sabtu & Ahad) — sekali sahaja. Setiap kali slot bertarikh dibuka, anak <b>ditempah automatik</b> jika pakej aktif & masih ada baki.</p>${classPicker(p.student_id, p.programme_id)}`,
+    onSubmit: async d => { const n = await enrolInto(p.student_id, d.cls); if (!n) { toast('Pilih sekurang-kurangnya satu slot', true); return false; }
+      if (!p.mode_set_at || p.schedule_mode !== 'fixed') await update('student_packages', p.id, { schedule_mode: 'fixed', mode_set_at: new Date().toISOString() });
+      toast(`Slot mingguan disimpan (${n})`); app.render(); } }); };
+ACTIONS['us-mode'] = id => { const p = byId('student_packages', id); if (!p) return; const s = byId('students', p.student_id);
+  openModal({ title: `Cara latihan — ${esc(s?.full_name || '')}`, cancel: 'Tutup', body: `<p class="muted" style="margin-top:0">${esc(p.name)} · ${esc(progName(p.programme_id))}. Ibu bapa belum memilih di portal. Tetapkan ikut pilihan ibu bapa (cth. melalui WhatsApp):</p>
+    <div class="card card-pad mb"><b>Fleksibel</b><p class="muted" style="font-size:12.5px;margin:4px 0 8px">Ibu bapa tempah sendiri slot yang dibuka di Slot latihan. Tidak perlu masuk kelas.</p><button type="button" class="btn" data-action="us-mode-set" data-id="${p.id}|flexible">Jadikan fleksibel</button></div>
+    <div class="card card-pad"><b>Jadual tetap</b><p class="muted" style="font-size:12.5px;margin:4px 0 8px">Anak ditempah automatik setiap kali slot mingguan yang dipilih dibuka.</p><button type="button" class="btn primary" data-action="us-mode-set" data-id="${p.id}|fixed">Pilih jadual tetap → slot mingguan</button></div>` }); };
+ACTIONS['us-mode-set'] = async key => { const [id, mode] = key.split('|'), p = byId('student_packages', id); if (!p) return;
+  if (mode === 'fixed') { closeModal(); return setTimeout(() => ACTIONS['us-enrol'](id), 60); }
+  await update('student_packages', id, { schedule_mode: 'flexible', mode_set_at: new Date().toISOString() });
+  for (const e of T('class_enrolments').filter(e => e.student_id === p.student_id && byId('classes', e.class_id)?.programme_id === p.programme_id)) await remove('class_enrolments', e.id);
+  closeModal(); toast('Ditetapkan fleksibel — ibu bapa tempah sendiri di Slot latihan'); app.render(); };
 ACTIONS['us-personal'] = id => { const p = byId('student_packages', id); if (!p) return; const s = byId('students', p.student_id);
   ACTIONS['cal-personal']?.({ students: [p.student_id], programme_id: p.programme_id, venue_id: s?.venue_id || '' }); };
