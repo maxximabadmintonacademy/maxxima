@@ -27,7 +27,7 @@ export function monthlyCandidates(M) {
       if (last.status === 'expired' && last.expires_on && last.expires_on < addDays(todayISO(), -45)) continue;   // sudah lama berhenti
       const kind = byId('programmes', prog)?.kind;
       if (st.fee_exempt && kind !== 'personal') continue;                               // tajaan: latihan kumpulan percuma
-      const pkg = byId('packages', last.package_id), price = Number(pkg?.price ?? last.price ?? 0);
+      const pkg = byId('packages', last.package_id), price = Number(last.price) > 0 ? Number(last.price) : Number(pkg?.price ?? 0);   // pelajar sedia ada kekal harga asal (cth. RM140); harga katalog baharu untuk pelajar baharu
       const adj = T('billing_adjustments').filter(a => a.status === 'pending' && a.student_id === st.id && (!a.apply_month || a.apply_month <= M));
       const adjSum = adj.reduce((n, a) => n + (a.kind === 'credit' ? -1 : 1) * Number(a.amount), 0);
       out.push({ st, sp: last, pkg, price, adj, total: Math.max(price + adjSum, 0), fixed: pkgMode(last) === 'fixed', auto: !!last.auto_renew });
