@@ -240,7 +240,7 @@ async function loadOpen() {
   render();
 }
 const myReq = k => T('booking_requests').filter(b => b.student_id === k.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-const REQ_ST = { new: ['Menunggu pengesahan', 'b-warn'], accepted: ['Diterima', 'b-ok'], rejected: ['Ditolak', 'b-bad'], cancelled: ['Dibatalkan', 'b-muted'] };
+const REQ_ST = { new: ['Menunggu pengesahan', 'b-warn'], accepted: ['Diterima', 'b-ok'], rejected: ['Ditolak', 'b-bad'], cancelled: ['Dibatalkan', 'b-muted'], archived: ['Tamat tempoh', 'b-muted'] };
 PV.tempah = () => {
   const k = curKid(); if (!k) return head(t('Tempah'), '') + noKids();
   const tab = ['personal', 'mine'].includes(UI.pBk) ? UI.pBk : 'slot';

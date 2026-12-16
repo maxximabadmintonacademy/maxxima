@@ -809,6 +809,7 @@ const D = {
   "Diterima": ["Accepted", "已接受"],
   "Ditolak": ["Rejected", "已拒绝"],
   "Dibatalkan": ["Cancelled", "已取消"],
+  "Tamat tempoh": ["Expired", "已过期"],
   "Belum ada permintaan.": ["No requests yet.", "暂无请求。"],
   "Sahkan tempahan?": ["Confirm booking?", "确认预订？"],
   "Tempahan dihantar. Admin akan sahkan.": ["Booking sent. Admin will confirm.", "预订已提交，管理员将确认。"],

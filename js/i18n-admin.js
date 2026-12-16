@@ -829,6 +829,7 @@ export const AD = {
   "Diterima": ["Accepted", "已接受"],
   "Ditolak": ["Rejected", "已拒绝"],
   "Dibatalkan": ["Cancelled", "已取消"],
+  "Diarkib": ["Archived", "已归档"],
   "Semua": ["All", "全部"],
   "WhatsApp penjaga": ["WhatsApp guardian", "WhatsApp 监护人"],
   "Terima": ["Accept", "接受"],

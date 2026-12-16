@@ -24,7 +24,7 @@ const bkName = b => byId('students', b.student_id)?.full_name || b.ext_name || '
 VIEWS.tempahan = () => {
   const tab = UI.bkTab || 'new', src = UI.bkSrc || '', q = (UI.bkQ || '').toLowerCase();
   if (tab === 'waitlist') return bkHead(tab) + waitlistBody();
-  const list = T('booking_requests').filter(b => (tab === 'all' || b.status === tab) && (!src || (src === 'unmatched' ? !b.student_id : (b.source || 'portal') === src)) && (!q || bkName(b).toLowerCase().includes(q)))
+  const list = T('booking_requests').filter(b => (tab === 'all' ? b.status !== 'archived' : b.status === tab) && (!src || (src === 'unmatched' ? !b.student_id : (b.source || 'portal') === src)) && (!q || bkName(b).toLowerCase().includes(q)))
     .sort((a, b) => (tab === 'new' ? (a.session_date || '9').localeCompare(b.session_date || '9') : 0) || (b.created_at || '').localeCompare(a.created_at || ''));
   const sel = UI.bkSel ||= new Set();
   return `${bkHead(tab)}
@@ -35,7 +35,7 @@ VIEWS.tempahan = () => {
   </div>${T('booking_requests').some(b => !b.student_id && b.status === 'new') ? `<div class="hint warn" style="margin-top:8px">${ic('alert', 'sm')} ${T('booking_requests').filter(b => !b.student_id && b.status === 'new').length} tempahan belum dipadankan dengan pelajar — pilih pelajar pada senarai di bawah.</div>` : ''}</div>
   <div class="card"><ul class="list">${list.slice(0, 300).map(b => { const st = byId('students', b.student_id), pk = st ? livePackages(b.student_id) : []; return `<li class="list-item" style="flex-wrap:wrap">
     ${b.status === 'new' && st ? `<input type="checkbox" class="bk-chk" data-on-change="bk-chk" data-key="${b.id}" ${sel.has(b.id) ? 'checked' : ''} style="width:auto;height:auto">` : ''}${avatar(bkName(b))}
-    <div class="li-main"><div class="li-title">${esc(bkName(b))} <span class="badge ${b.kind === 'group' ? 'b-info' : 'b-purple'}">${b.kind === 'group' ? 'Kumpulan' : 'Personal'}</span> <span class="badge ${ACT[b.action || 'book'][1]}">${ACT[b.action || 'book'][0]}</span>${b.late ? ' <span class="badge b-bad">&lt;48 jam</span>' : ''} ${badge(b.status === 'new' ? 'new' : b.status, { new: 'Baharu', accepted: 'Diterima', rejected: 'Ditolak', cancelled: 'Dibatalkan' }[b.status])}${b.source === 'sistem-lama' ? ' <span class="badge b-muted">Sistem lama</span>' : ''}</div>
+    <div class="li-main"><div class="li-title">${esc(bkName(b))} <span class="badge ${b.kind === 'group' ? 'b-info' : 'b-purple'}">${b.kind === 'group' ? 'Kumpulan' : 'Personal'}</span> <span class="badge ${ACT[b.action || 'book'][1]}">${ACT[b.action || 'book'][0]}</span>${b.late ? ' <span class="badge b-bad">&lt;48 jam</span>' : ''} ${badge(b.status === 'new' ? 'new' : b.status, { new: 'Baharu', accepted: 'Diterima', rejected: 'Ditolak', cancelled: 'Dibatalkan', archived: 'Diarkib' }[b.status])}${b.source === 'sistem-lama' ? ' <span class="badge b-muted">Sistem lama</span>' : ''}</div>
       <div class="li-sub">${esc(bkWhen(b))}</div>
       ${st ? `<div class="li-sub">${pk.length ? 'Pakej aktif: ' + esc(pk.map(p => p.name).join(', ')) : '<span style="color:var(--warn)">Tiada pakej aktif — akan dibil walk-in / bulanan</span>'}${b.notes ? ' · “' + esc(b.notes) + '”' : ''}${b.admin_note ? ' · Admin: ' + esc(b.admin_note) : ''}</div>`
         : `<div class="li-sub" style="color:var(--warn)">Belum dipadankan · penjaga ${esc(b.ext_guardian || '—')} ${esc(b.ext_phone || '')}${b.notes ? ' · ' + esc(b.notes) : ''}</div>
@@ -47,7 +47,7 @@ const bkHead = tab => {
   const cnt = k => T('booking_requests').filter(b => b.status === k).length;
   return `${pageHead('Permintaan Ibu Bapa', 'Personal coaching (Menunggu court), tukar / batal / kecemasan (dengan bukti), mohon sertai slot (umur) & Mohon slot. Buka slot & lihat tempahan kumpulan di <a href="#slot">Slot & Tempahan</a>.',
     `<button class="btn" data-action="cal-personal">${ic('plus', 'sm')} Sesi Personal</button><button class="btn primary" data-action="bk-manual">${ic('plus', 'sm')} Tempahan Manual / Bulk</button>`)}
-  <div class="chips">${[['new', 'Baharu'], ['accepted', 'Diterima'], ['rejected', 'Ditolak'], ['cancelled', 'Dibatalkan'], ['all', 'Semua'], ['waitlist', 'Menunggu jadual tetap']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="bk-tab" data-id="${k}" style="cursor:pointer">${l}${k === 'waitlist' ? ` <span class="n">${T('waitlist').filter(w => w.status === 'waiting' || w.status === 'offered').length}</span>` : k !== 'all' ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>`;
+  <div class="chips">${[['new', 'Baharu'], ['accepted', 'Diterima'], ['rejected', 'Ditolak'], ['cancelled', 'Dibatalkan'], ['archived', 'Arkib'], ['all', 'Semua'], ['waitlist', 'Menunggu jadual tetap']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="bk-tab" data-id="${k}" style="cursor:pointer">${l}${k === 'waitlist' ? ` <span class="n">${T('waitlist').filter(w => w.status === 'waiting' || w.status === 'offered').length}</span>` : k !== 'all' ? ` <span class="n">${cnt(k)}</span>` : ''}</button>`).join('')}</div>`;
 };
 const nrm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const ph9 = x => String(x || '').replace(/\D/g, '').slice(-9);
