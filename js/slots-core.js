@@ -35,10 +35,31 @@ export const fmtWhen = dt => { const d = new Date(dt); return `${DAYS[d.getDay()
 /* ---------------- Mod demo: kira slot daripada data tempatan ---------------- */
 const enrolled = c => T('class_enrolments').filter(e => e.class_id === c.id).map(e => e.student_id);
 export function demoRoster(s) {
-  const c = byId('classes', s.class_id), out = new Set(enrolled(c));
+  const c = byId('classes', s.class_id), out = new Set(s.fixed_roster || s.slot_state === 'draft' || !c ? [] : enrolled(c));
   T('attendance').filter(a => a.session_id === s.id && ['excused', 'late_cancel'].includes(a.status)).forEach(a => out.delete(a.student_id));
   T('attendance').filter(a => a.session_id === s.id && ['booked', 'present', 'late'].includes(a.status)).forEach(a => out.add(a.student_id));
   return [...out].map(id => byId('students', id)).filter(Boolean);
+}
+/** Simulated Admin opening; the live path uses the SQL trigger. */
+export function demoReserveFixedSlot(s) {
+  const c = byId('classes', s.class_id);
+  if (s.fixed_roster || s.opened_at || s.status !== 'scheduled' || !c?.active ||
+      byId('programmes', c.programme_id)?.kind !== 'group' ||
+      parseISO(s.session_date).getDay() !== c.weekday ||
+      new Date(`${s.session_date}T${hm(s.start_time || c.start_time)}:00+08:00`) <= new Date()) return;
+  s.fixed_roster = true;
+  const rows = S.t.attendance ||= [], usedSeats = () => rows.filter(a => a.session_id === s.id && ['booked', 'present', 'late'].includes(a.status)).length;
+  for (const id of enrolled(c).sort()) {
+    if (usedSeats() >= (s.cap ?? c.capacity ?? 0)) break;
+    const st = byId('students', id);
+    if (!st || st.status !== 'active' || st.archived_at || st.merged_into || rows.some(a => a.session_id === s.id && a.student_id === id)) continue;
+    const pkg = T('student_packages').filter(p => p.student_id === id && p.programme_id === c.programme_id &&
+      p.status === 'active' && p.schedule_mode !== 'flexible' && p.unit !== 'jam' && (!p.starts_on || p.starts_on <= s.session_date) && (!p.expires_on || p.expires_on >= s.session_date) &&
+      Number(p.sessions_total) - Number(p.sessions_used) > rows.filter(a => a.student_package_id === p.id && a.status === 'booked').length)
+      .sort((a, b) => (a.expires_on || '9999').localeCompare(b.expires_on || '9999') || (a.created_at || '').localeCompare(b.created_at || ''))[0];
+    if (pkg) rows.push({ id: crypto.randomUUID(), session_id: s.id, student_id: id, session_date: s.session_date,
+      status: 'booked', student_package_id: pkg.id, fixed_slot_booking: true });
+  }
 }
 export function demoRow(s) {
   const c = byId('classes', s.class_id) || {}, roster = demoRoster(s), cap = s.cap ?? c.capacity ?? 6, r = ruleOf(c.programme_id);
@@ -63,7 +84,7 @@ export async function loadParentSlots(kids, from = todayISO(), to = addDays(toda
   if (S.mode === 'supabase') return await rpc('parent_slots', { p_from: from, p_to: to }) || [];
   return demoSlots(from, to, ['open', 'closed', 'confirmed']).map(x => ({ ...x, mine: kids.map(k => {
     const a = T('attendance').find(y => y.session_id === x.id && y.student_id === k.id && ['booked', 'present', 'late'].includes(y.status));
-    const st = a ? a.status : T('class_enrolments').some(e => e.class_id === x.class_id && e.student_id === k.id) ? 'enrolled'
+    const st = a ? a.status : !byId('class_sessions', x.id)?.fixed_roster && T('class_enrolments').some(e => e.class_id === x.class_id && e.student_id === k.id) ? 'enrolled'
       : T('slot_waitlist').some(w => w.session_id === x.id && w.student_id === k.id && w.status === 'waiting') ? 'waiting'
       : T('booking_requests').some(b => b.session_id === x.id && b.student_id === k.id && b.status === 'new') ? 'pending' : null;
     return { student_id: k.id, status: st, attendance_id: a?.id || null, age: ageCheck(k.birth_date, x.age_band, x.date) }; }) }));

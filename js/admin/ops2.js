@@ -174,43 +174,8 @@ Object.assign(ACTIONS, {
 /* =====================================================================
    TAWARAN KELAS / SLOT TERBUKA
    ===================================================================== */
-const OTYPE = { group: 'Kelas kumpulan baharu', small_group: 'Small group (cari ahli)', share_personal: 'Kongsi personal (2 lawan 1)', camp: 'Kem / program khas', other: 'Lain-lain' };
-VIEWS.tawaran = () => `${pageHead('Kelas & Slot Terbuka', 'Promosi kelas baharu atau slot kosong (cth. 2 lawan 1 cari ahli). Ibu bapa nampak di portal dan boleh tekan "Saya berminat" — masuk ke Tempahan.', `<button class="btn primary" data-action="of-add">${ic('plus', 'sm')} Tawaran</button>`)}
-  <div class="grid g-2">${T('class_offers').slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).map(o => { const n = T('booking_requests').filter(b => b.offer_id === o.id && b.status !== 'cancelled').length; return `<div>${offerCard(o)}<div class="actions" style="margin:-6px 0 16px"><span class="muted" style="font-size:12.5px">${n} berminat</span><button class="btn sm" data-action="of-edit" data-id="${o.id}">${ic('edit', 'sm')} Edit</button><button class="btn sm" data-action="of-notify" data-id="${o.id}">${ic('bell', 'sm')} Hebah kepada ibu bapa</button></div></div>`; }).join('') || '<div class="card empty" style="grid-column:1/-1">Belum ada tawaran.</div>'}</div>`;
-export function offerCard(o, tr = x => x) {
-  const when = o.weekday != null ? `${DAYS[o.weekday]} ${hm(o.start_time)}${o.end_time ? '–' + hm(o.end_time) : ''}` : '';
-  return `<article class="card mb ann">${o.image_path ? `<img class="ann-img" style="max-height:260px" src="${publicUrl(o.image_path)}" alt="">` : ''}<div class="card-pad">
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge b-purple">${esc(tr(OTYPE[o.otype] || o.otype))}</span>${o.status === 'full' ? `<span class="badge b-bad">${esc(tr('Penuh'))}</span>` : ''}${o.slots ? `<span class="badge b-info">${o.slots} ${esc(tr('tempat'))}</span>` : ''}</div>
-    <h3 style="font-size:16px;margin:6px 0 4px">${esc(o.title)}</h3>
-    <div style="font-size:13px;line-height:1.7">${[when, o.venue_id ? venueName(o.venue_id) : '', o.coach_name || (o.coach_id ? staffName(o.coach_id) : ''), o.level, o.age_note].filter(x => x && x !== '—').map(esc).join(' · ')}</div>
-    ${o.fee != null ? `<div style="font-size:15px;margin-top:4px"><b>${RM(o.fee)}</b> <span class="muted" style="font-size:12.5px">${esc(o.fee_note || '')}</span></div>` : ''}
-    ${o.start_date ? `<div class="muted" style="font-size:12.5px">${esc(tr('Mula'))} ${fmtShort(o.start_date)}</div>` : ''}${o.description ? `<p class="ann-body" style="margin-top:6px">${esc(o.description)}</p>` : ''}</div></article>`;
-}
-const ofForm = o => `<div class="form-grid">${F('Tajuk', 'title', { value: o?.title, req: true, full: true, ph: 'cth. Kelas Performance bersama Coach Zamry — setiap Jumaat 8–10 malam' })}
-  ${F('Jenis', 'otype', { value: o?.otype || 'group', opts: Object.entries(OTYPE) })}${F('Status', 'status', { value: o?.status || 'open', opts: [['open', 'Dibuka'], ['full', 'Penuh'], ['closed', 'Ditutup']] })}
-  ${F('Kelas sedia ada (pilihan)', 'class_id', { value: o?.class_id || '', opts: [['', '—'], ...T('classes').filter(c => c.active).map(c => [c.id, `${DAYS[c.weekday]} ${hm(c.start_time)} · ${progName(c.programme_id)} · ${venueName(c.venue_id)}`])] })}
-  ${F('Program', 'programme_id', { value: o?.programme_id || '', opts: [['', '—'], ...T('programmes').filter(p => p.active).map(p => [p.id, p.name])] })}
-  ${F('Coach', 'coach_id', { value: o?.coach_id || '', opts: [['', '—'], ...T('staff').filter(s => s.active !== false).map(s => [s.id, s.full_name])] })}${F('Lokasi', 'venue_id', { value: o?.venue_id || '', opts: [['', '—'], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])] })}
-  ${F('Hari', 'weekday', { value: o?.weekday ?? '', opts: [['', '—'], ...DAYS.map((d, i) => [String(i), d])] })}${F('Mula', 'start_time', { type: 'time', value: hm(o?.start_time) })}${F('Tamat', 'end_time', { type: 'time', value: hm(o?.end_time) })}
-  ${F('Tahap', 'level', { value: o?.level, ph: 'cth. Pertengahan / boleh rally' })}${F('Umur', 'age_note', { value: o?.age_note, ph: 'cth. 10–15 tahun' })}
-  ${F('Yuran (RM)', 'fee', { type: 'number', step: '0.01', value: o?.fee ?? '' })}${F('Nota yuran', 'fee_note', { value: o?.fee_note, ph: 'cth. sebulan (4 sesi) / seorang sesi' })}
-  ${F('Tempat kosong', 'slots', { type: 'number', value: o?.slots ?? '' })}${F('Tarikh mula', 'start_date', { type: 'date', value: o?.start_date })}
-  ${F('Keterangan', 'description', { type: 'textarea', value: o?.description, full: true })}<label class="f full">Gambar / poster (pilihan)<input type="file" name="image" accept="image/*"></label></div>`;
-async function ofSave(d, o) {
-  const c = byId('classes', d.class_id);
-  const row = { title: d.title.trim(), otype: d.otype, status: d.status, class_id: val(d.class_id), programme_id: val(d.programme_id) || c?.programme_id || null, coach_id: val(d.coach_id) || c?.coach_id || null, venue_id: val(d.venue_id) || c?.venue_id || null,
-    weekday: d.weekday !== '' ? Number(d.weekday) : c ? c.weekday : null, start_time: val(d.start_time) || c?.start_time || null, end_time: val(d.end_time) || c?.end_time || null, level: val(d.level), age_note: val(d.age_note), fee: num(d.fee), fee_note: val(d.fee_note), slots: num(d.slots), start_date: val(d.start_date), description: val(d.description), image_path: o?.image_path || null };
-  if (d.image && d.image.size) row.image_path = await uploadMedia('public-media', 'offers', d.image, { maxMB: 10 });
-  const r = o ? await update('class_offers', o.id, row) : await insert('class_offers', row);
-  toast(o ? 'Tawaran dikemas kini' : 'Tawaran dicipta — tekan "Hebah kepada ibu bapa" untuk hantar notifikasi'); app.render(); return r;
-}
-Object.assign(ACTIONS, {
-  'of-add': () => openModal({ title: 'Tawaran Kelas / Slot', submit: 'Simpan', wide: true, body: ofForm(), onSubmit: d => ofSave(d) }),
-  'of-edit': id => openModal({ title: 'Edit Tawaran', wide: true, body: ofForm(byId('class_offers', id)), onSubmit: d => ofSave(d, byId('class_offers', id)) }),
-  'of-notify': async id => { const o = byId('class_offers', id);
-    const a = await insert('announcements', { title: o.title, body: [o.weekday != null ? `${DAYS[o.weekday]} ${hm(o.start_time)}${o.end_time ? '–' + hm(o.end_time) : ''}` : '', o.venue_id ? venueName(o.venue_id) : '', o.coach_id ? 'Coach ' + staffName(o.coach_id) : '', o.fee != null ? RM(o.fee) + ' ' + (o.fee_note || '') : '', o.description || '', 'Berminat? Buka menu Tempah → Kelas dibuka.'].filter(Boolean).join('\n'), kind: 'event', audience: 'parents', image_path: o.image_path, created_by: S.mode === 'demo' ? null : S.profile.id });
-    if (S.mode === 'supabase') { const n = await rpc('announce_notify', { p_id: a.id }); toast(`Dihebah kepada ${n} ibu bapa`); } else toast('Pengumuman dicipta'); app.render(); },
-});
+VIEWS.tawaran = () => pageHead('Slot & Tempahan', 'Pembukaan sesi kini menggunakan satu tempat. Rekod minat lama kekal dalam Tempahan.',
+  '<a class="btn primary" href="#slot">Urus slot</a><a class="btn" href="#tempahan">Lihat permintaan lama</a>');
 
 /* =====================================================================
    KURSUS ONLINE
