@@ -183,7 +183,8 @@ function nextSessions(kidId, days = 30) {
   const out = [], have = new Set();
   T('class_sessions').filter(s => s.session_date >= today && s.session_date <= end && (cls.has(s.class_id) || recs.has(s.id))).forEach(s => {
     const c = byId('classes', s.class_id), a = recs.get(s.id); have.add(s.class_id + '|' + s.session_date);
-    if (s.slot_state === 'draft' && !a) return;   // draf: tunjuk hanya jika anak sudah ditempah
+    if (s.slot_state === 'draft' && !a) return;
+    if (s.status === 'cancelled' && s.cancel_reason === 'Diganti slot' && !(a && ['booked', 'present', 'late'].includes(a.status))) return;   // diganti slot — tempahan sebenar dalam slot   // draf: tunjuk hanya jika anak sudah ditempah
     if (s.fixed_roster && !a) return;
     if (s.status === 'cancelled' || (a && !['booked', 'present', 'late'].includes(a.status) && a.status)) { out.push({ id: s.id, date: s.session_date, c, s, rec: a, off: true }); return; }
     out.push({ id: s.id, date: s.session_date, c, s, rec: a, booking: a?.status === 'booked' && !cls.has(s.class_id) ? a : null, fixed: cls.has(s.class_id) });

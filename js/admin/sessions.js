@@ -93,7 +93,9 @@ export function sessionAlerts(s, c) {
 export function calItems(from, to, f = {}) {
   const out = [], have = new Set();
   T('class_sessions').filter(s => s.session_date >= from && s.session_date <= to).forEach(s => {
-    const c = byId('classes', s.class_id); if (!c) return; have.add(c.id + '|' + s.session_date); out.push({ s, c, date: s.session_date });
+    const c = byId('classes', s.class_id); if (!c) return; have.add(c.id + '|' + s.session_date);
+    if (s.status === 'cancelled' && s.cancel_reason === 'Diganti slot') return;   // kelas mingguan yang diganti slot (smart scheduling)
+    out.push({ s, c, date: s.session_date });
   });
   const today = todayISO();
   for (let d = from > today ? from : today; d <= to; d = addDays(d, 1)) {
