@@ -177,7 +177,8 @@ Object.assign(ACTIONS, {
     toast(r?.result === 'waitlist' ? 'Slot penuh — pelajar dimasukkan ke senarai menunggu' : 'Diterima & ditempah'); }, null),
   'asl-add': id => { const x = slotOf(id), have = new Set([...x.students.map(s => s.id), ...x.waitlist.map(w => w.student_id)]);
     const L = T('students').filter(s => s.status === 'active' && !s.archived_at && !have.has(s.id)).sort((a, b) => (a.programme_id === x.programme_id ? 0 : 1) - (b.programme_id === x.programme_id ? 0 : 1) || a.full_name.localeCompare(b.full_name));
-    openModal({ title: 'Tambah pelajar ke slot', submit: 'Tambah', body: `<p class="muted" style="font-size:13px;margin-bottom:10px">${esc(lbl(x))} · ${x.count}/${x.cap}</p>${F('Pelajar', 'sid', { req: true, opts: [['', '— pilih —'], ...L.map(s => [s.id, s.full_name + (s.programme_id === x.programme_id ? '' : ' (' + progName(s.programme_id) + ')')])] })}
+    openModal({ title: 'Tambah pelajar ke slot', submit: 'Tambah', body: `<p class="muted" style="font-size:13px;margin-bottom:10px">${esc(lbl(x))} · ${x.count}/${x.cap}</p><input class="input" data-on-input="asl-q" placeholder="Cari nama pelajar…" autocomplete="off" style="margin-bottom:8px">${F('Pelajar', 'sid', { req: true, opts: [['', '— pilih —'], ...L.map(s => [s.id, s.full_name + (s.programme_id === x.programme_id ? ' · ' + progName(s.programme_id) + ' ✓' : ' (' + progName(s.programme_id) + ')')])] })}
+      <p class="muted" style="font-size:12px;margin-top:4px">Pelajar program ${esc(progName(x.programme_id))} disenaraikan dahulu (✓), diikuti program lain.</p>
       <p class="muted" style="font-size:12.5px;margin-top:8px">Admin boleh tambah walaupun umur di luar kumpulan atau tiada pakej. Jika slot penuh, pelajar masuk senarai menunggu. Ibu bapa tidak dimaklumkan secara automatik.</p>`,
       onSubmit: async d => { if (!d.sid) return false; await run(async () => { const r = live() ? await rpc('slot_book', { p_student: d.sid, p_session: id, p_note: null }) : null; if (r?.result === 'waitlist') toast('Slot penuh — dimasukkan ke senarai menunggu'); }, 'Pelajar ditambah'); } }); },
   'asl-wa': id => { const x = slotOf(id);
@@ -265,3 +266,8 @@ ACTIONS['asl-cosug'] = () => { const f = document.getElementById('mform'); if (!
   fillCoaches({ venue_id: g('venue_id'), date: g('date'), start: g('start'), end: g('end'), programme_id: g('programme_id') }, g('coach_id')); };
 const setting0 = () => (S.t.settings?.find(s => s.key === 'slot_rules')?.value) || {};
 const addH = (t, h) => `${String(Math.min(Number(t.slice(0, 2)) + h, 23)).padStart(2, '0')}${t.slice(2)}`;
+// v141: cari pelajar dalam senarai tambah-ke-slot
+INPUTS['asl-q'] = (v, el) => { const f = el.closest('form, .modal, #mform') || document; const sel = f.querySelector('select[name=sid]'); if (!sel) return;
+  const q = v.trim().toLowerCase(); let first = null;
+  [...sel.options].forEach(o => { const hit = !o.value || !q || o.text.toLowerCase().includes(q); o.hidden = !hit; if (hit && o.value && !first) first = o; });
+  if (q && first) sel.value = first.value; };
