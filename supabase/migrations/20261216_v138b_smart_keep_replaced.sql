@@ -1,0 +1,3 @@
+-- v138b: smart_absorb tidak lagi membuang sesi mingguan aktif yang diserap; ditanda status 'cancelled',
+-- cancel_reason 'Diganti slot' (senyap melalui _slot_replaced) supaya lokasi/hari kelas mingguan kekal
+-- untuk padanan pelajar jadual tetap. Lihat definisi penuh smart_absorb dalam pangkalan data.
