@@ -278,6 +278,7 @@ Object.assign(ACTIONS, {
           const its = readItems(d), amt = itemsTotal(its);
           if (paid > 0 && amt <= paid + 0.001) throw new Error(`Jumlah mesti lebih besar daripada jumlah yang telah dibayar (${RM(paid)}).`);
           if (amt < cr - 0.001) throw new Error(`Jumlah tidak boleh kurang daripada nota kredit (${RM(cr)}).`);
+          if (amt <= 0 && Number(inv.amount) > 0 && !confirm(`Jumlah invois akan jadi RM0 (sebelum ini ${RM(inv.amount)}). Teruskan?`)) throw new Error('Dibatalkan: semak harga seunit setiap item.');
           if (!patch.description) patch.description = its[0].description;
           await saveItems(id, its, patch); await applyMerges(d, id, patch.number);
           const pkgAmt = its.filter(x => x.kind === 'package').reduce((t, x) => t + x.amount, 0);

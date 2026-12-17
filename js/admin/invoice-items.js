@@ -24,6 +24,8 @@ export function setKids(list, root = document) {
 const sel = (name, opts, v, cls = '') => `<select name="${name}" class="${cls}">${opts.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 export const itemRow = (it = {}) => {
   const kind = it.kind || 'fee', neg = NEG(kind);
+  /* Item lama yang hanya ada "amount" (harga seunit 0) — kira semula harga seunit supaya jumlah tidak jadi RM0 bila disunting/digabung */
+  if (!(Number(it.unit_price) > 0) && Math.abs(Number(it.amount) || 0) > 0) { const q = Number(it.qty) || 1; it = { ...it, qty: q, unit_price: Math.round((Math.abs(Number(it.amount)) + (neg ? 0 : Number(it.discount || 0))) / q * 100) / 100 }; }
   return `<div class="it-row ${neg ? 'neg' : ''}">
     <div class="it-top">${sel('it_kind', KINDS, kind, 'it-kind')}<input name="it_desc" class="it-desc" placeholder="Tajuk item (cth. Personal Head Coach / Sewa court)" value="${esc(it.description || '')}"><button type="button" class="icon-btn it-x" data-action="it-del" title="Buang baris" aria-label="Buang baris">×</button></div>
     <textarea name="it_det" class="it-det" rows="1" placeholder="Butiran (pilihan): tarikh sesi, pecahan kiraan…">${esc(it.details || '')}</textarea>
