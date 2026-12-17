@@ -1,2 +1,0 @@
-/* v146: senarai tindakan pada telefon — tajuk tidak lagi dihimpit oleh butang */
-@media (max-width:640px){.list-item{flex-wrap:wrap}.list-item .li-main{flex:1 1 100%}.list-item .li-title{white-space:normal}.list-item>.actions{flex-wrap:wrap;width:100%;justify-content:flex-end}}

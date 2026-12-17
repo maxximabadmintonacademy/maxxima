@@ -840,3 +840,5 @@ li.q-bad{border-left:3px solid var(--bad)}li.q-warn{border-left:3px solid var(--
 .asl-co{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;margin-top:6px}
 .asl-coi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
 .asl-coi input{width:auto;height:auto}.asl-coi small{flex-basis:100%;padding-left:22px}.asl-coi.dim{opacity:.6}
+/* v146: senarai tindakan pada telefon — tajuk tidak lagi dihimpit oleh butang */
+@media (max-width:640px){.list-item{flex-wrap:wrap}.list-item .li-main{flex:1 1 100%}.list-item .li-title{white-space:normal}.list-item>.actions{flex-wrap:wrap;width:100%;justify-content:flex-end}}
