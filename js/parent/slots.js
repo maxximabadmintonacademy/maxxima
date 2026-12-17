@@ -38,7 +38,7 @@ function actionFor(x, k) {
   if (m.age === 'no') return `<span class="badge b-muted" title="${esc(t('Pilih slot lain atau guna Mohon slot'))}">${t('Bukan kumpulan umur anak')}</span>`;
   if (m.age === 'ask') return `<button class="btn sm" data-action="sl-book" data-id="${key}">${t('Mohon sertai')}</button>`;
   if (x.seats <= 0) return `<button class="btn sm" data-action="sl-book" data-id="${key}">${t('Masuk senarai menunggu')}</button>`;
-  return `<button class="btn primary sl-cta" data-action="sl-book" data-id="${key}">${pkgFor(k.id, x.programme_id, x.date) ? t('Tempah · guna 1 sesi pakej') : t('Tempah')}</button>`;
+  return `<button class="btn primary sl-cta" data-action="sl-book" data-id="${key}">${pkgFor(k.id, x.programme_id, x.date) ? t('Tempah · guna 1 sesi pakej') : T('student_packages').some(p => p.student_id === k.id && p.status === 'active' && pkgRemaining(p) > 0) ? t('Tempah · program lain (bayar berasingan)') : t('Tempah')}</button>`;
 }
 function card(x, k) {
   const full = x.seats <= 0, below = x.count < x.min;
