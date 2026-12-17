@@ -1551,3 +1551,25 @@ PATTERNS.push(
   [/^Jadual Trial — (.+)$/, (m, l) => (en(l) ? `Schedule Trial — ${m[1]}` : `安排试课 — ${m[1]}`)],
   [/^Ubah Trial — (.+)$/, (m, l) => (en(l) ? `Edit Trial — ${m[1]}` : `修改试课 — ${m[1]}`)],
 );
+
+/* v151: pakej semasa / sejarah */
+Object.assign(AD, {
+  'Pakej semasa': ['Current packages', '当前配套'], 'Belum aktif': ['Not active yet', '尚未启用'], 'aktif selepas bayaran disahkan': ['activates when payment is confirmed', '付款确认后启用'],
+  'Fleksibel': ['Flexible', '灵活'], 'Jadual tetap': ['Fixed schedule', '固定时间表'], 'Laras': ['Adjust', '调整'], 'Padam': ['Delete', '删除'], 'Tandakan habis': ['Mark used up', '标记已用完'],
+  'Tiada pakej aktif.': ['No active package.', '没有有效配套。'], 'Tiada pakej aktif. Jual pakej baharu supaya kehadiran ditolak daripada pakej yang betul.': ['No active package. Sell a new package so attendance is deducted from the right package.', '没有有效配套。请售出新配套，以便出勤从正确的配套扣除。'],
+  'Belum pilih (tetap / fleksibel)': ['Not chosen yet (fixed / flexible)', '尚未选择（固定 / 灵活）'],
+  'Pelajar sedia ada': ['Existing student', '老学员'], 'harga lama dipilih secara automatik. Tekan untuk tukar.': ['old price chosen automatically. Tap to change.', '已自动选择旧价格。点按可更改。'],
+  'Pelajar baru': ['New student', '新学员'], 'harga baharu. Tekan untuk tukar.': ['new price. Tap to change.', '新价格。点按可更改。'],
+  'Jual pakej baharu supaya kehadiran ditolak dengan betul.': ['Sell a new package so attendance is deducted correctly.', '请售出新配套，以便正确扣除出勤。'], 'Tamat tempoh': ['Expired', '已过期'],
+});
+PATTERNS.push(
+  [/^Semua sesi digunakan \((\d+)\/(\d+)\)$/, (m, l) => (en(l) ? `All sessions used (${m[1]}/${m[2]})` : `课时已全部使用 (${m[1]}/${m[2]})`)],
+  [/^(\d+) sesi hangus$/, (m, l) => (en(l) ? `${m[1]} session${m[1] === '1' ? '' : 's'} forfeited` : `${m[1]} 节课作废`)],
+  [/^Sejarah pakej \((\d+)\)$/, (m, l) => (en(l) ? `Package history (${m[1]})` : `配套记录 (${m[1]})`)],
+  [/^(\d+) sesi sudah hadir tetapi belum dibayar$/, (m, l) => (en(l) ? `${m[1]} session${m[1] === '1' ? '' : 's'} attended but not paid` : `${m[1]} 节已出勤但未付款`)],
+  [/^Tiada pakej \((\d+)\)$/, (m, l) => (en(l) ? `No package (${m[1]})` : `无配套 (${m[1]})`)],
+  [/^Sesi \((\d+)\)$/, (m, l) => (en(l) ? `Sessions (${m[1]})` : `课程 (${m[1]})`)],
+  [/^(RM ?[\d,.]+) \(harga baru (RM ?[\d,.]+)\)$/, (m, l) => (en(l) ? `${m[1]} (new price ${m[2]})` : `${m[1]}（新价格 ${m[2]}）`)],
+  [/^(Harga dia sebelum ini|Pelajar lama|Pelajar baru): (RM ?[\d,.]+)$/, (m, l) => { const L = { 'Harga dia sebelum ini': ['Their previous price', '其之前价格'], 'Pelajar lama': ['Existing student', '老学员'], 'Pelajar baru': ['New student', '新学员'] }[m[1]]; return `${en(l) ? L[0] : L[1]}: ${m[2]}`; }],
+  [/^Invois (\S*)$/, (m, l) => (en(l) ? `Invoice ${m[1]}` : `发票 ${m[1]}`)],
+);

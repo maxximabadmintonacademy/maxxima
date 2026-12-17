@@ -143,9 +143,9 @@ function bindPicker(f, studs, pre, onChange) {
   E.student_id.addEventListener('change', () => onChange?.());
   fill();
 }
-const pkgOptions = (selected, only) => T('programmes').filter(p => p.active && (!only || !only.size || only.has(p.id))).map(pr => {
+const pkgOptions = (selected, only, sid) => T('programmes').filter(p => p.active && (!only || !only.size || only.has(p.id))).map(pr => {
   const list = catalogFor(pr.id); if (!list.length) return '';
-  return `<optgroup label="${esc(pr.name)}">${list.map(p => `<option value="${p.id}" ${selected === p.id ? 'selected' : ''}>${esc(p.name)} — ${RM(p.price)}</option>`).join('')}</optgroup>`;
+  return `<optgroup label="${esc(pr.name)}">${list.map(p => { const d = sid ? Number(pkgPriceFor(sid, p).def || 0) : 0; return `<option value="${p.id}" ${selected === p.id ? 'selected' : ''}>${esc(p.name)} — ${d && d !== Number(p.price) ? `${RM(d)} (harga baru ${RM(p.price)})` : RM(p.price)}</option>`; }).join('')}</optgroup>`;
 }).join('');
 
 /* =====================================================================
@@ -461,13 +461,15 @@ Object.assign(ACTIONS, {
     const preStudent = id && byId('students', id) ? id : '';
     const studs = T('students').filter(s => ['active', 'awaiting_payment', 'paused'].includes(s.status)).sort((a, b) => a.full_name.localeCompare(b.full_name));
     if (!T('packages').some(p => p.active)) return toast('Belum ada pakej. Tetapkan katalog pakej dahulu.', true);
-    const firstPkg = (() => { const sp = preStudent && byId('students', preStudent)?.programme_id; return (sp && catalogFor(sp)[0]) || T('packages').find(p => p.active); })();
+    const firstPkg = (() => { const last = preStudent && studentPackages(preStudent).filter(p => p.status !== 'cancelled').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+      const again = last && catalogFor(last.programme_id).find(c => Number(c.sessions) === Number(last.sessions_total));   /* ulang pakej terakhir pelajar */
+      const sp = preStudent && byId('students', preStudent)?.programme_id; return again || (sp && catalogFor(sp)[0]) || T('packages').find(p => p.active); })();
     const f = openModal({
       title: 'Jual Pakej', submit: 'Keluarkan Invois', wide: true,
       body: `<div class="form-grid">
         ${studentPicker(studs, preStudent)}
         <div class="full" id="adjBox">${preStudent ? adjHint(preStudent) : ''}</div>
-        <label class="f full">4. Pakej<select name="package_id" required>${pkgOptions(firstPkg?.id)}</select></label>
+        <label class="f full">4. Pakej<select name="package_id" required>${pkgOptions(firstPkg?.id, null, preStudent)}</select></label>
         ${F('Cara latihan', 'mode', { value: (firstPkg?.mode_policy || 'choose') === 'choose' ? 'parent' : firstPkg?.schedule_mode || 'fixed', opts: MODE_OPTS })}
         ${F('Harga (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: pkgPriceFor(preStudent, firstPkg).def || firstPkg?.price || '', req: true })}
         <div class="full" id="priceOpts"></div>
@@ -510,9 +512,9 @@ Object.assign(ACTIONS, {
     const pkgFilter = () => {
       const E = f.elements, st = byId('students', E.student_id.value), fp = E.f_prog.value;
       const only = fp && fp !== 'none' ? new Set([fp]) : st ? stuProgs(st) : new Set();
-      const key = [...only].sort().join(','); if (f.dataset.pk === key) return note();
+      const key = [...only].sort().join(',') + '|' + (E.student_id.value || ''); if (f.dataset.pk === key) return note();
       f.dataset.pk = key; const cur = E.package_id.value;
-      let html = pkgOptions(cur, only); if (!html) html = pkgOptions(cur);
+      let html = pkgOptions(cur, only, E.student_id.value); if (!html) html = pkgOptions(cur, null, E.student_id.value);
       E.package_id.innerHTML = html;
       if (E.package_id.value !== cur) syncPkg();
       note();

@@ -1,6 +1,6 @@
 // Pembantu data & pengiraan khusus akademi (membaca daripada cache S.t).
 import { S, setting } from '../data.js';
-import { todayISO, addDays, sum, hm, parseISO, DAYS, PROG_COLORS, RM } from '../ui.js';
+import { todayISO, addDays, sum, hm, parseISO, DAYS, PROG_COLORS, RM, fmtShort, badge } from '../ui.js';
 
 export const T = n => S.t[n] || [];
 export const byId = (t, id) => (id ? T(t).find(x => x.id === id) : undefined);
@@ -33,6 +33,24 @@ export const pkgPriceFor = (sid, pkg) => {
   const def = own ? Number(own.price) : isOld && pkg.price_existing != null ? Number(pkg.price_existing) : Number(pkg.price);
   return { def, opts, isOld };
 };
+/* Susunan pakej yang sama di semua skrin: belum bayar → aktif → sejarah (terbaru di atas) */
+export const pkgWhen = p => p.starts_on || p.expires_on || String(p.created_at || '').slice(0, 10);
+const PK_RANK = { pending: 0, active: 1 };
+export const pkgSort = (a, b) => (PK_RANK[a.status] ?? 2) - (PK_RANK[b.status] ?? 2) || String(pkgWhen(b)).localeCompare(String(pkgWhen(a)));
+export const pkgIsCurrent = p => p.status === 'pending' || p.status === 'active';
+/* Status pakej dalam ayat ringkas (sama dengan Profil pelajar) */
+export const pkgStateParts = p => {
+  const used = Number(p.sessions_used || 0), tot = Number(p.sessions_total || 0), left = pkgRemaining(p), ex = p.expires_on ? ['tamat ' + fmtShort(p.expires_on)] : [];
+  if (p.status === 'pending') return ['Belum aktif', 'aktif selepas bayaran disahkan'];
+  if (p.status === 'active') return [`${left} sesi berbaki (${used}/${tot})`, ...ex];
+  if (p.status === 'completed') return [`Semua sesi digunakan (${used}/${tot})`, ...ex];
+  if (p.status === 'expired') return [...(ex.length ? ex : ['Tamat tempoh']), ...(left > 0 ? [`${left} sesi hangus`] : [])];
+  return [`${used}/${tot}`];
+};
+export const pkgStateText = p => pkgStateParts(p).join(' · ');
+/* Setiap bahagian dalam span sendiri supaya terjemahan BM→EN/中文 tepat */
+export const pkgStateHtml = p => pkgStateParts(p).map(x => `<span>${x}</span>`).join(' · ');
+export const pkgBadge = p => p.status === 'pending' ? badge('pending', 'Menunggu bayaran') : p.status === 'completed' ? badge('completed', 'Sesi habis') : badge(p.status);
 export const livePackages = id => studentPackages(id).filter(p => p.status === 'active').sort((a, b) => (a.expires_on || '9999').localeCompare(b.expires_on || '9999'));
 export const daysLeft = sp => (sp.expires_on ? Math.round((parseISO(sp.expires_on) - parseISO(todayISO())) / 86400000) : null);
 export const pkgLabel = sp => `${sp.name}${sp.schedule_mode === 'flexible' ? ' (fleksibel)' : ''}`;

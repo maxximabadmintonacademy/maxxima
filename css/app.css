@@ -842,3 +842,31 @@ li.q-bad{border-left:3px solid var(--bad)}li.q-warn{border-left:3px solid var(--
 .asl-coi input{width:auto;height:auto}.asl-coi small{flex-basis:100%;padding-left:22px}.asl-coi.dim{opacity:.6}
 /* v146: senarai tindakan pada telefon — tajuk tidak lagi dihimpit oleh butang */
 @media (max-width:640px){.list-item{flex-wrap:wrap}.list-item .li-main{flex:1 1 100%}.list-item .li-title{white-space:normal}.list-item>.actions{flex-wrap:wrap;width:100%;justify-content:flex-end}}
+
+/* ---- Pakej pelajar: semasa vs sejarah (v151) ---- */
+.pk-wrap{display:flex;flex-direction:column}
+.pk-h{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.pkc{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--line-2);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.pkc.active{border-left-color:var(--ok)}
+.pkc.pending{border-left-color:var(--warn)}
+.pkc-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px}
+.pkc-m{color:var(--muted);font-size:12.5px;margin-top:4px}
+.pkc-s{font-size:13px;font-weight:600;color:var(--ink);margin-top:4px}
+.pkc-s.bad{color:var(--bad)}
+.pkc-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.pk-del{margin-left:auto;color:var(--bad)!important;font-weight:600}
+.pk-hist{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.pk-hist>summary{cursor:pointer;font-weight:700;font-size:13.5px}
+.pkl-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pkl{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+.pkl:first-child{border-top:0;padding-top:0}
+.pkl-t{flex:1;min-width:200px;cursor:pointer;font-size:13px}
+.pkl-t .pkc-s{font-weight:500;color:var(--muted);font-size:12.5px}
+.pkl-b{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:560px){.pkc-b .btn{flex:1 1 auto}.pk-del{margin-left:0}.pkl-b{width:100%}.pkl-b .btn{flex:1}}
+/* Jual pakej: pilihan panjang tidak melimpah di telefon */
+.modal select{max-width:100%;text-overflow:ellipsis}
+#priceOpts .chips{flex-wrap:wrap;overflow:visible}
+#priceOpts .chip{white-space:normal;text-align:left}
+.modal .form-grid>*,.modal .f{min-width:0}
+.modal .f select,.modal .f input{width:100%;min-width:0}

@@ -6,7 +6,7 @@ import { msgLeadThanks, msgTrialReminder, msgTrialConfirm, msgTrialCancel, msgEn
 import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory } from '../data.js';
 import { ic, esc, F, RM, sum, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, fmtShort, hm, todayISO, addDays, monthKey, monthLabel, DAYS, waLink, LABEL, barColor } from '../ui.js';
-import { pkgPriceFor, T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, catalogFor, daysLeft, trialSession, modeLabel, pkgMode } from './helpers.js';
+import { pkgPriceFor, T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, pkgSort, pkgIsCurrent, pkgStateHtml, pkgBadge, catalogFor, daysLeft, trialSession, modeLabel, pkgMode } from './helpers.js';
 import { sellPackage, dueDefault } from './finance.js';
 
 const venueOpts = (blank = '— Pilih lokasi —') => [['', blank], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])];
@@ -581,7 +581,7 @@ Object.assign(ACTIONS, {
     const s = byId('students', id), enr = T('class_enrolments').filter(e => e.student_id === id).map(e => byId('classes', e.class_id)).filter(Boolean);
     const invs = T('invoices').filter(i => (i.student_id === id || T('invoice_items').some(it => it.invoice_id === i.id && it.student_id === id)) && i.status !== 'void').sort((a, b) => (b.issued_on || '').localeCompare(a.issued_on || '')).slice(0, 5);
     const sibs = T('students').filter(x => x.id !== id && ((s.family_ref && x.family_ref === s.family_ref) || (s.guardian_phone && x.guardian_phone === s.guardian_phone)));
-    const r = attRate(id), pkgs = studentPackages(id).filter(p => p.status !== 'cancelled' && !isOldPkg(p)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    const r = attRate(id), pkgs = studentPackages(id).filter(p => p.status !== 'cancelled' && !isOldPkg(p)).sort(pkgSort), pkCur = pkgs.filter(pkgIsCurrent), pkHist = pkgs.filter(p => !pkgIsCurrent(p)), pkLost = pkHist.filter(p => p.status === 'expired').reduce((a, p) => a + pkgRemaining(p), 0);
     openModal({
       title: 'Profil Pelajar', wide: true, cancel: 'Tutup',
       body: `<div class="coach-top" style="margin-bottom:16px">${avatar(s.full_name, 'lg')}<div style="flex:1"><h4 style="font-size:17px">${esc(s.full_name)}</h4><div class="muted">${s.birth_date ? ageOf(s.birth_date) + ' tahun · ' : ''}${s.gender ? LABEL[s.gender] + ' · ' : ''}${badge(s.status)}</div></div></div>
@@ -600,7 +600,10 @@ Object.assign(ACTIONS, {
       </dl>
       ${unpaidBlock(id)}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Pakej</h4>
-      ${pkgs.length ? pkgs.slice(0, 4).map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--line)'};margin-bottom:6px"><b>${esc(p.name)}</b> ${badge(p.status === 'pending' ? 'pending' : p.status, p.status === 'pending' ? 'Menunggu bayaran' : p.status === 'completed' ? 'Sesi habis' : undefined)}<div class="meta">${modeLabel(p)} · ${p.status === 'pending' ? 'belum aktif' : `${pkgRemaining(p)} sesi berbaki (${p.sessions_used}/${p.sessions_total})${p.expires_on ? ' · tamat ' + fmtDate(p.expires_on) : ''}`} · ${RM(p.price)}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ada pakej.</div>'}
+      ${pkCur.map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--warn)'};margin-bottom:6px"><b>${esc(p.name)}</b> ${pkgBadge(p)}<div class="meta">${modeLabel(p)} · ${pkgStateHtml(p)} · ${RM(p.price)}</div>${p.status === 'active' && Number(p.sessions_total) ? `<div class="bar" style="margin-top:6px"><span style="width:${Math.min(Number(p.sessions_used || 0) / Number(p.sessions_total) * 100, 100)}%;background:${pkgRemaining(p) <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div>` : ''}</div>`).join('')}
+      ${!pkCur.length ? `<div class="hint warn" style="font-size:12.5px">Tiada pakej aktif.${['active', 'awaiting_payment', 'paused'].includes(s.status) ? ' Jual pakej baharu supaya kehadiran ditolak dengan betul.' : ''}</div>` : ''}
+      ${pkHist.length ? `<button type="button" class="btn sm" data-action="sq-pkg" data-id="${id}" style="margin-top:4px">Sejarah pakej (${pkHist.length})${pkLost ? ` · ${pkLost} sesi hangus` : ''}</button>` : ''}
+      ${!pkgs.length ? '<div class="muted" style="font-size:13px">Belum ada pakej.</div>' : ''}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Kelas</h4>
       ${enr.length ? enr.map(c => `<div class="slot" style="border-left-color:var(--brand);margin-bottom:6px"><b>${esc(classLabel(c))}</b><div class="meta">${esc(staffName(c.coach_id))}${c.court ? ' · ' + esc(c.court) : ''}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ditempatkan dalam kelas.</div>'}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Invois terkini</h4>

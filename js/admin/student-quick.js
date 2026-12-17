@@ -7,7 +7,7 @@ import { ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory, loadRange } from '../data.js';
 import '../pkg-usage.js';
 import { esc, RM, LABEL, badge, openModal, closeModal, toast, todayISO, addDays, fmtShort, DAYS, app } from '../ui.js';
-import { T, byId, progName, venueName, pkgRemaining, studentPackages, isOldPkg, pkgMode } from './helpers.js';
+import { T, byId, progName, venueName, pkgRemaining, studentPackages, isOldPkg, pkgMode, pkgSort, pkgIsCurrent, pkgStateHtml, pkgBadge } from './helpers.js';
 import { calItems, ensureSession, sTime, isPersonal } from './sessions.js';
 
 const ATT = ['present', 'late', 'absent', 'excused', 'late_cancel', 'trial'];
@@ -16,24 +16,33 @@ const orphans = id => T('attendance').filter(a => a.student_id === id && !a.stud
 const by = () => (S.mode === 'demo' ? null : S.profile?.id || null);
 const reopen = (act, id) => { closeModal(); ACTIONS[act](id); };
 
+const usedN = pid => T('attendance').filter(a => a.student_package_id === pid && CONS.includes(a.status)).length;
+
 ACTIONS['sq-pkg'] = async id => {
   const s = byId('students', id); if (!s) return;
-  if (S.mode === 'supabase') { try { await refresh(['student_packages']); await loadStudentHistory(id); } catch (_) {} }   // baki terkini + kehadiran lama dari pelayan
-  const pkDate = p => p.starts_on || byId('invoices', p.invoice_id)?.paid_on || byId('invoices', p.invoice_id)?.issued_on || (p.created_at || '').slice(0, 10);   // pakej terkini di atas
-  const L = studentPackages(id).filter(p => p.status !== 'cancelled' && !isOldPkg(p)).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || pkDate(b).localeCompare(pkDate(a))).slice(0, 12);
-  const row = p => { const used = Number(p.sessions_used || 0), tot = Number(p.sessions_total || 0), left = pkgRemaining(p);
-    const st = p.status === 'pending' ? badge('pending', 'Menunggu bayaran') : p.status === 'completed' ? badge('completed', 'Sesi habis') : badge(p.status);
-    return `<div class="slot" style="border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--line)'};margin-bottom:8px;display:flex;gap:10px;align-items:center">
-      <div style="flex:1;cursor:pointer" data-action="pkg-usage" data-id="${p.id}" title="Lihat sesi yang ditolak daripada pakej ini"><b>${esc(p.name)}</b> ${st}
-        <div class="muted" style="font-size:12.5px;margin-top:3px">${esc(progName(p.programme_id))} · <span style="font-weight:700;color:${left <= 1 && p.status === 'active' ? 'var(--bad)' : 'var(--ink)'}">${left}</span> / ${tot} sesi baki (${used} digunakan)${p.expires_on ? ' · tamat ' + fmtShort(p.expires_on) : ''} · ${RM(p.price)}</div>
-        ${p.status === 'active' && tot ? `<div class="bar" style="margin-top:6px"><span style="width:${Math.min(used / tot * 100, 100)}%;background:var(--brand)"></span></div>` : ''}</div>
-      <div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="btn sm primary" data-action="pkg-usage" data-id="${p.id}">Lihat sesi (${T('attendance').filter(a => a.student_package_id === p.id && ['present', 'late', 'absent', 'late_cancel'].includes(a.status)).length})</button>${p.status === 'active' && left > 0 ? `<button type="button" class="btn sm" data-action="sq-pk-done" data-id="${p.id}" title="Baki sebenar sudah habis (cth. sesi lama sebelum sistem)">Tandakan habis</button>` : ''}<button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm danger-o" data-action="pkg-del" data-id="${p.id}">Padam</button></div></div>`; };
+  if (S.mode === 'supabase') { try { await refresh(['student_packages', 'invoices']); await loadStudentHistory(id); } catch (_) {} }   // baki terkini + kehadiran lama dari pelayan
+  const L = studentPackages(id).filter(p => p.status !== 'cancelled' && !isOldPkg(p)).sort(pkgSort);
+  const cur = L.filter(pkgIsCurrent), hist = L.filter(p => !pkgIsCurrent(p));
+  const card = p => { const used = Number(p.sessions_used || 0), tot = Number(p.sessions_total || 0), left = pkgRemaining(p), inv = byId('invoices', p.invoice_id), n = usedN(p.id);
+    return `<div class="pkc ${p.status}">
+      <div class="pkc-h"><b>${esc(p.name)}</b>${pkgBadge(p)}</div>
+      <div class="pkc-m">${esc(progName(p.programme_id))} · ${p.schedule_mode === 'flexible' ? 'Fleksibel' : 'Jadual tetap'} · ${RM(p.price)}</div>
+      <div class="pkc-s${p.status === 'active' && left <= 1 ? ' bad' : ''}">${pkgStateHtml(p)}</div>
+      ${p.status === 'active' && tot ? `<div class="bar" style="margin-top:8px"><span style="width:${Math.min(used / tot * 100, 100)}%;background:${left <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div>` : ''}
+      ${p.status === 'pending' && inv ? `<div class="hint warn" style="margin-top:8px;font-size:12.5px">Invois ${esc(inv.number || '')} · ${RM(inv.amount)} · ${esc(LABEL[inv.status] || inv.status)}</div>` : ''}
+      <div class="pkc-b">${p.status === 'active' || n ? `<button type="button" class="btn sm primary" data-action="pkg-usage" data-id="${p.id}">Lihat sesi (${n})</button>` : ''}${p.status === 'active' && left > 0 ? `<button type="button" class="btn sm" data-action="sq-pk-done" data-id="${p.id}" title="Baki sebenar sudah habis (cth. sesi lama sebelum sistem)">Tandakan habis</button>` : ''}<button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}" title="Padam pakej (cth. pakej berganda)">Padam</button></div></div>`; };
+  const line = p => `<li class="pkl"><div class="pkl-t" data-action="pkg-usage" data-id="${p.id}" title="Lihat sesi pakej ini"><b>${esc(p.name)}</b> ${pkgBadge(p)}<div class="pkc-s">${pkgStateHtml(p)} · ${RM(p.price)}</div></div>
+      <div class="pkl-b"><button type="button" class="btn sm" data-action="pkg-usage" data-id="${p.id}">Sesi (${usedN(p.id)})</button><button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}">Padam</button></div></li>`;
+  const forfeit = hist.filter(p => p.status === 'expired').reduce((a, p) => a + pkgRemaining(p), 0);
   openModal({ title: `Pakej — ${esc(s.full_name)}`, wide: true, cancel: 'Tutup',
-    body: `${L.length ? L.map(row).join('') : '<p class="muted">Tiada pakej lagi.</p>'}
-      <p class="muted" style="font-size:12.5px;margin:6px 0 12px">"Laras" untuk tambah sesi, lanjut tarikh tamat atau tukar status. Baki dikira automatik daripada kehadiran.</p>
-      <div class="actions"><button type="button" class="btn primary" data-action="sell" data-id="${id}">Jual Pakej</button>
+    body: `<div class="pk-wrap">
+      <h4 class="pk-h">Pakej semasa</h4>
+      ${cur.length ? cur.map(card).join('') : `<div class="hint warn">Tiada pakej aktif. Jual pakej baharu supaya kehadiran ditolak daripada pakej yang betul.</div>`}
+      <div class="actions" style="margin:12px 0"><button type="button" class="btn primary" data-action="sell" data-id="${id}">Jual Pakej</button>
       <button type="button" class="btn" data-action="sq-att" data-id="${id}">Kehadiran</button>
-      <button type="button" class="btn" data-action="student-view" data-id="${id}">Profil penuh</button></div>` });
+      <button type="button" class="btn" data-action="student-view" data-id="${id}">Profil penuh</button></div>
+      ${hist.length ? `<details class="pk-hist"><summary>Sejarah pakej (${hist.length})${forfeit ? ` · ${forfeit} sesi hangus` : ''}</summary><ul class="pkl-list">${hist.map(line).join('')}</ul></details>` : ''}
+      <p class="muted" style="font-size:12.5px;margin-top:10px">"Laras" untuk tambah sesi, lanjut tarikh tamat atau tukar status. Baki dikira automatik daripada kehadiran.</p></div>` });
 };
 
 /** Baki sebenar sudah habis (sesi sebelum sistem): simpan sebagai "used_offset" supaya tidak hilang bila dikira semula. */
