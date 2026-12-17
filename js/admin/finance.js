@@ -6,7 +6,7 @@ import { adjHint } from './ops2.js';
 const watchAdj = f => { let last = null; const up = () => { const v = f.elements.student_id?.value || ''; if (v !== last) { last = v; const b = f.querySelector('#adjBox'); if (b) b.innerHTML = v ? adjHint(v) : ''; } }; ['change', 'click', 'input'].forEach(ev => f.addEventListener(ev, () => setTimeout(up, 30))); };
 import { ic, esc, F, RM, sum, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, fmtShort, todayISO, addDays, monthKey, monthLabel, LABEL, waLink, $ , DAYS } from '../ui.js';
 import { classPicker, enrolInto } from './student-quick.js';
-import { T, byId, venueName, progName, studentName, invStatus, paidOf, creditOf, dueOf, refundOf, billing, academy, pkgRemaining, studentPackages, isOldPkg, catalogFor, pendingPayments, unallocated, daysLeft, lowPackages, expiringPackages, modeLabel, enrolledIn } from './helpers.js';
+import { pkgPriceFor, T, byId, venueName, progName, studentName, invStatus, paidOf, creditOf, dueOf, refundOf, billing, academy, pkgRemaining, studentPackages, isOldPkg, catalogFor, pendingPayments, unallocated, daysLeft, lowPackages, expiringPackages, modeLabel, enrolledIn } from './helpers.js';
 import { openReceipt } from '../receipt.js';
 import { openInvoice, openCreditNote } from '../invoice.js';
 import { itemsEditor, bindItems, readItems, saveItems, itemsOf, legacyItems, itemsTotal, lineAmount, recalcItems, setKids, getKids, itemRow } from './invoice-items.js';
@@ -469,7 +469,8 @@ Object.assign(ACTIONS, {
         <div class="full" id="adjBox">${preStudent ? adjHint(preStudent) : ''}</div>
         <label class="f full">4. Pakej<select name="package_id" required>${pkgOptions(firstPkg?.id)}</select></label>
         ${F('Cara latihan', 'mode', { value: (firstPkg?.mode_policy || 'choose') === 'choose' ? 'parent' : firstPkg?.schedule_mode || 'fixed', opts: MODE_OPTS })}
-        ${F('Harga (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: firstPkg?.price ?? '', req: true })}
+        ${F('Harga (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: pkgPriceFor(preStudent, firstPkg).def || firstPkg?.price || '', req: true })}
+        <div class="full" id="priceOpts"></div>
         ${F('Yuran pendaftaran (RM)', 'reg', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
         ${F('Jersi (RM)', 'jersey', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
         ${F('Diskaun (RM)', 'discount', { type: 'number', step: '0.01', min: 0, ph: 'Kosongkan jika tiada' })}
@@ -496,9 +497,14 @@ Object.assign(ACTIONS, {
           box.innerHTML = want ? `<div class="f full"><span>${fd.get('mode') === 'parent' ? 'Masukkan ke kelas (jika ibu bapa pilih jadual tetap)' : 'Masukkan ke kelas'}</span>${classPicker(sid, pkg.programme_id)}<span class="hint">Pilih satu atau lebih (cth. Sabtu & Ahad) supaya nama pelajar terus ada dalam jadual sesi.</span></div>`
             : personal && sid ? `<div class="hint">Pakej personal: selepas simpan, anda akan diminta menjadualkan tarikh & coach.</div>` : '';
           box.querySelectorAll('input[name=cls]').forEach(x => { if ((keep.has(x.value) || x.value === f.dataset.ctxCls) && !x.disabled) x.checked = true; }); } }
+      const po = f.querySelector('#priceOpts'), pk2 = (sid || '') + '|' + (pkg?.id || '');
+      if (po && po.dataset.k !== pk2) { po.dataset.k = pk2; const pi = pkgPriceFor(sid, pkg);
+        if (pi.def) f.elements.price.value = pi.def;
+        po.innerHTML = pi.opts.length > 1 ? `<div class="chips" style="margin-top:-4px">${pi.opts.map(o => `<button type="button" class="chip ${Number(f.elements.price.value) === o.v ? 'on' : ''}" data-pv="${o.v}" title="${esc(o.why || '')}">${o.label}: ${RM(o.v)}</button>`).join('')}</div><div class="hint">${pi.isOld ? 'Pelajar sedia ada — harga lama dipilih secara automatik.' : 'Pelajar baru — harga baharu.'} Tekan untuk tukar.</div>` : '';
+        po.querySelectorAll('[data-pv]').forEach(b => b.addEventListener('click', () => { f.elements.price.value = b.dataset.pv; po.querySelectorAll('[data-pv]').forEach(x => x.classList.toggle('on', x === b)); })); }
       f.querySelector('#sellNote').innerHTML = `${prev ? `<div class="hint warn">Pelajar masih ada pakej aktif ${esc(prev.name)} (baki ${pkgRemaining(prev)}). Pakej baharu akan aktif selepas bayaran dan dipakai selepas yang lama habis.</div>` : ''}Pakej aktif secara automatik apabila bayaran disahkan; tempoh sah bermula dari tarikh bayaran. Kadar boleh diubah untuk pelajar lama yang kekal harga lama.`;
     };
-    const syncPkg = () => { const pkg = byId('packages', f.elements.package_id.value); if (pkg) { f.elements.price.value = pkg.price; const pol = pkg.mode_policy || 'choose';
+    const syncPkg = () => { const pkg = byId('packages', f.elements.package_id.value); if (pkg) { f.elements.price.value = pkgPriceFor(f.elements.student_id.value, pkg).def || pkg.price; const pol = pkg.mode_policy || 'choose';
       [...f.elements.mode.options].forEach(o => { o.disabled = pol !== 'choose' && o.value !== pol; }); f.elements.mode.value = pol === 'choose' ? 'parent' : pol; } };
     /* Senarai pakej ikut program yang ditapis; jika tiada tapisan, ikut program pelajar yang dipilih */
     const pkgFilter = () => {
@@ -593,8 +599,8 @@ function catalogView() {
     const list = T('packages').filter(p => p.programme_id === pr.id).sort((a, b) => a.sort - b.sort || a.sessions - b.sessions);
     const hasClass = T('classes').some(c => c.programme_id === pr.id && c.active);
     return `<div class="card mb"><div class="card-head"><div><h3>${esc(pr.name)}</h3><div class="sub">${T('classes').filter(c => c.programme_id === pr.id && c.active).length} kelas · ${list.filter(p => p.active).length} pakej aktif</div></div><button class="btn sm" data-action="pkg-add" data-id="${pr.id}">${ic('plus', 'sm')} Pakej</button></div>
-      ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Pakej</th><th>Sesi</th><th>Harga</th><th>Per sesi</th><th>Sah</th><th>Cara</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
-        <td><b>${esc(p.name)}</b>${p.active ? '' : ' ' + badge('paused', 'Tidak aktif')}</td><td class="num">${p.sessions}</td><td class="num"><b>${RM(p.price)}</b></td><td class="num muted">${RM(p.price / p.sessions)}</td><td class="num">${p.valid_days} hari</td><td>${MODE_POL[p.mode_policy || 'choose']}</td>
+      ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Pakej</th><th>Sesi</th><th>Harga baru</th><th>Pelajar lama</th><th>Per sesi</th><th>Sah</th><th>Cara</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
+        <td><b>${esc(p.name)}</b>${p.active ? '' : ' ' + badge('paused', 'Tidak aktif')}</td><td class="num">${p.sessions}</td><td class="num"><b>${RM(p.price)}</b></td><td class="num">${p.price_existing != null ? RM(p.price_existing) : '<span class="muted">sama</span>'}</td><td class="num muted">${RM(p.price / p.sessions)}</td><td class="num">${p.valid_days} hari</td><td>${MODE_POL[p.mode_policy || 'choose']}</td>
         <td><button class="btn sm" data-action="pkg-edit" data-id="${p.id}">${ic('edit', 'sm')}</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty" style="padding:18px">${hasClass ? '<b style="color:var(--bad)">Program ini ada kelas tetapi belum ada pakej</b> — pelajar tidak boleh didaftarkan.' : 'Belum ada pakej.'}</div>`}</div>`;
   }).join('');
@@ -608,13 +614,14 @@ const pkgForm = (p, progId) => `<div class="form-grid">
   ${F('Nama pakej', 'name', { value: p?.name, ph: 'cth. Foundation · 8 sesi (kosong = automatik)', full: true })}
   ${F('Bilangan', 'sessions', { type: 'number', min: 1, value: p?.sessions ?? 8, req: true })}
   ${F('Unit', 'unit', { value: p?.unit || 'sesi', opts: [['sesi', 'Sesi'], ['jam', 'Jam (pakej jam, cth. personal 30 jam)']] })}
-  ${F('Harga (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: p?.price, req: true })}
+  ${F('Harga pelajar baru (RM)', 'price', { type: 'number', step: '0.01', min: 0, value: p?.price, req: true })}
+  ${F('Harga pelajar lama (RM)', 'price_existing', { type: 'number', step: '0.01', min: 0, value: p?.price_existing ?? '', ph: 'Kosongkan jika sama' })}
   ${F('Sah (hari)', 'valid_days', { type: 'number', min: 1, value: p?.valid_days ?? 62, req: true })}
   ${F('Cara latihan', 'mode_policy', { value: p?.mode_policy || 'choose', opts: [['choose', 'Ibu bapa pilih (tetap atau fleksibel)'], ['fixed', 'Jadual tetap sahaja'], ['flexible', 'Fleksibel sahaja (tempah sendiri)']] })}
   ${F('Lalai jika admin yang tetapkan', 'schedule_mode', { value: p?.schedule_mode || 'fixed', opts: [['fixed', 'Jadual tetap'], ['flexible', 'Fleksibel (tempah sendiri)']] })}
   ${p ? `<label class="f full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="active" value="1" ${p.active ? 'checked' : ''} style="width:auto;height:auto"> Pakej aktif (boleh dijual)</label>` : ''}
 </div><p class="muted" style="font-size:12.5px;margin-top:10px">Pakej terpakai kepada semua kelas dalam program yang sama. Menukar harga tidak mengubah pakej yang sudah dijual.</p>`;
-const pkgPatch = (d, edit) => ({ programme_id: d.programme_id, name: (d.name || '').trim() || `${progName(d.programme_id)} · ${d.sessions} ${d.unit || 'sesi'}`, sessions: Number(d.sessions), unit: d.unit || 'sesi', mode_policy: d.mode_policy || 'choose', schedule_mode: d.mode_policy === 'fixed' || d.mode_policy === 'flexible' ? d.mode_policy : (d.schedule_mode || 'fixed'), price: Number(d.price), valid_days: Number(d.valid_days), schedule_mode: d.schedule_mode, active: edit ? d.active === '1' : true });
+const pkgPatch = (d, edit) => ({ programme_id: d.programme_id, name: (d.name || '').trim() || `${progName(d.programme_id)} · ${d.sessions} ${d.unit || 'sesi'}`, sessions: Number(d.sessions), unit: d.unit || 'sesi', mode_policy: d.mode_policy || 'choose', schedule_mode: d.mode_policy === 'fixed' || d.mode_policy === 'flexible' ? d.mode_policy : (d.schedule_mode || 'fixed'), price: Number(d.price), price_existing: d.price_existing === '' || d.price_existing == null ? null : Number(d.price_existing), valid_days: Number(d.valid_days), schedule_mode: d.schedule_mode, active: edit ? d.active === '1' : true });
 
 Object.assign(ACTIONS, {
   'pkg-tab': id => { UI.pkgTab = id; app.render(); },

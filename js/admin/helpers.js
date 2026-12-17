@@ -20,6 +20,19 @@ export const pkgRemaining = sp => Math.max(Number(sp.sessions_total) - Number(sp
 export const isOldPkg = sp => { const d = sp.starts_on || sp.expires_on || ''; return !!d && d < '2026-01-01' && !(Number(sp.sessions_total) >= 40 && pkgRemaining(sp) > 0); };
 export const studentPackages = id => T('student_packages').filter(p => p.student_id === id);
 /** Pakej aktif pelajar (yang paling awal tamat dahulu). */
+/* Harga pakej ikut pelajar: harga dia sebelum ini (pakej sama) > harga pelajar lama > harga baharu */
+export const pkgPriceFor = (sid, pkg) => {
+  if (!pkg) return { def: '', opts: [] };
+  const mine = sid ? studentPackages(sid).filter(p => p.status !== 'cancelled' && Number(p.price) > 0) : [];
+  const own = mine.filter(p => p.programme_id === pkg.programme_id && Number(p.sessions_total) === Number(pkg.sessions)).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+  const isOld = mine.length > 0, opts = [];
+  const push = (v, label, why) => { v = Number(v); if (v > 0 && !opts.some(o => o.v === v)) opts.push({ v, label, why }); };
+  if (own) push(own.price, 'Harga dia sebelum ini', own.name);
+  if (pkg.price_existing != null) push(pkg.price_existing, 'Pelajar lama');
+  push(pkg.price, 'Pelajar baru');
+  const def = own ? Number(own.price) : isOld && pkg.price_existing != null ? Number(pkg.price_existing) : Number(pkg.price);
+  return { def, opts, isOld };
+};
 export const livePackages = id => studentPackages(id).filter(p => p.status === 'active').sort((a, b) => (a.expires_on || '9999').localeCompare(b.expires_on || '9999'));
 export const daysLeft = sp => (sp.expires_on ? Math.round((parseISO(sp.expires_on) - parseISO(todayISO())) / 86400000) : null);
 export const pkgLabel = sp => `${sp.name}${sp.schedule_mode === 'flexible' ? ' (fleksibel)' : ''}`;

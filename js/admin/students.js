@@ -6,7 +6,7 @@ import { msgLeadThanks, msgTrialReminder, msgTrialConfirm, msgTrialCancel, msgEn
 import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory } from '../data.js';
 import { ic, esc, F, RM, sum, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, fmtShort, hm, todayISO, addDays, monthKey, monthLabel, DAYS, waLink, LABEL, barColor } from '../ui.js';
-import { T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, catalogFor, daysLeft, trialSession, modeLabel, pkgMode } from './helpers.js';
+import { pkgPriceFor, T, byId, venueName, progName, staffName, studentName, invStatus, paidOf, attRate, classLabel, enrolledIn, ageOf, billing, academy, livePackages, studentPackages, pkgRemaining, isOldPkg, catalogFor, daysLeft, trialSession, modeLabel, pkgMode } from './helpers.js';
 import { sellPackage, dueDefault } from './finance.js';
 
 const venueOpts = (blank = '— Pilih lokasi —') => [['', blank], ...T('venues').filter(v => v.active).map(v => [v.id, v.name])];
@@ -252,7 +252,7 @@ function placementInner(s, prog, venue, mode, selectedClasses, pkgId, price) {
         <select name="package_id" required>${catalog.map(p => `<option value="${p.id}" ${pkg?.id === p.id ? 'selected' : ''}>${esc(p.name)} — ${RM(p.price)} · sah ${p.valid_days} hari</option>`).join('')}</select>
         ${catalog.length ? '' : `<span class="hint warn">Tiada pakej untuk program ini. Tetapkan di <a href="#pakej" data-action="close-modal">Pakej</a>.</span>`}
       </label>
-      ${F('Harga (RM) — ubah untuk kadar lama pelajar sedia ada', 'price', { type: 'number', step: '0.01', min: 0, value: price ?? pkg?.price ?? '', req: true, full: true })}
+      ${(() => { const pi = pkgPriceFor(s?.id, pkg); return F('Harga (RM)' + (pi.opts.length > 1 ? ' — ' + pi.opts.map(o => o.label.toLowerCase() + ' ' + RM(o.v)).join(' · ') : ''), 'price', { type: 'number', step: '0.01', min: 0, value: price ?? (pi.def || pkg?.price) ?? '', req: true, full: true }); })()}
     </div>
     ${mode === 'parent' ? `<div class="hint" style="margin-top:14px">Ibu bapa akan pilih di portal: <b>jadual tetap</b> (pilih slot mingguan, ditempah automatik) atau <b>fleksibel</b> (tempah sendiri di Slot latihan). Tiada kelas perlu dipilih sekarang.</div>`
     : mode === 'flexible' ? `<div class="hint" style="margin-top:14px">Mod fleksibel: tiada kelas tetap. Ibu bapa menempah sesi sendiri daripada kelas program <b>${esc(progName(prog))}</b> (${T('classes').filter(c => c.active && c.programme_id === prog).length} kelas) di Portal Ibu Bapa.</div>`
@@ -312,7 +312,7 @@ Object.assign(ACTIONS, {
       f.querySelector('#placeArea').innerHTML = placementInner(s, fd.get('programme_id'), fd.get('venue_id'), fd.get('mode'), fd.getAll('class_ids'), fd.get('package_id'), null);
     };
     ['programme_id', 'venue_id', 'mode'].forEach(n => f.elements[n].addEventListener('change', refresh));
-    f.addEventListener('change', e => { if (e.target.name === 'package_id') { const pk = byId('packages', e.target.value); if (pk) f.elements.price.value = pk.price; } });
+    f.addEventListener('change', e => { if (e.target.name === 'package_id') { const pk = byId('packages', e.target.value); if (pk) f.elements.price.value = pkgPriceFor(id, pk).def || pk.price; } });
   },
 
   'enrol-invoice': id => {
