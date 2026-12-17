@@ -1,4 +1,5 @@
 import { dupeCount } from './dupes.js';
+import { profilePackageName, profileInvoiceDescription } from './student-profile-language.js';
 // Leads, Kelas Percubaan (trial), Pendaftaran (kemasukan), Senarai Pelajar.
 import { withLang, getLang } from '../i18n.js';
 import { langOf } from '../lang-of.js';
@@ -588,26 +589,26 @@ Object.assign(ACTIONS, {
       <dl class="kv">
         <dt>Program</dt><dd>${esc(progNamesOf(s))}</dd>
         <dt>Lokasi</dt><dd>${esc(venueName(s.venue_id))}</dd>
-        ${s.medical_notes ? `<dt>Kesihatan</dt><dd style="color:var(--bad)">${esc(s.medical_notes)}</dd>` : ''}
-        ${s.emergency_contact ? `<dt>Kecemasan</dt><dd>${esc(s.emergency_contact)}</dd>` : ''}
+        ${s.medical_notes ? `<dt>Kesihatan</dt><dd data-noi18n style="color:var(--bad)">${esc(s.medical_notes)}</dd>` : ''}
+        ${s.emergency_contact ? `<dt>Kecemasan</dt><dd data-noi18n>${esc(s.emergency_contact)}</dd>` : ''}
         ${s.guardian_id && byId('profiles', s.guardian_id) ? `<dt>T&amp;C</dt><dd>${byId('profiles', s.guardian_id).tc_accepted_at ? 'Dipersetujui ' + fmtShort(byId('profiles', s.guardian_id).tc_accepted_at.slice(0, 10)) : '<span class="muted">Belum log masuk / belum setuju</span>'}</dd>` : ''}
-        ${guardiansOf(id).length ? guardiansOf(id).map((g, i) => `<dt>Penjaga ${i + 1}</dt><dd>${esc(g.full_name)}${g.relationship ? ' (' + esc((RELS.find(r => r[0] === g.relationship) || [0, g.relationship])[1]) + ')' : ''}<div class="muted" style="font-weight:400;font-size:12.5px">${esc(g.phone || '')}${g.email ? ' · ' + esc(g.email) : ''}${g.address ? '<br>' + esc(g.address) : ''}${g.ic_no ? '<br>No. KP: ' + esc(g.ic_no) : ''}</div>${g.phone ? `<a class="btn sm" href="${waLink(g.phone)}" target="_blank" rel="noopener">${ic('msg', 'sm')} WhatsApp</a>` : ''}</dd>`).join('') : `<dt>Ibu bapa</dt><dd>${esc(s.guardian_name || '—')} · ${esc(s.guardian_phone || '')}</dd>`}
+        ${guardiansOf(id).length ? guardiansOf(id).map((g, i) => `<dt>Penjaga ${i + 1}</dt><dd>${esc(g.full_name)}${g.relationship ? ' (<span>' + esc((RELS.find(r => r[0] === g.relationship) || [0, g.relationship])[1]) + '</span>)' : ''}<div class="muted" style="font-weight:400;font-size:12.5px">${esc(g.phone || '')}${g.email ? ' · ' + esc(g.email) : ''}${g.address ? '<br>' + esc(g.address) : ''}${g.ic_no ? '<br>No. KP: ' + esc(g.ic_no) : ''}</div>${g.phone ? `<a class="btn sm" href="${waLink(g.phone)}" target="_blank" rel="noopener">${ic('msg', 'sm')} WhatsApp</a>` : ''}</dd>`).join('') : `<dt>Ibu bapa</dt><dd>${esc(s.guardian_name || '—')} · ${esc(s.guardian_phone || '')}</dd>`}
         <dt>Akaun ibu bapa</dt><dd>${s.guardian_id ? `${esc(byId('profiles', s.guardian_id)?.email || 'dipautkan')} <button class="btn sm" data-action="parent-acct" data-id="${s.id}" data-reset="1" style="margin-left:6px">Set semula kata laluan</button>` : `<span class="muted">belum ada akaun</span> <button class="btn sm primary" data-action="parent-acct" data-id="${s.id}" style="margin-left:6px">Cipta akaun ibu bapa</button>`}</dd>
         <dt>Tarikh masuk</dt><dd>${fmtDate(s.joined_on)}</dd>
         <dt>Kehadiran (60 hari)</dt><dd>${r == null ? '—' : r + '%'}</dd>
         ${sibs.length ? `<dt>Adik-beradik</dt><dd>${sibs.map(x => `<a href="#" data-action="student-view" data-id="${x.id}" style="color:var(--info)">${esc(x.full_name)}</a>`).join(', ')}</dd>` : ''}
-        ${s.notes ? `<dt>Catatan</dt><dd style="font-weight:400">${esc(s.notes)}</dd>` : ''}
+        ${s.notes ? `<dt>Catatan</dt><dd data-noi18n style="font-weight:400">${esc(s.notes)}</dd>` : ''}
       </dl>
       ${unpaidBlock(id)}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Pakej</h4>
-      ${pkCur.map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--warn)'};margin-bottom:6px"><b>${esc(p.name)}</b> ${pkgBadge(p)}<div class="meta">${modeLabel(p)} · ${pkgStateHtml(p)} · ${RM(p.price)}</div>${p.status === 'active' && Number(p.sessions_total) ? `<div class="bar" style="margin-top:6px"><span style="width:${Math.min(Number(p.sessions_used || 0) / Number(p.sessions_total) * 100, 100)}%;background:${pkgRemaining(p) <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div>` : ''}</div>`).join('')}
-      ${!pkCur.length ? `<div class="hint warn" style="font-size:12.5px">Tiada pakej aktif.${['active', 'awaiting_payment', 'paused'].includes(s.status) ? ' Jual pakej baharu supaya kehadiran ditolak dengan betul.' : ''}</div>` : ''}
+      ${pkCur.map(p => `<div class="slot click" data-action="sq-pkg" data-id="${id}" title="Klik untuk laras / tandakan habis / jual pakej" style="cursor:pointer;border-left-color:${p.status === 'active' ? 'var(--ok)' : 'var(--warn)'};margin-bottom:6px"><b data-noi18n>${esc(profilePackageName(p.name))}</b> ${pkgBadge(p)}<div class="meta">${modeLabel(p)} · ${pkgStateHtml(p)} · ${RM(p.price)}</div>${p.status === 'active' && Number(p.sessions_total) ? `<div class="bar" style="margin-top:6px"><span style="width:${Math.min(Number(p.sessions_used || 0) / Number(p.sessions_total) * 100, 100)}%;background:${pkgRemaining(p) <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div>` : ''}</div>`).join('')}
+      ${!pkCur.length ? `<div class="hint warn" style="font-size:12.5px"><span>Tiada pakej aktif.</span>${['active', 'awaiting_payment', 'paused'].includes(s.status) ? ' <span>Jual pakej baharu supaya kehadiran ditolak dengan betul.</span>' : ''}</div>` : ''}
       ${pkHist.length ? `<button type="button" class="btn sm" data-action="sq-pkg" data-id="${id}" style="margin-top:4px">Sejarah pakej (${pkHist.length})${pkLost ? ` · ${pkLost} sesi hangus` : ''}</button>` : ''}
       ${!pkgs.length ? '<div class="muted" style="font-size:13px">Belum ada pakej.</div>' : ''}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Kelas</h4>
       ${enr.length ? enr.map(c => `<div class="slot" style="border-left-color:var(--brand);margin-bottom:6px"><b>${esc(classLabel(c))}</b><div class="meta">${esc(staffName(c.coach_id))}${c.court ? ' · ' + esc(c.court) : ''}</div></div>`).join('') : '<div class="muted" style="font-size:13px">Belum ditempatkan dalam kelas.</div>'}
       <h4 style="margin:18px 0 8px;font-size:13.5px">Invois terkini</h4>
-      ${invs.length ? `<ul class="list" style="margin:0 -20px">${invs.map(i => `<li class="list-item" style="padding:9px 20px"><div class="li-main"><div class="li-title">${esc(i.description || LABEL[i.kind])}</div><div class="li-sub">${esc(i.number)}</div></div><b class="num">${RM(i.amount)}</b>${badge(invStatus(i))}</li>`).join('')}</ul>` : '<div class="muted" style="font-size:13px">Tiada invois.</div>'}
+      ${invs.length ? `<ul class="list" style="margin:0 -20px">${invs.map(i => `<li class="list-item" style="padding:9px 20px"><div class="li-main"><div class="li-title">${i.description ? `<span data-noi18n>${esc(profileInvoiceDescription(i.description))}</span>` : esc(LABEL[i.kind])}</div><div class="li-sub">${esc(i.number)}</div></div><b class="num">${RM(i.amount)}</b>${badge(invStatus(i))}</li>`).join('')}</ul>` : '<div class="muted" style="font-size:13px">Tiada invois.</div>'}
       <div class="actions" style="margin-top:18px">
         ${['active', 'awaiting_payment', 'paused'].includes(s.status) ? `<button type="button" class="btn primary" data-action="sell" data-id="${id}">${ic('tag', 'sm')} Jual Pakej</button>` : ''}
         <button type="button" class="btn" data-action="student-edit" data-id="${id}">${ic('edit', 'sm')} Edit</button>

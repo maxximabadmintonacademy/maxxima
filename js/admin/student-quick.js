@@ -3,6 +3,7 @@
    • klik sel Pakej     → lihat / laras / jual pakej
    • klik sel Kehadiran → tanda kehadiran sesi lepas & akan datang
    ===================================================================== */
+import { profilePackageName } from './student-profile-language.js';
 import { ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, refresh, rpc, loadStudentHistory, loadRange } from '../data.js';
 import '../pkg-usage.js';
@@ -25,13 +26,13 @@ ACTIONS['sq-pkg'] = async id => {
   const cur = L.filter(pkgIsCurrent), hist = L.filter(p => !pkgIsCurrent(p));
   const card = p => { const used = Number(p.sessions_used || 0), tot = Number(p.sessions_total || 0), left = pkgRemaining(p), inv = byId('invoices', p.invoice_id), n = usedN(p.id);
     return `<div class="pkc ${p.status}">
-      <div class="pkc-h"><b>${esc(p.name)}</b>${pkgBadge(p)}</div>
+      <div class="pkc-h"><b data-noi18n>${esc(profilePackageName(p.name))}</b>${pkgBadge(p)}</div>
       <div class="pkc-m">${esc(progName(p.programme_id))} · ${p.schedule_mode === 'flexible' ? 'Fleksibel' : 'Jadual tetap'} · ${RM(p.price)}</div>
       <div class="pkc-s${p.status === 'active' && left <= 1 ? ' bad' : ''}">${pkgStateHtml(p)}</div>
       ${p.status === 'active' && tot ? `<div class="bar" style="margin-top:8px"><span style="width:${Math.min(used / tot * 100, 100)}%;background:${left <= 1 ? 'var(--bad)' : 'var(--brand)'}"></span></div>` : ''}
       ${p.status === 'pending' && inv ? `<div class="hint warn" style="margin-top:8px;font-size:12.5px">Invois ${esc(inv.number || '')} · ${RM(inv.amount)} · ${esc(LABEL[inv.status] || inv.status)}</div>` : ''}
       <div class="pkc-b">${p.status === 'active' || n ? `<button type="button" class="btn sm primary" data-action="pkg-usage" data-id="${p.id}">Lihat sesi (${n})</button>` : ''}${p.status === 'active' && left > 0 ? `<button type="button" class="btn sm" data-action="sq-pk-done" data-id="${p.id}" title="Baki sebenar sudah habis (cth. sesi lama sebelum sistem)">Tandakan habis</button>` : ''}<button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}" title="Padam pakej (cth. pakej berganda)">Padam</button></div></div>`; };
-  const line = p => `<li class="pkl"><div class="pkl-t" data-action="pkg-usage" data-id="${p.id}" title="Lihat sesi pakej ini"><b>${esc(p.name)}</b> ${pkgBadge(p)}<div class="pkc-s">${pkgStateHtml(p)} · ${RM(p.price)}</div></div>
+  const line = p => `<li class="pkl"><div class="pkl-t" data-action="pkg-usage" data-id="${p.id}" title="Lihat sesi pakej ini"><b data-noi18n>${esc(profilePackageName(p.name))}</b> ${pkgBadge(p)}<div class="pkc-s">${pkgStateHtml(p)} · ${RM(p.price)}</div></div>
       <div class="pkl-b"><button type="button" class="btn sm" data-action="pkg-usage" data-id="${p.id}">Sesi (${usedN(p.id)})</button><button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}">Padam</button></div></li>`;
   const forfeit = hist.filter(p => p.status === 'expired').reduce((a, p) => a + pkgRemaining(p), 0);
   openModal({ title: `Pakej — ${esc(s.full_name)}`, wide: true, cancel: 'Tutup',
