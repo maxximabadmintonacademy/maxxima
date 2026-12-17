@@ -154,7 +154,7 @@ async function onClick(e) {
   const k = b.dataset.ob, s = cur.list[cur.i], st = cur.st;
   if (k === 'recheck') { if (!standalone() && !window.__mxInstalled) st.installTried = true; return draw(); }
   if (k === 'prev') { cur.i = Math.max(0, cur.i - 1); cur.st = {}; return draw(); }
-  if (k === 'recheck') return draw();
+  if (k === 'slide') { const n = Number(b.dataset.n); if (n < 0 || n >= (s.count || 1)) return; st.slide = n; st.seen = Math.max(st.seen || 0, n); return draw(); }
   if (k === 'install') { const p = window.__installPrompt; if (!p) return draw(); p.prompt(); const r = await p.userChoice.catch(() => null); window.__installPrompt = null; if (r?.outcome === 'accepted') window.__mxInstalled = true; return draw(); }
   if (k === 'skip-install') { st.skipInstall = true; return draw(); }
   if (k === 'notif-na') { st.notifNA = true; return go(); }
@@ -169,6 +169,7 @@ async function onClick(e) {
 
 async function go(btn) {
   const s = cur.list[cur.i], st = cur.st;
+  if (s.count && (st.slide || 0) < s.count - 1) { st.slide = (st.slide || 0) + 1; st.seen = Math.max(st.seen || 0, st.slide); return draw(); }   // butang utama juga ke slaid seterusnya
   const ok = s.canNext ? s.canNext(st) : true;
   if (ok !== true) return toast(typeof ok === 'string' ? ok : t('Sila lengkapkan langkah ini dahulu.'), true);
   if (btn) { btn.disabled = true; btn.textContent = t('Menyimpan…'); }
