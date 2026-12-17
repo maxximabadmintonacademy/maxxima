@@ -84,6 +84,7 @@ const D = {
   "Memuatkan coach…": ["Loading coaches…", "正在加载教练…"],
   "Memuatkan masa lapang…": ["Loading free times…", "正在加载空闲时间…"],
   "Menunggu pengesahan admin": ["Awaiting admin confirmation", "等待管理员确认"],
+  "Semua program anak": ["All my child's programmes", "孩子的所有课程"],
   "Mohon sertai": ["Request to join (age outside group)", "申请加入（年龄不在组别）"],
   "Mohon sertai slot": ["Request to join slot", "申请加入时段"],
   "Mohon slot": ["Request a slot", "申请时段"],
