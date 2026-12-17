@@ -60,7 +60,7 @@ export const slidesStep = (id, label, slides) => ({
 
 export const STEP_INSTALL = {
   id: 'install', label: 'Pasang app',
-  html: () => {
+  html: (st = {}) => {
     const ok = standalone() || window.__mxInstalled;
     if (ok) return `<div class="ob-ico">✅</div><h2>${t('App sudah dipasang')}</h2><p class="ob-lead">${t('Bagus! Maxxima kini ada di skrin utama telefon anda. Tekan Seterusnya untuk hidupkan notifikasi.')}</p>`;
     const ios = isIOS(), steps = inApp()
@@ -74,7 +74,9 @@ export const STEP_INSTALL = {
       <p class="ob-lead">${t('Maxxima digunakan seperti app biasa dari skrin utama. Ini juga diperlukan untuk notifikasi (terutama iPhone).')}</p>${steps}
       ${ios && !inApp() ? `<div class="hint" style="text-align:left;margin-top:12px">${t('Selepas membuka app dari skrin utama, log masuk sekali lagi. Anda akan sambung terus ke langkah seterusnya.')}</div>` : ''}
       <div class="ob-actions-sm"><button type="button" class="btn sm" data-ob="recheck">↻ ${t('Saya sudah pasang — semak semula')}</button>
-      ${!mobile() ? `<button type="button" class="btn sm" data-ob="skip-install">${t('Saya guna komputer — teruskan')}</button>` : ''}</div>`;
+      ${!mobile() ? `<button type="button" class="btn sm" data-ob="skip-install">${t('Saya guna komputer — teruskan')}</button>` : ''}</div>
+      ${mobile() && st.installTried ? `<div class="hint warn" style="text-align:left;margin-top:12px">${t('Masih dalam pelayar. Pastikan anda pilih "Add to Home Screen" — BUKAN "Add to Favourites" atau "Add Bookmark". Ikon Maxxima mesti muncul di skrin utama telefon (bersama app lain), bukan di dalam Safari/Chrome.')}</div>
+        <button type="button" class="btn sm ghost" data-ob="skip-install" style="margin-top:8px">${t('Teruskan dahulu — pasang kemudian')}</button>` : ''}`;
   },
   canNext: st => standalone() || window.__mxInstalled || st.skipInstall || t('Sila tambah app ke skrin utama dahulu.'),
   next: async () => { await save({ p_installed: standalone() || !!window.__mxInstalled, p_platform: platform() }); return true; },
@@ -150,7 +152,7 @@ async function onClick(e) {
   const b = e.target.closest('[data-ob],[data-action="set-lang"],[data-action="set-theme"]'); if (!b || !cur) return;
   if (b.dataset.action) return setTimeout(draw, 30);   // tindakan global (bahasa/tema) — lukis semula
   const k = b.dataset.ob, s = cur.list[cur.i], st = cur.st;
-  if (k === 'slide') { const n = Number(b.dataset.n); if (n < 0 || n >= (s.count || 1)) return; st.slide = n; st.seen = Math.max(st.seen || 0, n); return draw(); }
+  if (k === 'recheck') { if (!standalone() && !window.__mxInstalled) st.installTried = true; return draw(); }
   if (k === 'prev') { cur.i = Math.max(0, cur.i - 1); cur.st = {}; return draw(); }
   if (k === 'recheck') return draw();
   if (k === 'install') { const p = window.__installPrompt; if (!p) return draw(); p.prompt(); const r = await p.userChoice.catch(() => null); window.__installPrompt = null; if (r?.outcome === 'accepted') window.__mxInstalled = true; return draw(); }

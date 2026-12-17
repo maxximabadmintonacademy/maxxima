@@ -85,6 +85,8 @@ const D = {
   "Memuatkan masa lapang…": ["Loading free times…", "正在加载空闲时间…"],
   "Menunggu pengesahan admin": ["Awaiting admin confirmation", "等待管理员确认"],
   "Semua program anak": ["All my child's programmes", "孩子的所有课程"],
+  "Masih dalam pelayar. Pastikan anda pilih \"Add to Home Screen\" — BUKAN \"Add to Favourites\" atau \"Add Bookmark\". Ikon Maxxima mesti muncul di skrin utama telefon (bersama app lain), bukan di dalam Safari/Chrome.": ["Still in the browser. Make sure you choose \"Add to Home Screen\" — NOT \"Add to Favourites\" or \"Add Bookmark\". The Maxxima icon must appear on your phone's home screen (with your other apps), not inside Safari/Chrome.", "仍在浏览器中。请选择「添加到主屏幕」— 不是「添加到个人收藏」或「添加书签」。Maxxima 图标必须出现在手机主屏幕（与其他应用一起），而不是在 Safari/Chrome 内。"],
+  "Teruskan dahulu — pasang kemudian": ["Continue for now — install later", "先继续 — 稍后安装"],
   "Mohon sertai": ["Request to join (age outside group)", "申请加入（年龄不在组别）"],
   "Mohon sertai slot": ["Request to join slot", "申请加入时段"],
   "Mohon slot": ["Request a slot", "申请时段"],
