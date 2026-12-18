@@ -92,9 +92,10 @@ export const STEP_NOTIF = {
       ? `<div class="hint warn" style="text-align:left">${t('Notifikasi telah disekat untuk app ini.')}</div><ol class="ob-steps">${isIOS()
         ? `<li>${t('Buka Settings iPhone → Notifications → Maxxima')}</li><li>${t('Hidupkan "Allow Notifications"')}</li>`
         : `<li>${t('Tekan ikon')} <b>🔒</b> / <b>⋮</b> ${t('di sebelah alamat, atau buka Tetapan telefon → Apps → Chrome / Maxxima → Notifikasi')}</li><li>${t('Benarkan notifikasi')}</li>`}<li>${t('Kembali ke app dan tekan Semak semula')}</li></ol>
-        <button type="button" class="btn" data-ob="recheck">↻ ${t('Semak semula')}</button>`
+        <button type="button" class="btn" data-ob="recheck">↻ ${t('Semak semula')}</button> <button type="button" class="btn" data-ob="notif-na">${t('Teruskan dahulu — hidupkan kemudian di Akaun')}</button>`
       : P === 'na'
-        ? (isIOS() && !standalone() ? `<div class="hint warn" style="text-align:left">${t('Di iPhone, notifikasi hanya boleh dihidupkan selepas app dibuka dari skrin utama. Sila kembali ke langkah sebelum.')}</div>`
+        ? (isIOS() && !standalone() ? `<div class="hint warn" style="text-align:left">${t('Di iPhone, notifikasi hanya boleh dihidupkan selepas app dibuka dari skrin utama. Sila kembali ke langkah sebelum.')}</div>
+             <button type="button" class="btn" data-ob="notif-na" style="margin-top:10px">${t('Teruskan dahulu — hidupkan kemudian di Akaun')}</button>`
           : `<div class="hint warn" style="text-align:left">${t('Telefon atau pelayar ini tidak menyokong notifikasi. Anda masih boleh guna app, tetapi tidak akan menerima makluman segera — sila semak app setiap hari.')}</div>
              <button type="button" class="btn" data-ob="notif-na">${t('Saya faham — teruskan tanpa notifikasi')}</button>`)
         : `<button type="button" class="btn primary lg" data-ob="notif">🔔 ${t('Hidupkan notifikasi')}</button><p class="muted" style="font-size:12.5px;margin-top:8px">${t('Tekan "Allow" / "Benarkan" apabila diminta.')}</p>
