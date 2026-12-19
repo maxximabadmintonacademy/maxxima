@@ -51,6 +51,12 @@ export const pkgStateText = p => pkgStateParts(p).join(' · ');
 /* Setiap bahagian dalam span sendiri supaya terjemahan BM→EN/中文 tepat */
 export const pkgStateHtml = p => pkgStateParts(p).map(x => `<span>${x}</span>`).join(' · ');
 export const pkgBadge = p => p.status === 'pending' ? badge('pending', 'Menunggu bayaran') : p.status === 'completed' ? badge('completed', 'Sesi habis') : badge(p.status);
+/* Tajuk kelas untuk paparan: slot tambahan/draf dipaparkan ikut program (+ kumpulan umur) */
+export const clsTitle = (c, s) => {
+  if (!c) return '';
+  if (c.title && !/^slot tambahan$/i.test(c.title.trim())) return c.title;
+  const band = s?.age_band || c.age_band; return progName(c.programme_id) + (band ? ` · ${band} thn` : '');
+};
 export const livePackages = id => studentPackages(id).filter(p => p.status === 'active').sort((a, b) => (a.expires_on || '9999').localeCompare(b.expires_on || '9999'));
 export const daysLeft = sp => (sp.expires_on ? Math.round((parseISO(sp.expires_on) - parseISO(todayISO())) / 86400000) : null);
 export const pkgLabel = sp => `${sp.name}${sp.schedule_mode === 'flexible' ? ' (fleksibel)' : ''}`;

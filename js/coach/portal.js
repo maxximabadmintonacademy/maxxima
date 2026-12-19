@@ -6,7 +6,7 @@ import { uploadMedia, mediaGrid, publicUrl, photoAvatar } from '../media.js';
 import { planCard, planView, openPlanEditor, copyPlan } from '../planner.js';
 import { LANGS_ALL } from '../admin/sessions.js';
 import { $, esc, ic, F, avatar, UI, app, toast, openModal, fmtDate, fmtShort, hm, todayISO, addDays, parseISO, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
-import { T, byId, venueName, progName, attRate, studentName } from '../admin/helpers.js';
+import { T, byId, clsTitle, venueName, progName, attRate, studentName } from '../admin/helpers.js';
 import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, ensureSession, openSession, langName, trialsOf } from '../admin/sessions.js';
 import { setI18nActive } from '../i18n.js';
 import { annCard, visibleAnns, showAnnPopup } from '../admin/announce.js';
@@ -105,7 +105,7 @@ const card = ({ s, c, date }, showDate) => {
   const court = myCourt(s, c);
   const strip = checkStrip({ s, c, date });
   return `${strip ? '<div class="slot-wrap">' : ''}<button class="slot ${s?.status === 'cancelled' ? 'cancel' : ''}" data-action="c-open" data-id="${s ? s.id : c.id + '|' + date}" style="margin-bottom:${strip ? 0 : 8}px">
-    <b>${showDate ? DAYS[parseISO(date).getDay()] + ', ' + fmtShort(date) + ' · ' : ''}${a}–${b} · ${esc(c.title || progName(c.programme_id))}</b>
+    <b>${showDate ? DAYS[parseISO(date).getDay()] + ', ' + fmtShort(date) + ' · ' : ''}${a}–${b} · ${esc(clsTitle(c, s))}</b>
     <div class="meta">${vLbl(s, c)}${court ? ' · ' + courtLbl(court) : ''}${cats.length ? ' · Kategori anda: <b>' + cats.map(esc).join(', ') + '</b>' : ''}</div>
     <div class="meta">${isPersonal(c) ? esc(rosterOf(s, c).map(x => x.full_name).join(', ')) : n + ' pelajar'}${trN(s, c, date)}${s ? ` · ${done}/${n} direkod` : ''}${s?.status === 'held' ? ' · selesai' : ''}${s?.status === 'cancelled' ? ' · dibatalkan' : ''}</div>
   </button>${strip ? strip + '</div>' : ''}`;
@@ -131,7 +131,7 @@ function heroCard(x) {
   const strip = checkStrip(x), who = isPersonal(x.c) ? esc(rosterOf(x.s, x.c).map(z => z.full_name).join(', ')) : `${n} pelajar${trN(x.s, x.c, x.date)}`;
   return `<div class="hero-next k-${kindOf(x.c)}"><div class="hn-top"><span class="hn-lbl">Sesi seterusnya</span><span class="hn-cd" data-cd="${x.date}|${a}|${b}">${countdown(x)}</span></div>
     <div class="hn-time">${a}<span>–${b}</span></div>
-    <div class="hn-title">${esc(x.c.title || progName(x.c.programme_id))}</div>
+    <div class="hn-title">${esc(clsTitle(x.c, x.s))}</div>
     <div class="hn-meta">📍 ${vLbl(x.s, x.c)}${court ? ' · ' + courtLbl(court) : ''}<br>👥 ${who}</div>
     <div class="hn-btns"><button class="btn primary lg" data-action="c-open" data-id="${x.s ? x.s.id : x.c.id + '|' + x.date}">${ic('users', 'sm')} Buka sesi & kehadiran</button>${mapsLink(x.c, x.s) ? `<a class="btn lg" href="${mapsLink(x.c, x.s)}" target="_blank" rel="noopener">🧭 Navigasi</a>` : ''}</div>
     ${strip ? `<div class="hn-ck">${strip}</div>` : ''}</div>`;
@@ -179,7 +179,7 @@ function tlItem(x) {
   const who = isPersonal(x.c) ? esc(rosterOf(x.s, x.c).map(z => z.full_name).join(', ') || '—') : `${n} pelajar${trN(x.s, x.c, x.date)}`;
   return `<div class="tl k-${kindOf(x.c)} ${cancel ? 'cancel' : ''}"><div class="tl-t"><b>${a}</b><span>${b}</span></div>
     <div class="tl-body"><button class="tl-card" data-action="c-open" data-id="${x.s ? x.s.id : x.c.id + '|' + x.date}">
-      <div class="tl-title">${esc(x.c.title || progName(x.c.programme_id))}${done ? ' <span class="tl-ok">✓</span>' : ''}${cancel ? ' <span class="badge b-muted">Dibatalkan</span>' : ''}</div>
+      <div class="tl-title">${esc(clsTitle(x.c, x.s))}${done ? ' <span class="tl-ok">✓</span>' : ''}${cancel ? ' <span class="badge b-muted">Dibatalkan</span>' : ''}</div>
       <div class="tl-meta">📍 ${vLbl(x.s, x.c)}${court ? ' · ' + courtLbl(court) : ''}</div>
       <div class="tl-meta">👥 ${who}${cats.length ? ' · Kategori: <b>' + cats.map(esc).join(', ') + '</b>' : ''}</div></button>${strip}</div></div>`;
 }

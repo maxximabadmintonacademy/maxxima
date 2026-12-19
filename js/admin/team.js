@@ -4,7 +4,7 @@ import { VIEWS, ACTIONS } from '../registry.js';
 import { S, insert, update, remove, rpc, setting, saveSetting } from '../data.js';
 import { LANGS_ALL, langName, calItems, sHours, rosterOf, sTime, sCoach, sCourt, groupsOf, isPersonal, coachIds } from './sessions.js';
 import { ic, esc, F, RM, sum, num, val, badge, avatar, app, toast, openModal, confirmModal, pageHead, fmtShort, fmtDate, todayISO, addDays, LABEL, DAYS, hm } from '../ui.js';
-import { T, byId, venueName, progName, staffName, classHours, enrolledIn } from './helpers.js';
+import { T, byId, clsTitle, venueName, progName, staffName, classHours, enrolledIn } from './helpers.js';
 
 const thisMonth = () => todayISO().slice(0, 7);
 
@@ -157,7 +157,7 @@ function waDayText(date) {
   const by = new Map(), add = (cid, line) => { if (!by.has(cid)) by.set(cid, []); by.get(cid).push(line); };
   const noCoach = [];
   items.forEach(x => {
-    const [a, b] = sTime(x.s, x.c), title = x.c.title || progName(x.c.programme_id), v = venueName(x.c.venue_id);
+    const [a, b] = sTime(x.s, x.c), title = clsTitle(x.c, x.s), v = venueName(x.c.venue_id);
     const ros = rosterOf(x.s, x.c), who = isPersonal(x.c) ? ros.map(r => r.full_name).join(', ') : `${ros.length} pelajar`;
     const gs = x.s ? groupsOf(x.s.id).filter(g => g.coach_id) : [];
     const coaches = coachIds(x.s, x.c);

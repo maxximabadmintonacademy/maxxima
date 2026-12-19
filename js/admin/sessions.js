@@ -5,7 +5,7 @@ import { ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove, setting, rpc, refresh } from '../data.js';
 import { planView, openPlanEditor } from '../planner.js';
 import { ic, esc, F, val, badge, avatar, app, toast, openModal, hm, todayISO, addDays, parseISO, fmtDate, DAYS, LABEL } from '../ui.js';
-import { T, byId, venueName, progName, staffName, enrolledIn, livePackages, pkgRemaining, EXTRA_TASKS } from './helpers.js';
+import { T, byId, clsTitle, venueName, progName, staffName, enrolledIn, livePackages, pkgRemaining, EXTRA_TASKS } from './helpers.js';
 
 export const LANGS_ALL = [['ms', 'B. Melayu'], ['en', 'English'], ['zh', '中文'], ['ta', 'Tamil']];
 export const langName = c => (LANGS_ALL.find(x => x[0] === c) || [c, c])[1];
@@ -233,7 +233,7 @@ export function openSession(sid) {
       ${isCoach() ? '' : s.status !== 'cancelled' ? `<button type="button" class="btn sm" data-action="sess-cancel" data-id="${s.id}">Batal sesi</button>` : `<button type="button" class="btn sm" data-action="sess-reopen" data-id="${s.id}">Buka semula</button>`}
       ${isCoach() || !personal ? '' : `<button type="button" class="btn sm danger-o" data-action="sp-del" data-id="${s.id}">${ic('trash', 'sm')} Padam sesi</button>`}
     </div>`;
-  openModal({ title: `${esc(c.title || progName(c.programme_id))}${s.status === 'cancelled' ? ' · ' + badge('cancelled') : ''}`, body, wide: true, cancel: 'Tutup' });
+  openModal({ title: `${esc(clsTitle(c, s))}${s.status === 'cancelled' ? ' · ' + badge('cancelled') : ''}`, body, wide: true, cancel: 'Tutup' });
   openSession.cur = s.id;
 }
 const reopen = () => { app.render(); if (openSession.cur && document.querySelector('#modal.open')) openSession(openSession.cur); };
