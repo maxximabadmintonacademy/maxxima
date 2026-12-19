@@ -97,8 +97,23 @@ VIEWS.slot = () => {
     <label class="field"><select data-on-change="asl-s"><option value="">Semua status</option>${Object.entries(STATE).map(([k, [l]]) => `<option value="${k}" ${sf === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <div class="actions" style="margin-top:10px"><span class="muted" style="font-size:12.5px;align-self:center">${sel.size} dipilih</span>
       <button class="btn sm" data-action="asl-bulk" data-id="open" ${sel.size ? '' : 'disabled'}>Buka</button><button class="btn sm" data-action="asl-bulk" data-id="lastcall" ${sel.size ? '' : 'disabled'}>Panggilan terakhir</button><button class="btn sm" data-action="asl-bulk" data-id="closed" ${sel.size ? '' : 'disabled'}>Tutup</button><button class="btn sm" data-action="asl-bulk" data-id="draft" ${sel.size ? '' : 'disabled'}>Jadikan draf</button><button class="btn sm ghost" data-action="asl-sel" data-id="${L.map(x => x.id).join(',')}">Pilih semua (${L.length})</button></div></div>
-  ${dates.map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="card mb"><ul class="list">${L.filter(x => x.date === d).map(row).join('')}</ul></div>`).join('') || '<div class="card empty">Tiada slot dalam julat ini. Tekan <b>Jana draf slot</b> untuk cipta draf daripada jadual mingguan.</div>'}`;
+  ${slotGroups(L, dates)}`;
 };
+/* Sesi lepas & sesi lengkap disembunyikan secara lalai supaya fokus pada yang perlu tindakan */
+const nowKey = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const isPast = x => `${x.date} ${hm(x.end) || '23:59'}` < nowKey();
+const isSettled = x => x.state === 'confirmed' && hasCourt(x) && x.coach && x.count >= x.cap;
+const mini = x => `<li class="list-item" style="padding:8px 14px"><div class="li-main"><div class="li-title" style="font-size:13.5px">${hm(x.start)}–${hm(x.end)} · ${esc(x.programme)}${x.age_band ? ' · ' + bandLbl(x.age_band) : ''} · <span class="num">${x.count}/${x.cap}</span></div><div class="li-sub">📍 ${esc(x.venue || '')}${x.court ? ' · Court ' + esc(x.court) : ''} · ${esc(x.coach || '—')}</div></div><div class="actions"><button class="btn sm ghost" data-action="asl-wa" data-id="${x.id}">${ic('msg', 'sm')}</button><button class="btn sm ghost" data-action="asl-edit" data-id="${x.id}">${ic('edit', 'sm')}</button></div></li>`;
+function slotGroups(L, dates) {
+  const showAll = !!UI.aslAll, act = [], done = [], past = [];
+  L.forEach(x => (isPast(x) ? past : !showAll && isSettled(x) ? done : act).push(x));
+  const byDay = (arr, fn) => [...new Set(arr.map(x => x.date))].map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="card mb"><ul class="list">${arr.filter(x => x.date === d).map(fn).join('')}</ul></div>`).join('');
+  const toggle = `<div class="actions mb" style="justify-content:flex-start"><button class="btn sm ${showAll ? 'primary' : ''}" data-action="asl-all">${showAll ? 'Paparan penuh ✓' : 'Tunjuk semua kad penuh'}</button><span class="muted" style="font-size:12.5px;align-self:center">${act.length} perlu perhatian · ${done.length} lengkap · ${past.length} sudah lepas</span></div>`;
+  if (!L.length) return '<div class="card empty">Tiada slot dalam julat ini. Tekan <b>Jana draf slot</b> untuk cipta draf daripada jadual mingguan.</div>';
+  return toggle + (act.length ? byDay(act, row) : '<div class="card empty mb">✅ Semua sesi akan datang sudah lengkap (court, coach & penuh).</div>')
+    + (done.length ? `<details class="card mb"><summary class="card-pad" style="cursor:pointer"><b>✅ Sesi lengkap (${done.length})</b> <span class="muted">— court ditempah, coach ada, penuh</span></summary>${byDay(done, mini)}</details>` : '')
+    + (past.length ? `<details class="card mb"><summary class="card-pad" style="cursor:pointer"><b>🕘 Sesi sudah lepas (${past.length})</b> <span class="muted">— untuk rujukan</span></summary>${byDay(past.slice().reverse(), mini)}</details>` : '');
+}
 function row(x) {
   const [sl, tone] = STATE[x.state] || [x.state, 'b-muted'], sel = UI.aslSel;
   return `<li class="list-item asl-row" style="flex-wrap:wrap"><input type="checkbox" data-on-change="asl-chk" data-key="${x.id}" ${sel.has(x.id) ? 'checked' : ''} style="width:auto;height:auto">
@@ -139,6 +154,7 @@ async function setState(ids, state, notify = true) {
   return changed;
 }
 Object.assign(ACTIONS, {
+  'asl-all': () => { UI.aslAll = !UI.aslAll; render(); },
   'asl-wk': n => { const k = Number(n); UI.aslFrom = k ? addDays(from(), 7 * k) : monOf(todayISO()); S.aSlots = null; UI.aslSel = new Set(); render(); },
   'asl-sel': ids => { const s = UI.aslSel ||= new Set(), L = String(ids).split(',').filter(Boolean); if (L.every(i => s.has(i))) L.forEach(i => s.delete(i)); else L.forEach(i => s.add(i)); render(); },
   'asl-set': key => { const [id, st] = key.split('|'), x = slotOf(id);
