@@ -7,7 +7,7 @@ import { planCard, planView, openPlanEditor, copyPlan } from '../planner.js';
 import { LANGS_ALL } from '../admin/sessions.js';
 import { $, esc, ic, F, avatar, UI, app, toast, openModal, fmtDate, fmtShort, hm, todayISO, addDays, parseISO, DAYS, LABEL, friendlyError, liveRender , loadErrorBox } from '../ui.js';
 import { T, byId, clsTitle, venueName, progName, attRate, studentName } from '../admin/helpers.js';
-import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, ensureSession, openSession, langName, trialsOf } from '../admin/sessions.js';
+import { courtLbl, calItems, sessionAlerts, sTime, sCourt, sVenue, groupsOf, rosterOf, ageOn, ageCat, isPersonal, ensureSession, openSession, langName, attendanceTrials, trialAttendanceDone } from '../admin/sessions.js';
 import { setI18nActive } from '../i18n.js';
 import { annCard, visibleAnns, showAnnPopup } from '../admin/announce.js';
 import { showTour } from '../tour.js';
@@ -101,21 +101,32 @@ const myCourt = (s, c) => { const me = st(), gs = s ? groupsOf(s.id).filter(g =>
 const vLbl = (s, c) => esc(venueName(sVenue(s, c))) + (s?.venue_id && s.venue_id !== c.venue_id ? ' <b style="color:var(--warn)">(lokasi sementara)</b>' : '');
 const card = ({ s, c, date }, showDate) => {
   const [a, b] = sTime(s, c), cats = myCat(s), n = comingN(s, c);
-  const done = s ? T('attendance').filter(x => x.session_id === s.id && x.status !== 'booked').length : 0;
+  const { total, done } = attendanceProgress(s, c);
   const court = myCourt(s, c);
   const strip = checkStrip({ s, c, date });
   return `${strip ? '<div class="slot-wrap">' : ''}<button class="slot ${s?.status === 'cancelled' ? 'cancel' : ''}" data-action="c-open" data-id="${s ? s.id : c.id + '|' + date}" style="margin-bottom:${strip ? 0 : 8}px">
     <b>${showDate ? DAYS[parseISO(date).getDay()] + ', ' + fmtShort(date) + ' · ' : ''}${a}–${b} · ${esc(clsTitle(c, s))}</b>
     <div class="meta">${vLbl(s, c)}${court ? ' · ' + courtLbl(court) : ''}${cats.length ? ' · Kategori anda: <b>' + cats.map(esc).join(', ') + '</b>' : ''}</div>
-    <div class="meta">${isPersonal(c) ? esc(rosterOf(s, c).map(x => x.full_name).join(', ')) : n + ' pelajar'}${trN(s, c, date)}${s ? ` · ${done}/${n} direkod` : ''}${s?.status === 'held' ? ' · selesai' : ''}${s?.status === 'cancelled' ? ' · dibatalkan' : ''}</div>
+    <div class="meta">${isPersonal(c) ? esc(rosterOf(s, c).map(x => x.full_name).join(', ')) : n + ' pelajar'}${trN(s, c, date)}${s ? ` · ${done}/${total} direkod` : ''}${s?.status === 'held' ? ' · selesai' : ''}${s?.status === 'cancelled' ? ' · dibatalkan' : ''}</div>
   </button>${strip ? strip + '</div>' : ''}`;
 };
 
 /* ---------- Bantuan paparan v69 ---------- */
 const kindOf = c => isPersonal(c) ? 'personal' : /trial|percubaan/i.test(progName(c.programme_id) + ' ' + (c.title || '')) ? 'trial' : 'group';
 const startAt = x => new Date(`${x.date}T${sTime(x.s, x.c)[0]}:00`), endAt = x => new Date(`${x.date}T${sTime(x.s, x.c)[1]}:00`);
-const trN = (s, c, date) => { const n = (s || date) && !isPersonal(c) && s?.status !== 'cancelled' ? trialsOf(s || { session_date: date }, c).length : 0; return n ? ` · <b style="color:var(--warn)">+${n} trial</b>` : ''; };
-const isDone = x => { if (!x.s) return false; if (x.s.status === 'held') return true; const n = rosterOf(x.s, x.c).length; return n > 0 && T('attendance').filter(a => a.session_id === x.s.id && a.status !== 'booked').length >= n; };
+const trN = (s, c) => { const n = attendanceTrials(s, c).length; return n ? ` · <b style="color:var(--warn)">+${n} trial</b>` : ''; };
+const attendanceProgress = (s, c) => {
+  const roster = rosterOf(s, c), trials = attendanceTrials(s, c);
+  const marked = new Set(s ? T('attendance').filter(a => a.session_id === s.id && a.status !== 'booked').map(a => a.student_id) : []);
+  return { total: roster.length + trials.length, done: roster.filter(st => marked.has(st.id)).length + trialAttendanceDone(trials) };
+};
+const isDone = x => {
+  if (!x.s || x.s.status === 'cancelled') return false;
+  const { total, done } = attendanceProgress(x.s, x.c);
+  const trials = attendanceTrials(x.s, x.c);
+  if (x.s.status === 'held' && trialAttendanceDone(trials) === trials.length) return true;
+  return total > 0 && done === total;
+};
 const rel = ms => { const m = Math.round(ms / 60000); if (m < 60) return `${m} minit`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} jam ${r} minit` : `${h} jam`; };
 function countdown(x) {
   const now = Date.now(), a = startAt(x).getTime(), b = endAt(x).getTime();
