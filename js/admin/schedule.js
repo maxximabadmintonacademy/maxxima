@@ -3,7 +3,7 @@ import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, insert, update, remove } from '../data.js';
 import { ic, esc, F, num, val, badge, avatar, UI, app, toast, openModal, closeModal, confirmModal, pageHead, fmtDate, hm, todayISO, addDays, parseISO, iso, fmtShort, monthKey, monthLabel, DAYS, LABEL, barColor, $, waLink } from '../ui.js';
 import { T, byId, venueName, progName, staffName, studentName, progColor, enrolledIn, bookedIn, seatCount, activeEnrolledIds, classLabel, attRate, activeStudents, livePackages, pkgRemaining } from './helpers.js';
-import { ageGroups, langWarn, langGap, langName, calItems, sTime, sCoach, sCourt, groupsOf, rosterOf, syncCoCoaches, coachIds, trialsOf } from './sessions.js';
+import { ageGroups, langWarn, langGap, langName, calItems, sTime, sCoach, sCourt, groupsOf, rosterOf, syncCoCoaches, coachIds, trialsOf, attendanceTrials, trialAttendanceDone, trialAttendanceRows } from './sessions.js';
 import { msgTrialCancel } from './messages.js';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -204,7 +204,7 @@ VIEWS.kehadiran = () => {
     if (!s) return `<div class="card mb" style="border-style:dashed"><div class="card-head" style="flex-wrap:wrap">${head}
         <div class="actions"><span class="badge b-muted">belum dijana</span><button class="btn sm primary" data-action="sess-open-v" data-id="${c.id}|${date}">${ic('users', 'sm')} Buka & rekod kehadiran</button></div></div>
         <div class="att-summary muted">${enrolledIn(c.id).length} pelajar tetap · sesi dijana automatik bila dibuka</div></div>`;
-    const marked = T('attendance').filter(a => a.session_id === s.id);
+    const marked = T('attendance').filter(a => a.session_id === s.id), trials = attendanceTrials(s, c);
     const roster = rosterOf(s, c).filter(Boolean).sort((a, b) => a.full_name.localeCompare(b.full_name));   // sama seperti panel sesi
     return `<div class="card mb">
       <div class="card-head" style="flex-wrap:wrap">
@@ -216,9 +216,9 @@ VIEWS.kehadiran = () => {
         </div>
       </div>
       ${s.status === 'cancelled' ? `<div class="empty" style="padding:18px">Sesi dibatalkan${s.cancel_reason ? ': ' + esc(s.cancel_reason) : ''}.</div>` : `
-      <div class="att-summary muted">${marked.length}/${roster.length} direkod${s.lesson_plan ? ' · <b style="color:var(--ink)">Pelan kelas:</b> ' + esc(s.lesson_plan) : ''}</div>
+      <div class="att-summary muted">${roster.filter(st => marked.some(a => a.student_id === st.id && a.status !== 'booked')).length + trialAttendanceDone(trials)}/${roster.length + trials.length} direkod${s.lesson_plan ? ' · <b style="color:var(--ink)">Pelan kelas:</b> ' + esc(s.lesson_plan) : ''}</div>
       <ul class="list">${roster.map(st => { const a = marked.find(x => x.student_id === st.id); return `<li class="list-item" style="padding:9px 20px">${avatar(st.full_name)}<div class="li-main"><div class="li-title">${esc(st.full_name)}${a?.status === 'booked' ? ' <span class="badge b-info">ditempah</span>' : ''}</div>${pkgChip(st.id, a)}${a?.parent_confirmed ? `<div class="li-sub" style="color:var(--ok)">${ic('tick', 'sm')} disahkan ibu bapa</div>` : ''}</div>
-        <select class="att-select ${a ? 'a-' + a.status : ''}" data-on-change="att-set" data-key="${s.id}|${st.id}"><option value="">${a?.status === 'booked' ? 'ditempah — belum direkod' : '— belum direkod —'}</option>${ATT_OPTS.map(o => `<option value="${o}" ${a?.status === o ? 'selected' : ''}>${LABEL[o]}</option>`).join('')}</select></li>`; }).join('') || '<li class="empty">Tiada pelajar dalam kelas ini.</li>'}</ul>`}
+        <select class="att-select ${a ? 'a-' + a.status : ''}" data-on-change="att-set" data-key="${s.id}|${st.id}"><option value="">${a?.status === 'booked' ? 'ditempah — belum direkod' : '— belum direkod —'}</option>${ATT_OPTS.map(o => `<option value="${o}" ${a?.status === o ? 'selected' : ''}>${LABEL[o]}</option>`).join('')}</select></li>`; }).join('')}${trialAttendanceRows(trials)}${!roster.length && !trials.length ? '<li class="empty">Tiada pelajar dalam kelas ini.</li>' : ''}</ul>`}
     </div>`; }).join('') : `<div class="card empty mb">${weekdayClasses.length ? `Ada ${weekdayClasses.length} kelas dijadualkan pada hari ini tetapi sesi belum dijana.<br><button class="btn primary" style="margin-top:10px" data-action="sess-generate">Jana sesi bulan ini</button>` : 'Tiada kelas pada hari ini.'}</div>`}
 
   <div class="grid g-even">

@@ -4,6 +4,7 @@ import { VIEWS, ACTIONS, INPUTS } from '../registry.js';
 import { S, update, remove, refresh, rpc, saveSetting } from '../data.js';
 import { ic, esc, F, UI, app, toast, openModal, confirmModal, pageHead, hm, todayISO, addDays, parseISO, fmtShort, DAYS } from '../ui.js';
 import { T, byId, venueName, progName, staffName } from './helpers.js';
+import { attendanceTrials, trialName } from './sessions.js';
 import { BANDS, bandLbl, STATE, rules, ruleOf, dayLbl, fill, fmtWhen, demoSlots, demoReserveFixedSlot } from '../slots-core.js';
 
 const render = () => app.render();
@@ -197,8 +198,10 @@ Object.assign(ACTIONS, {
       <p class="muted" style="font-size:12px;margin-top:4px">Pelajar program ${esc(progName(x.programme_id))} disenaraikan dahulu (✓), diikuti program lain.</p>
       <p class="muted" style="font-size:12.5px;margin-top:8px">Admin boleh tambah walaupun umur di luar kumpulan atau tiada pakej. Jika slot penuh, pelajar masuk senarai menunggu. Ibu bapa tidak dimaklumkan secara automatik.</p>`,
       onSubmit: async d => { if (!d.sid) return false; await run(async () => { const r = live() ? await rpc('slot_book', { p_student: d.sid, p_session: id, p_note: null }) : null; if (r?.result === 'waitlist') toast('Slot penuh — dimasukkan ke senarai menunggu'); }, 'Pelajar ditambah'); } }); },
-  'asl-wa': id => { const x = slotOf(id);
-    const txt = `*${x.programme}${x.age_band ? ' (' + bandLbl(x.age_band) + ')' : ''}*\n${dayLbl(x.date)} · ${hm(x.start)}–${hm(x.end)}\n📍 ${x.venue}${x.court ? ' · Court ' + x.court : ''}\nCoach ${x.coach || '-'}\n\n${x.students.map((s, i) => `${i + 1}. ${s.name}`).join('\n')}${[...Array(Math.max(x.cap - x.students.length, 0))].map((_, i) => `\n${x.students.length + i + 1}. `).join('')}${x.waitlist.length ? `\n\n_Senarai menunggu:_\n${x.waitlist.map((w, i) => `${i + 1}. ${w.name}`).join('\n')}` : ''}`;
+  'asl-wa': id => { const x = slotOf(id); if (!x) return;
+    const session = byId('class_sessions', id), cls = session && byId('classes', session.class_id);
+    const listed = [...x.students.map(s => s.name), ...(cls ? attendanceTrials(session, cls).map(t => `${trialName(t)} (Trial)`) : [])];
+    const txt = `*${x.programme}${x.age_band ? ' (' + bandLbl(x.age_band) + ')' : ''}*\n${dayLbl(x.date)} · ${hm(x.start)}–${hm(x.end)}\n📍 ${x.venue}${x.court ? ' · Court ' + x.court : ''}\nCoach ${x.coach || '-'}\n\n${listed.map((name, i) => `${i + 1}. ${name}`).join('\n')}${[...Array(Math.max(x.cap - listed.length, 0))].map((_, i) => `\n${listed.length + i + 1}. `).join('')}${x.waitlist.length ? `\n\n_Senarai menunggu:_\n${x.waitlist.map((w, i) => `${i + 1}. ${w.name}`).join('\n')}` : ''}`;
     const bk = T('attendance').filter(a => a.session_id === id && a.status === 'booked');
     openModal({ title: 'Senarai pelajar', cancel: 'Tutup', body: `<textarea style="width:100%;min-height:220px" data-noi18n>${esc(txt)}</textarea><div class="actions" style="margin-top:10px"><button type="button" class="btn primary" data-action="copy-text" data-id="${esc(txt)}">Salin untuk WhatsApp</button></div>
       ${bk.length ? `<h4 style="margin:16px 0 6px;font-size:13.5px">Keluarkan tempahan (tempat dibuka semula, senarai menunggu dinaikkan)</h4><ul class="list">${bk.map(a => `<li class="list-item"><div class="li-main">${esc(byId('students', a.student_id)?.full_name || '')}</div><button type="button" class="btn sm danger-o" data-action="asl-rm" data-id="${a.id}">Keluarkan</button></li>`).join('')}</ul>` : ''}` }); },

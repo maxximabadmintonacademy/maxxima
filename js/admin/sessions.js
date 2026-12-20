@@ -59,17 +59,20 @@ export function byCategory(s, c) {
 
 /** Trial dalam sesi: dipautkan ke kelas, atau (trial lama) lokasi sama & masa trial dalam waktu sesi. */
 export const trialsOf = (s, c) => { const [a, b] = sTime(s, c); return T('trials').filter(t => t.status !== 'cancelled' && t.trial_date === s?.session_date && (t.class_id ? t.class_id === c?.id : t.venue_id === c?.venue_id && !!t.trial_time && hm(t.trial_time) >= a && hm(t.trial_time) < b)); };
-const trialName = t => t.child_name || byId('leads', t.lead_id)?.child_name || 'Pelajar trial';
+export const trialName = t => t.child_name || byId('leads', t.lead_id)?.child_name || 'Pelajar trial';
 const trialAge = t => t.child_age || byId('leads', t.lead_id)?.child_age;
-function trialBox(s, c) {
-  const list = trialsOf(s, c); if (!list.length) return '';
+/** Accepted trial bookings and recorded outcomes appear in attendance without a student-package record. */
+export const attendanceTrials = (s, c) => !s?.id || s.status === 'cancelled' ? [] :
+  trialsOf(s, c).filter(t => ['scheduled', 'done', 'no_show'].includes(t.status));
+export const trialAttendanceDone = list => list.filter(t => t.status === 'done' || t.status === 'no_show').length;
+
+export function trialAttendanceRows(list) {
   const btn = (t, st, lbl, cls) => `<button type="button" class="btn sm ${t.status === st ? cls : 'ghost'}" data-action="sp-trial" data-id="${t.id}|${t.status === st ? 'scheduled' : st}">${lbl}</button>`;
-  return `<div class="card card-pad" style="margin:0 0 10px;padding:10px 12px;border-left:3px solid var(--warn)"><b>${ic('flag', 'sm')} Pelajar trial <span class="muted">(${list.length})</span></b>
-    <ul class="list">${list.map(t => `<li class="list-item" style="padding:8px 4px;flex-wrap:wrap">${avatar(trialName(t))}<div class="li-main"><div class="li-title">${esc(trialName(t))} <span class="badge b-warn">Trial</span>${trialAge(t) ? ` <span class="muted" style="font-size:11.5px">${trialAge(t)} thn</span>` : ''}</div>
-      <div class="li-sub">${t.status === 'done' ? 'Hadir — trial selesai' : t.status === 'no_show' ? 'Tidak hadir' : t.status === 'requested' ? '<b style="color:var(--warn)">Belum disahkan admin</b>' : 'Belum direkod'}${t.notes ? ' · ' + esc(t.notes) : ''}</div></div>
-      <div class="actions" style="gap:6px">${btn(t, 'done', 'Hadir', 'primary')}${btn(t, 'no_show', 'Tidak hadir', 'danger-o')}${!isCoach() && ACTIONS['trial-result'] ? `<button type="button" class="btn sm ghost" data-action="sp-trial-res" data-id="${t.id}" title="Program dicadangkan & catatan">Keputusan</button>` : ''}</div></li>`).join('')}</ul>
-    <div class="muted" style="font-size:12px">Trial percuma — tidak masuk kehadiran pelajar & tidak tolak pakej. Selepas trial, admin susuli pendaftaran.</div></div>`;
+  return list.map(t => `<li class="list-item" style="padding:8px 4px;flex-wrap:wrap">${avatar(trialName(t))}<div class="li-main"><div class="li-title">${esc(trialName(t))} <span class="badge b-warn">Trial</span>${trialAge(t) ? ` <span class="muted" style="font-size:11.5px">${trialAge(t)} thn</span>` : ''}</div>
+      <div class="li-sub">${t.status === 'done' ? 'Hadir — trial selesai' : t.status === 'no_show' ? 'Tidak hadir' : t.status === 'requested' ? '<b style="color:var(--warn)">Belum disahkan admin</b>' : 'Belum direkod'}</div></div>
+      <div class="actions" style="gap:6px">${btn(t, 'done', 'Hadir', 'primary')}${btn(t, 'no_show', 'Tidak hadir', 'danger-o')}${!isCoach() && ACTIONS['trial-result'] ? `<button type="button" class="btn sm ghost" data-action="sp-trial-res" data-id="${t.id}" title="Program dicadangkan & catatan">Keputusan</button>` : ''}</div></li>`).join('');
 }
+
 /** Amaran sesi kumpulan: coach / court belum ditetapkan. */
 export function sessionAlerts(s, c) {
   if (!c || isPersonal(c) || s?.status === 'cancelled') return [];
@@ -186,7 +189,7 @@ export function openSession(sid) {
   const sc = sCoach(s, c), sct = sCourt(s, c);
   // Beberapa coach dalam sesi kumpulan (tanpa kategori umur) → satu tab setiap coach, pelajar diagih melalui attendance.category = "Coach n".
   const coG = !personal && !multi ? gs.filter(g => isCoGroup(g) && g.coach_id).sort((a, b) => a.category.localeCompare(b.category, undefined, { numeric: true })) : [];
-  const coMode = coG.length > 1, roster = rosterOf(s, c);
+  const coMode = coG.length > 1, roster = rosterOf(s, c), trials = attendanceTrials(s, c);
   const coOf = st => { const k = T('attendance').find(x => x.session_id === s.id && x.student_id === st.id)?.category; return coG.some(g => g.category === k) ? k : ''; };
   const tabs = multi ? [...cats].map(([k, list]) => { const g = gs.find(x => x.category === k); return { key: k, label: k, coach: g?.coach_id || sc, court: g?.court || sct, list, g }; })
     : coMode ? [...coG.map(g => ({ key: g.category, label: staffName(g.coach_id), coach: g.coach_id, court: g.court || sct, list: roster.filter(st => coOf(st) === g.category), g })),
@@ -210,7 +213,7 @@ export function openSession(sid) {
   const body = `
     <div class="sp-when"><span class="muted">${DAYS[parseISO(s.session_date).getDay()]}, ${fmtDate(s.session_date)} · ${t1}–${t2} · ${esc(venueName(sVenue(s, c)))}${s.venue_id && s.venue_id !== c.venue_id ? ' <span class="badge b-warn">Lokasi sementara</span>' : ''}${s.status === 'cancelled' ? ' · <b style="color:var(--bad)">Dibatalkan</b>' : ''}</span>
       ${isCoach() ? '' : `<span class="sp-when-a">${s.status !== 'cancelled' ? `<button type="button" class="btn sm" data-action="sp-move" data-id="${s.id}">${ic('calendar', 'sm')} Ubah tarikh / masa / lokasi</button>` : ''}${personal ? '' : `<button type="button" class="btn sm ghost" data-action="sp-class-edit" data-id="${c.id}" title="Ubah hari, masa, lokasi, program & coach untuk setiap minggu">${ic('edit', 'sm')} Edit kelas mingguan</button>`}</span>`}</div>
-    ${s.status !== 'cancelled' ? trialBox(s, c) : ''}
+    ${s.status !== 'cancelled' && trialsOf(s, c).some(t => t.status === 'requested') ? `<h4>Trial belum disahkan</h4><ul class="list">${trialAttendanceRows(trialsOf(s, c).filter(t => t.status === 'requested'))}</ul>` : ''}
     ${alerts.length ? `<div class="hint bad" style="margin-bottom:10px">${ic('alert', 'sm')} Belum lengkap: ${alerts.map(esc).join(' · ')}</div>` : ''}
     ${isCoach() ? '' : `<div class="form-grid" style="margin-bottom:8px">
       <label class="f">Coach sesi<select data-on-change="sp-coach" data-key="${s.id}">${coachOpts().map(([v, l]) => `<option value="${v}" ${sCoach(s, c) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -223,7 +226,8 @@ export function openSession(sid) {
           : `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${multi ? esc(t.key) + ' · ' : ''}${esc(staffName(t.coach) || '— tiada coach —')}${t.court ? ' · ' + esc(courtLbl(t.court)) : ''}</b>${assign(t.key, t.g)}</div>`}
         <ul class="list">${t.list.map(stRow).join('') || '<li class="empty" style="padding:8px">Belum ada pelajar dalam kumpulan ini</li>'}</ul>
         ${s.status !== 'cancelled' && t.list.length ? `<div class="actions" style="margin-top:6px"><button type="button" class="btn sm" data-action="sp-all" data-id="${s.id}|${esc(t.key)}">Semua hadir (kumpulan ini)</button></div>` : ''}</div>`).join('')}`
-      : `<ul class="list">${roster.map(stRow).join('') || '<li class="empty">Belum ada pelajar.</li>'}</ul>`}
+      : `<ul class="list">${roster.map(stRow).join('')}${trialAttendanceRows(trials)}${!roster.length && !trials.length ? '<li class="empty">Belum ada pelajar.</li>' : ''}</ul>`}
+    ${tabs.length && trials.length ? `<ul class="list" aria-label="Trial">${trialAttendanceRows(trials)}</ul>` : ''}
     ${s.status === 'cancelled' ? '' : `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><label class="field grow"><select id="spAdd"><option value="">+ Tambah pelajar${tabs.length && tabKey ? ' ke ' + esc(tabs.find(t => t.key === tabKey)?.label || '') : ''} (walk-in / tempahan)…</option>${T('students').filter(x => x.status === 'active' && !x.merged_into && !roster.some(r => r.id === x.id)).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(x => `<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></label><button type="button" class="btn" data-action="sp-add" data-id="${s.id}|${tabs.length ? esc(tabKey || '') : ''}">Tambah</button></div>`}
     ${planBox(s, c)}
     <label class="f" style="margin-top:12px">Pelan / nota sesi<textarea data-on-change="sp-plan" data-key="${s.id}" placeholder="Fokus latihan hari ini…">${esc(s.lesson_plan || '')}</textarea></label>
