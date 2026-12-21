@@ -46,4 +46,11 @@ S.pSlots = list.filter(x => x.venue !== venues.gt);
 assert.deepEqual(cards(renderTab({ id: 'c', venue_id: 'gt' })), ['forum-26']);
 S.pSlots = list.filter(x => x.venue !== venues.forum && x.venue !== venues.gt);
 assert.deepEqual(cards(renderTab({ id: 'e', venue_id: 'gt' })), ['slk-26']);
+// Live parent_slots RPC sends venue names without venue_id (unlike demo slots).
+S.pSlots = list.map(({ venue_id, ...row }) => row);
+const liveKid = { id: 'live', venue_id: 'gt' };
+prefs.push({ student_id: 'live', venue_id: 'forum' });
+assert.deepEqual(cards(renderTab(liveKid)), ['goteam-25', 'forum-26']);
+INPUTS['sl-v'](venues.forum);
+assert.deepEqual(cards(renderTab(liveKid)), ['forum-26']);
 console.log('Parent venue filter: all regression assertions passed.');
