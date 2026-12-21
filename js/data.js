@@ -116,7 +116,7 @@ async function fetchAll(table, sinceISO) {
   return out;
 }
 
-const PARENT_TABLES = ['settings', 'venues', 'programmes', 'packages', 'student_packages', 'notifications', 'students', 'classes', 'class_enrolments',
+const PARENT_TABLES = ['settings', 'venues', 'programmes', 'packages', 'student_packages', 'notifications', 'students', 'student_programmes', 'classes', 'class_enrolments',
   'class_sessions', 'attendance', 'progress_records', 'invoices', 'payments', 'credit_notes', 'parent_tax_info', 'invoice_items', 'booking_requests', 'session_groups', 'announcements', 'tournaments', 'class_offers', 'courses', 'course_lessons', 'waitlist', 'gateway_bills', 'lesson_plans', 'tournament_entries', 'tournament_categories', 'tournament_matches', 'feedback', 'package_requests', 'slot_waitlist', 'session_notes', 'session_reports'];
 /* Portal ibu bapa: RLS hanya memulangkan data anak sendiri. */
 export async function loadParent() {
