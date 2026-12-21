@@ -83,7 +83,8 @@ export function slotTab(k) {
   const savedVenue = UI.slVk[k.id];
   const vf = savedVenue === '' || choices.includes(savedVenue) ? savedVenue : defaultVenue;
   const pf = UI.slP ?? '', fitOnly = UI.slFit !== false;
-  const venueMatches = x => !vf || (vf === combined ? profileVenues.includes(x.venue_id) : x.venue === vf);
+  // Live RPC rows may carry only the venue name; demo rows also include the venue ID.
+  const venueMatches = x => !vf || (vf === combined ? (x.venue_id ? profileVenues.includes(x.venue_id) : profileLabels.includes(x.venue)) : x.venue === vf);
   const list = pool.filter(x => mineX(x) || (venueMatches(x) && (!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no')));
   const dates = [...new Set(list.map(x => x.date))];
   const r = rules();
