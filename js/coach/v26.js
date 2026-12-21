@@ -96,16 +96,24 @@ ACTIONS['c-checkin'] = async raw => {
   const parts = raw.split('|'), kind = parts.pop(); let sid = parts.length === 2 ? null : parts[0];
   const c = sid ? byId('classes', byId('class_sessions', sid)?.class_id) : byId('classes', parts[0]);
   getGeo();
-  openModal({ title: kind === 'in' ? 'Check in sesi' : 'Check out sesi', submit: kind === 'in' ? 'Check in' : 'Check out', body: `
+  const form = openModal({ title: kind === 'in' ? 'Check in sesi' : 'Check out sesi', submit: kind === 'in' ? 'Check in' : 'Check out', body: `
     <p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c?.programme_id)?.name || '')}</b> · ${esc(byId('venues', c?.venue_id)?.name || '')} · ${hm(c?.start_time)}–${hm(c?.end_time)}</p>
     ${kind === 'in' ? `<div class="hint" style="margin-bottom:8px">👟 <b>Masuk court & pakai kasut badminton dahulu.</b> Ambil gambar <b>di dalam court</b> — kasut badminton dan garisan/lantai court mesti kelihatan. Gambar di luar court atau tanpa kasut tidak diterima.</div>` : ''}
-    <label class="f full">${kind === 'in' ? '📸 Gambar di dalam court, berkasut (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}<input type="file" name="photo" accept="image/*" capture="environment" ${kind === 'in' ? 'required' : ''}></label>
+    <fieldset style="margin:0 0 8px;padding:10px;min-width:0">
+      <legend>${kind === 'in' ? '📸 Gambar di dalam court, berkasut (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}</legend>
+      <label class="f full">Ambil gambar<input type="file" name="photo_camera" accept="image/*" capture="environment"></label>
+      <label class="f full" style="margin-top:8px">Pilih gambar dari galeri<input type="file" name="photo_gallery" accept="image/*"></label>
+      <small class="muted">Jika kamera tidak dibuka, ambil gambar sesi ini dengan kamera telefon, kemudian pilih gambar itu dari galeri.</small>
+      <div class="muted" role="status" data-checkin-photo-status></div>
+    </fieldset>
     <div id="ck-geo" class="muted" style="font-size:12.5px;margin:8px 0">📍 Mendapatkan lokasi…</div>
     ${kind === 'in' ? `<div class="hint" style="margin-top:6px">📵 <b>Selepas check in, simpan telefon.</b> Ibu bapa memberi maklum balas selepas setiap sesi. Fokus kepada pelajar — kurang menunggu, lebih latihan.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px"><input type="checkbox" name="ok" value="1" style="width:auto;height:auto;margin-top:2px"> Saya sudah <b>berada di dalam court, memakai kasut badminton</b>, sediakan shuttle & peralatan, dan akan ikut SOP sesi.</label>`
     : `<div class="hint">✅ Pastikan kehadiran semua pelajar sudah ditanda dan nota latihan ditulis.</div>`}
     <label class="f full" style="margin-top:8px">Catatan (pilihan)<input name="note" placeholder="cth. court 3 bocor, guna court 5"></label>`,
     onSubmit: async d => {
+      d.photo = [d.photo_camera, d.photo_gallery].find(file => file?.size) || null;
+      if (d.photo?.type && !d.photo.type.startsWith('image/')) throw new Error('Pilih fail gambar sahaja.');
       if (kind === 'in' && d.ok !== '1') throw new Error('Tandakan pengesahan persediaan & SOP.');
       if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Gambar di dalam court (berkasut) diperlukan untuk check in.');
       const m = me(); if (!m) throw new Error('Akaun belum dipautkan kepada rekod coach.');
@@ -131,6 +139,19 @@ ACTIONS['c-checkin'] = async raw => {
       toast(kind === 'in' ? (row.late_min > 0 ? `Check in direkod — lewat ${row.late_min} minit` : 'Check in direkod ✓ Simpan telefon & selamat coaching!') : 'Check out direkod ✓', kind === 'in' && row.late_min > 0);
       app.render();
     } });
+  // A separate native gallery picker works even when an in-app browser cannot launch capture.
+  const photoInputs = [...form.querySelectorAll('input[type="file"]')];
+  const photoStatus = form.querySelector('[data-checkin-photo-status]');
+  for (const input of photoInputs) {
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (file?.size) {
+        for (const other of photoInputs) if (other !== input) other.value = '';
+      }
+      const selected = photoInputs.map(el => el.files?.[0]).find(f => f?.size);
+      photoStatus.textContent = selected ? `Gambar dipilih: ${selected.name}` : '';
+    });
+  }
 };
 
 /* ---------- Bantuan: jarak GPS & cop masa pada gambar ---------- */
