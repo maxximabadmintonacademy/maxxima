@@ -96,14 +96,15 @@ ACTIONS['c-checkin'] = async raw => {
   const parts = raw.split('|'), kind = parts.pop(); let sid = parts.length === 2 ? null : parts[0];
   const c = sid ? byId('classes', byId('class_sessions', sid)?.class_id) : byId('classes', parts[0]);
   getGeo();
+  let capturedPhoto = null;
   const form = openModal({ title: kind === 'in' ? 'Check in sesi' : 'Check out sesi', submit: kind === 'in' ? 'Check in' : 'Check out', body: `
     <p style="font-size:13.5px;margin-bottom:10px"><b>${esc(byId('programmes', c?.programme_id)?.name || '')}</b> · ${esc(byId('venues', c?.venue_id)?.name || '')} · ${hm(c?.start_time)}–${hm(c?.end_time)}</p>
     ${kind === 'in' ? `<div class="hint" style="margin-bottom:8px">👟 <b>Masuk court & pakai kasut badminton dahulu.</b> Ambil gambar <b>di dalam court</b> — kasut badminton dan garisan/lantai court mesti kelihatan. Gambar di luar court atau tanpa kasut tidak diterima.</div>` : ''}
     <fieldset style="margin:0 0 8px;padding:10px;min-width:0">
       <legend>${kind === 'in' ? '📸 Gambar di dalam court, berkasut (wajib)' : '📸 Gambar court selepas dikemas (pilihan)'}</legend>
-      <label class="f full">Ambil gambar<input type="file" name="photo_camera" accept="image/*" capture="environment"></label>
-      <label class="f full" style="margin-top:8px">Pilih gambar dari galeri<input type="file" name="photo_gallery" accept="image/*"></label>
-      <small class="muted">Jika kamera tidak dibuka, ambil gambar sesi ini dengan kamera telefon, kemudian pilih gambar itu dari galeri.</small>
+      <button type="button" class="btn" data-checkin-camera>Buka kamera</button>
+      <video data-checkin-video autoplay muted playsinline hidden style="width:100%;max-height:40vh;object-fit:contain;margin:8px 0" aria-label="Pratonton kamera"></video>
+      <button type="button" class="btn primary" data-checkin-capture hidden style="display:none">Ambil gambar</button>
       <div class="muted" role="status" data-checkin-photo-status></div>
     </fieldset>
     <div id="ck-geo" class="muted" style="font-size:12.5px;margin:8px 0">📍 Mendapatkan lokasi…</div>
@@ -112,10 +113,9 @@ ACTIONS['c-checkin'] = async raw => {
     : `<div class="hint">✅ Pastikan kehadiran semua pelajar sudah ditanda dan nota latihan ditulis.</div>`}
     <label class="f full" style="margin-top:8px">Catatan (pilihan)<input name="note" placeholder="cth. court 3 bocor, guna court 5"></label>`,
     onSubmit: async d => {
-      d.photo = [d.photo_camera, d.photo_gallery].find(file => file?.size) || null;
-      if (d.photo?.type && !d.photo.type.startsWith('image/')) throw new Error('Pilih fail gambar sahaja.');
+      d.photo = capturedPhoto;
       if (kind === 'in' && d.ok !== '1') throw new Error('Tandakan pengesahan persediaan & SOP.');
-      if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Gambar di dalam court (berkasut) diperlukan untuk check in.');
+      if (kind === 'in' && !(d.photo && d.photo.size)) throw new Error('Gambar di dalam court (berkasut) diperlukan untuk check in. Tekan Buka kamera.');
       const m = me(); if (!m) throw new Error('Akaun belum dipautkan kepada rekod coach.');
       // had masa: check in dibuka ckOpen() minit sebelum hingga tamat; check out selepas mula
       { const sx = sid && byId('class_sessions', sid), dd = sx?.session_date || parts[1] || todayISO(), st0 = new Date(`${dd}T${String(sx?.start_time || c.start_time).slice(0, 5)}:00`), en0 = new Date(`${dd}T${String(sx?.end_time || c.end_time).slice(0, 5)}:00`), now = Date.now();
@@ -139,20 +139,76 @@ ACTIONS['c-checkin'] = async raw => {
       toast(kind === 'in' ? (row.late_min > 0 ? `Check in direkod — lewat ${row.late_min} minit` : 'Check in direkod ✓ Simpan telefon & selamat coaching!') : 'Check out direkod ✓', kind === 'in' && row.late_min > 0);
       app.render();
     } });
-  // A separate native gallery picker works even when an in-app browser cannot launch capture.
-  const photoInputs = [...form.querySelectorAll('input[type="file"]')];
-  const photoStatus = form.querySelector('[data-checkin-photo-status]');
-  for (const input of photoInputs) {
-    input.addEventListener('change', () => {
-      const file = input.files?.[0];
-      if (file?.size) {
-        for (const other of photoInputs) if (other !== input) other.value = '';
-      }
-      const selected = photoInputs.map(el => el.files?.[0]).find(f => f?.size);
-      photoStatus.textContent = selected ? `Gambar dipilih: ${selected.name}` : '';
-    });
-  }
+  bindCheckinCamera(form, file => { capturedPhoto = file; });
 };
+
+function bindCheckinCamera(form, onPhoto) {
+  const open = form.querySelector('[data-checkin-camera]'), take = form.querySelector('[data-checkin-capture]');
+  const video = form.querySelector('[data-checkin-video]'), status = form.querySelector('[data-checkin-photo-status]');
+  let stream = null, generation = 0;
+  const stopTracks = media => media?.getTracks().forEach(track => track.stop());
+  const stop = () => {
+    generation++;
+    stopTracks(stream); stream = null; video.srcObject = null;
+    video.hidden = take.hidden = true; take.style.display = 'none'; open.disabled = take.disabled = false;
+  };
+  const away = () => stop();
+  window.addEventListener('pagehide', away);
+  const watcher = new MutationObserver(() => {
+    if (form.isConnected) return;
+    stop(); watcher.disconnect(); window.removeEventListener('pagehide', away);
+  });
+  watcher.observe(form.parentElement, { childList: true });
+  open.addEventListener('click', async () => {
+    if (open.disabled) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      status.textContent = 'Kamera tidak tersedia. Buka Coach Portal terus dalam Chrome atau Safari dan benarkan akses kamera.';
+      return;
+    }
+    stop(); const id = generation;
+    onPhoto(null); open.disabled = true;
+    status.textContent = 'Membuka kamera…';
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+      if (!form.isConnected || id !== generation) { stopTracks(media); return; }
+      stream = media; video.srcObject = media; video.hidden = false;
+      await video.play();
+      if (id !== generation) return;
+      take.hidden = false; take.style.display = '';
+      status.textContent = 'Halakan kamera ke dalam court dan tekan Ambil gambar.';
+    } catch (err) {
+      if (!form.isConnected || id !== generation) return;
+      stop();
+      status.textContent = err?.name === 'NotAllowedError'
+        ? 'Akses kamera tidak dibenarkan. Benarkan Kamera dalam tetapan laman, kemudian cuba lagi.'
+        : 'Kamera tak dapat dibuka. Tutup app lain yang guna kamera, atau buka portal terus dalam Chrome atau Safari.';
+    }
+  });
+  take.addEventListener('click', async () => {
+    if (take.disabled || !stream) return;
+    if (!video.videoWidth || !video.videoHeight) { status.textContent = 'Tunggu pratonton kamera muncul, kemudian cuba lagi.'; return; }
+    const id = generation;
+    take.disabled = true;
+    try {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .88));
+      if (!form.isConnected || id !== generation) return;
+      if (!blob?.size) throw new Error('empty image');
+      onPhoto(new File([blob], 'checkin-camera.jpg', { type: 'image/jpeg' }));
+      stop();
+      open.textContent = 'Ambil semula';
+      status.textContent = 'Gambar diambil. Anda boleh hantar selepas semak butiran.';
+    } catch {
+      if (id !== generation) return;
+      take.disabled = false;
+      status.textContent = 'Gambar tidak dapat diambil. Cuba tekan Ambil gambar sekali lagi.';
+    }
+  });
+}
 
 /* ---------- Bantuan: jarak GPS & cop masa pada gambar ---------- */
 function distM(a1, o1, a2, o2) { const R = 6371000, r = x => x * Math.PI / 180, dA = r(a2 - a1), dO = r(o2 - o1);
