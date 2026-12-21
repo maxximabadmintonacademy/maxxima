@@ -18,11 +18,6 @@ const pkgFor = (kid, prog, date) => T('student_packages').filter(p => p.student_
 /* Program anak (pakej aktif/menunggu + program pelajar) dan lokasi biasa anak (kehadiran 90 hari, kemudian lokasi pelajar) */
 const kidProgs = k => { const ids = new Set(T('student_packages').filter(p => p.student_id === k.id && ['active', 'pending'].includes(p.status)).map(p => p.programme_id));
   if (k.programme_id) ids.add(k.programme_id); return ids; };
-const kidVenue = k => { const since = addDays(todayISO(), -90), cnt = {};
-  T('attendance').filter(a => a.student_id === k.id && a.session_date >= since && ['present', 'late', 'booked'].includes(a.status)).forEach(a => {
-    const cs = byId('class_sessions', a.session_id), v = cs?.venue_id || byId('classes', cs?.class_id)?.venue_id; if (v) cnt[v] = (cnt[v] || 0) + 1; });
-  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || k.venue_id; return top ? venueName(top) : ''; };
-
 function ensure() {
   if (S.pSlots && S.pSlots !== 'loading') return true;
   if (S.pSlots !== 'loading') {
@@ -67,39 +62,31 @@ function card(x, k) {
 export function slotTab(k) {
   if (!ensure()) return `<div class="boot">${t('Memuatkan slot…')}</div>`;
   const all = Array.isArray(S.pSlots) ? S.pSlots : [];
-  UI.slKid = k.id; const kp = kidProgs(k), mineX = x => !!kidState(x, k).status;
-  const pool = kp.size ? all.filter(x => kp.has(x.programme_id) || mineX(x)) : all;
-  const vs = [...new Map(pool.map(x => [x.venue, x.venue])).keys()].filter(Boolean), ps = [...new Map(pool.map(x => [x.programme_id, x.programme])).entries()];
-  // Profile locations are default filters, not booking permissions.
+  const kp = kidProgs(k), mineX = x => !!kidState(x, k).status;
   const linked = T('student_programmes').filter(p => p.student_id === k.id).map(p => p.venue_id);
-  const profileVenues = [...new Set([k.venue_id, ...linked].filter(Boolean))];
-  const profileLabels = profileVenues.map(id => byId('venues', id)?.name).filter(Boolean);
-  const combined = '__profile_venues__', showProfileVenues = profileVenues.length > 1;
-  const choices = showProfileVenues ? [combined, ...vs] : vs;
-  UI.slVk ||= {};
-  const primary = k.venue_id ? venueName(k.venue_id) : '';
-  const singleVenue = profileLabels[0] || primary || kidVenue(k);
-  const defaultVenue = showProfileVenues ? combined : vs.includes(singleVenue) ? singleVenue : '';
-  const savedVenue = UI.slVk[k.id];
-  const vf = savedVenue === '' || choices.includes(savedVenue) ? savedVenue : defaultVenue;
+  const profileVenues = new Set([k.venue_id, ...linked].filter(Boolean));
+  const profileLabels = [...profileVenues].map(id => byId('venues', id)?.name).filter(Boolean);
+  // The live RPC returns venue names; demo rows also carry venue IDs.
+  const venueMatches = x => x.venue_id ? profileVenues.has(x.venue_id) : profileLabels.includes(x.venue);
+  const pool = all.filter(x => venueMatches(x) && (!kp.size || kp.has(x.programme_id) || mineX(x)));
+  const ps = [...new Map(pool.map(x => [x.programme_id, x.programme])).entries()];
   const pf = UI.slP ?? '', fitOnly = UI.slFit !== false;
-  const venueMatches = x => !vf || (vf === combined ? profileVenues.includes(x.venue_id) : x.venue === vf);
-  const list = pool.filter(x => mineX(x) || (venueMatches(x) && (!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no')));
+  const list = pool.filter(x => mineX(x) || ((!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no')));
   const dates = [...new Set(list.map(x => x.date))];
   const r = rules();
-  return `<div class="card card-pad mb sl-intro"><div class="filters">
-      <label class="field"><select data-on-change="sl-v"><option value="" ${!vf ? 'selected' : ''}>${t('Semua lokasi')}</option>${showProfileVenues ? `<option value="${combined}" ${vf === combined ? 'selected' : ''}>${t('Lokasi pilihan')}${profileLabels.length ? ': ' + esc(profileLabels.join(' + ')) : ''}</option>` : ''}${vs.map(v => `<option value="${esc(v)}" ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+  return `<div class="card card-pad mb sl-intro">
+    ${profileLabels.length ? `<div class="muted" style="margin-bottom:8px">${t('Lokasi pilihan')}: ${esc(profileLabels.join(' · '))}</div>` : ''}
+    <div class="filters">
       <label class="field"><select data-on-change="sl-p"><option value="">${kp.size ? t('Semua program anak') : t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(kShort(k)) })}</label></div>
     <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Slot dibuka 2–3 minggu awal. Tempahan tutup {h} jam sebelum sesi (court perlu ditempah). Batal/tukar percuma sebelum {h} jam; selepas itu sesi dikira.', { h: r.close_hours })}</p></div>
     ${S.pSlotsErr ? `<div class="hint warn mb">${esc(S.pSlotsErr)}</div>` : ''}
     ${dates.map(d => `<h3 class="sec-h">${dayLbl(d)}</h3><div class="sl-grid">${list.filter(x => x.date === d).map(x => card(x, k)).join('')}</div>`).join('')
-      || `<div class="card empty">${t('Tiada slot dibuka buat masa ini.')}<br><span class="muted" style="font-size:12.5px">${t('Tak jumpa masa yang sesuai? Tekan "Mohon slot" — admin akan buka slot bila cukup permintaan.')}</span></div>`}
+      || `<div class="card empty">${profileVenues.size ? t('Tiada slot dibuka buat masa ini.') : t('Lokasi latihan belum ditetapkan. Hubungi admin untuk kemas kini profil pelajar.')}<br><span class="muted" style="font-size:12.5px">${t('Tak jumpa masa yang sesuai? Tekan "Mohon slot" — admin akan buka slot bila cukup permintaan.')}</span></div>`}
     <div class="card card-pad" style="margin-top:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>${t('Tak jumpa slot yang sesuai?')}</b><div class="muted" style="font-size:12.5px">${t('Beritahu kami hari & masa pilihan. Bila cukup permintaan, slot baharu akan dibuka.')}</div></div>
       <div class="actions"><button class="btn" data-action="sl-request" data-id="${k.id}">${t('Mohon slot')}</button></div></div>`;
 }
 
-INPUTS['sl-v'] = v => { UI.slVk ||= {}; if (UI.slKid) UI.slVk[UI.slKid] = v; render(); };
 INPUTS['sl-p'] = v => { UI.slP = v; render(); };
 INPUTS['sl-fit'] = (v, el) => { UI.slFit = !!el.checked; render(); };
 
