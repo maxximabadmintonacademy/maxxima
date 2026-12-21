@@ -390,6 +390,7 @@ const D = {
   "Tempoh bantahan kelayakan tamat": ["Eligibility protest period ends", "资格申诉期结束"],
   "Hi, saya ingin bertanya tentang {n}": ["Hi, I'd like to ask about {n}", "您好，我想咨询 {n}"],
   "Format": ["Format", "赛制"],
+  "Lokasi latihan belum ditetapkan. Hubungi admin untuk kemas kini profil pelajar.": ["No training location has been set. Contact admin to update the student profile.", "尚未设置训练地点。请联系管理员更新学员资料。"],
   "Hubungi admin": ["Contact admin", "联系管理员"],
   "Junior": ["Junior", "青少年"],
   "Round robin perseorangan": ["Round robin singles", "单打循环赛"],
