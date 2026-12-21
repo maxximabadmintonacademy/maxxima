@@ -70,22 +70,25 @@ export function slotTab(k) {
   UI.slKid = k.id; const kp = kidProgs(k), mineX = x => !!kidState(x, k).status;
   const pool = kp.size ? all.filter(x => kp.has(x.programme_id) || mineX(x)) : all;
   const vs = [...new Map(pool.map(x => [x.venue, x.venue])).keys()].filter(Boolean), ps = [...new Map(pool.map(x => [x.programme_id, x.programme])).entries()];
-  // Default GoTeam students to both nearby venues without changing their home venue.
-  const goTeam = 'GoTeam Sports Complex', forum = 'Forum SBA', combined = '__goteam_forum__';
-  const home = kidVenue(k), primary = k.venue_id ? venueName(k.venue_id) : '';
-  const pairAvailable = (home === goTeam || primary === goTeam) && (vs.includes(goTeam) || vs.includes(forum));
-  const choices = pairAvailable ? [combined, ...vs] : vs;
+  // Profile locations are default filters, not booking permissions.
+  const linked = T('student_programmes').filter(p => p.student_id === k.id).map(p => p.venue_id);
+  const profileVenues = [...new Set([k.venue_id, ...linked].filter(Boolean))];
+  const profileLabels = profileVenues.map(id => byId('venues', id)?.name).filter(Boolean);
+  const combined = '__profile_venues__', showProfileVenues = profileVenues.length > 1;
+  const choices = showProfileVenues ? [combined, ...vs] : vs;
   UI.slVk ||= {};
-  const defaultVenue = pairAvailable ? combined : vs.includes(home) ? home : '';
+  const primary = k.venue_id ? venueName(k.venue_id) : '';
+  const singleVenue = profileLabels[0] || primary || kidVenue(k);
+  const defaultVenue = showProfileVenues ? combined : vs.includes(singleVenue) ? singleVenue : '';
   const savedVenue = UI.slVk[k.id];
   const vf = savedVenue === '' || choices.includes(savedVenue) ? savedVenue : defaultVenue;
   const pf = UI.slP ?? '', fitOnly = UI.slFit !== false;
-  const venueMatches = x => !vf || (vf === combined ? x.venue === goTeam || x.venue === forum : x.venue === vf);
+  const venueMatches = x => !vf || (vf === combined ? profileVenues.includes(x.venue_id) : x.venue === vf);
   const list = pool.filter(x => mineX(x) || (venueMatches(x) && (!pf || x.programme_id === pf) && (!fitOnly || kidState(x, k).age !== 'no')));
   const dates = [...new Set(list.map(x => x.date))];
   const r = rules();
   return `<div class="card card-pad mb sl-intro"><div class="filters">
-      <label class="field"><select data-on-change="sl-v"><option value="" ${!vf ? 'selected' : ''}>${t('Semua lokasi')}</option>${pairAvailable ? `<option value="${combined}" ${vf === combined ? 'selected' : ''}>GoTeam + Forum SBA</option>` : ''}${vs.map(v => `<option value="${esc(v)}" ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label class="field"><select data-on-change="sl-v"><option value="" ${!vf ? 'selected' : ''}>${t('Semua lokasi')}</option>${showProfileVenues ? `<option value="${combined}" ${vf === combined ? 'selected' : ''}>${t('Lokasi pilihan')}${profileLabels.length ? ': ' + esc(profileLabels.join(' + ')) : ''}</option>` : ''}${vs.map(v => `<option value="${esc(v)}" ${vf === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label class="field"><select data-on-change="sl-p"><option value="">${kp.size ? t('Semua program anak') : t('Semua program')}</option>${ps.map(([id, n]) => `<option value="${id}" ${pf === id ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" data-on-change="sl-fit" ${fitOnly ? 'checked' : ''}> ${t('Sesuai umur {name}', { name: esc(kShort(k)) })}</label></div>
     <p class="muted" style="font-size:12.5px;margin-top:8px">${t('Slot dibuka 2–3 minggu awal. Tempahan tutup {h} jam sebelum sesi (court perlu ditempah). Batal/tukar percuma sebelum {h} jam; selepas itu sesi dikira.', { h: r.close_hours })}</p></div>
