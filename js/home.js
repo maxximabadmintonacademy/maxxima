@@ -479,6 +479,58 @@ const courtSvg = (fly = true) => `<div class="court" aria-hidden="true"><svg vie
   ${fly ? `<path class="shuttle-path" d="M260 520 Q 600 -40 980 250" fill="none" stroke="rgba(255,207,51,.75)" stroke-width="3" stroke-linecap="round"/>
   <g class="shuttle-ico" transform="translate(980 250) rotate(35)"><path d="M0 0 L-16 -40 L16 -40 Z" fill="#fff" opacity=".95"/><circle cx="0" cy="2" r="9" fill="#FFCF33"/></g>` : ''}</svg></div>`;
 
+const KLANG_COMPETITIVE = {
+  ms: {
+    title: 'Latihan Kumpulan Kompetitif · Klang',
+    intro: 'Untuk pemain yang sudah boleh rally dengan konsisten dan mahu meningkatkan permainan perlawanan atau bersedia untuk kejohanan. Latihan meliputi gerak kaki, penempatan pukulan di bawah tekanan dan taktikal perlawanan.',
+    schedule: 'Sesi akan datang', packages: 'Pakej latihan', sessions: 'sesi', valid: 'Kedua-dua pakej sah selama 30 hari.',
+    note: 'Jadual mungkin berubah. Admin akan sahkan kekosongan, pilihan latihan seminggu sekali dan sebarang caj sesi percubaan sebelum tempahan.',
+    cta: 'Tanya Admin tentang slot atau trial', wa: 'Hai, saya ingin bertanya tentang Latihan Kumpulan Kompetitif di Smash2U Giant Klang.',
+  },
+  en: {
+    title: 'Competitive Group Training · Klang',
+    intro: 'For players who can rally consistently and want to improve their match play or prepare for tournaments. Training covers footwork, shot placement under pressure and match tactics.',
+    schedule: 'Upcoming sessions', packages: 'Training packages', sessions: 'sessions', valid: 'Both packages are valid for 30 days.',
+    note: 'Times may change. Admin will confirm availability, once-a-week options and any trial fee before you book.',
+    cta: 'Ask about a spot or trial', wa: 'Hi, I’d like to ask about Competitive Group Training at Smash2U Giant Klang.',
+  },
+  zh: {
+    title: '竞技羽毛球小组训练 · 巴生',
+    intro: '适合能够稳定进行多拍对打、希望提升实战表现或备战比赛的球员。训练包括步法、压力下的落点控制和比赛战术。',
+    schedule: '近期训练', packages: '训练配套', sessions: '节课', valid: '两种配套的有效期均为30天。',
+    note: '训练时间可能调整。预约前，管理员会确认名额、每周一次的训练选项及试课费用（如有）。',
+    cta: '咨询名额或试课', wa: '您好，我想了解 Smash2U Giant Klang 的竞技羽毛球小组训练。',
+  },
+};
+
+const KLANG_DATES = [
+  ['2026-12-18', '19:00', '20:30'],
+  ['2026-12-19', '15:30', '17:30'],
+  ['2026-12-20', '15:30', '17:30'],
+  ['2026-12-21', '19:00', '21:00'],
+  ['2026-12-22', '19:00', '21:00'],
+  ['2026-12-31', '19:00', '21:00'],
+];
+
+function klangCompetitiveHtml(now = Date.now()) {
+  const t = KLANG_COMPETITIVE[LANG] || KLANG_COMPETITIVE.en;
+  const locale = { ms: 'ms-MY', en: 'en-MY', zh: 'zh-MY' }[LANG] || 'en-MY';
+  const mx = { timeZone: 'Asia/Kuala_Lumpur' };
+  const date = new Intl.DateTimeFormat(locale, { ...mx, weekday: 'short', day: 'numeric', month: 'short' });
+  const time = new Intl.DateTimeFormat(locale, { ...mx, hour: 'numeric', minute: '2-digit', ...(LANG === 'en' ? { hour12: true } : {}) });
+  const ts = (d, h) => Date.parse(d + 'T' + h + ':00+08:00');
+  const upcoming = KLANG_DATES.filter(([d, s]) => ts(d, s) > now);
+  return `<article id="competitive-klang" class="week" style="margin-top:24px;scroll-margin-top:90px">
+    <div class="week-head"><div><h3>${t.title}</h3><small>Smash2U Sport Hub, Giant Klang</small></div></div>
+    <div class="sched"><p>${t.intro}</p></div>
+    <div class="${upcoming.length ? 'vinfo' : ''}">
+      ${upcoming.length ? `<div class="sched"><h4>${t.schedule} (MYT)</h4><ul>${upcoming.map(([d,s,e]) => `<li><b>${date.format(ts(d,s))}</b><span>${time.formatRange(ts(d,s),ts(d,e))}</span></li>`).join('')}</ul></div>` : ''}
+      <div class="fees"><h4>${t.packages}</h4><div class="fg-r"><b>Competitive</b><ul><li><span>12 ${t.sessions}</span><em>RM450</em></li><li><span>20 ${t.sessions}</span><em>RM680</em></li></ul></div><p class="fnote">${t.valid}</p></div>
+    </div>
+    <div class="sched"><p class="fnote">${t.note}</p><a class="btn btn-n btn-sm" style="margin-top:12px" href="https://wa.me/${WA}?text=${encodeURIComponent(t.wa)}" target="_blank" rel="noopener">${t.cta}</a></div>
+  </article>`;
+}
+
 function page() {
   const l = L();
   return `
@@ -518,6 +570,7 @@ function page() {
     return `<button class="venue" data-venue="${v.id}" aria-pressed="${VENUE === v.id}"><span><b>${esc(v.name)}</b><small>${esc(v.area || '')}</small></span>${n ? `<span class="n">${n}</span>` : ''}</button>`; }).join('')}</div>
   <div class="week" id="week">${weekHtml()}</div></div>
   <ul class="locfoot">${l.locFoot.map(x => `<li>${x}</li>`).join('')}</ul>
+  ${klangCompetitiveHtml()}
 </div></section>
 
 <section class="sec alt" id="coach"><div class="wrap">
@@ -676,6 +729,7 @@ function bindForm() {
   try { const q = new URLSearchParams(location.search).get('lang') || localStorage.getItem('mx_site_lang'); if (T[q]) LANG = q; else if (/^zh/i.test(navigator.language)) LANG = 'zh'; } catch { /* abaikan */ }
   const k = new URLSearchParams(location.search).get('kind'); if (k && T.ms.kinds.some(x => x[0] === k)) KIND = k;
   render();
+  if (location.hash === '#competitive-klang') requestAnimationFrame(() => $('#competitive-klang')?.scrollIntoView({ block: 'start' }));
   // pautan terus ke borang (cth. home.html?kind=group_trial#borang)
   if (location.hash === '#borang' || k) requestAnimationFrame(() => $('#borang')?.scrollIntoView({ block: 'start' }));
   try {
