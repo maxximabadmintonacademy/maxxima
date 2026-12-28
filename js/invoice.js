@@ -30,6 +30,9 @@ const TR = {
   'UNPAID': ['BELUM BAYAR', '未付款'], 'PARTIALLY PAID': ['BAYARAN SEPARA', '部分付款'], 'PAID': ['DIBAYAR', '已付款'], 'OVERDUE': ['LEWAT', '逾期'], 'CANCELLED': ['DIBATALKAN', '已取消'],
   'HOW TO PAY': ['CARA BAYARAN', '付款方式'], 'Bank': ['Bank', '银行'], 'Account no.': ['No. akaun', '账号'], 'Account name': ['Nama akaun', '户名'], 'Reference': ['Rujukan', '参考'],
   'Please pay <b>{amt}</b> by <b>{due}</b> and use <b>{no}</b> as the payment reference. After paying, upload the proof in the parent portal or WhatsApp it to {wa}.': ['Sila bayar <b>{amt}</b> sebelum <b>{due}</b> dan guna <b>{no}</b> sebagai rujukan bayaran. Selepas bayar, muat naik bukti di portal ibu bapa atau WhatsApp ke {wa}.', '请在 <b>{due}</b> 前支付 <b>{amt}</b>，并以 <b>{no}</b> 作为付款备注。付款后，请在家长平台上传凭证或 WhatsApp 至 {wa}。'],
+  'CREDITED': ['DIKREDITKAN', '已抵扣'], 'CREDIT BALANCE': ['BAKI KREDIT', '贷记余额'],
+  'Credit balance of {amt} has been carried forward to invoice {no}.': ['Baki kredit {amt} telah dikreditkan ke invois {no}.', '贷记余额 {amt} 已转入发票 {no}。'],
+  'Credit balance of {amt} will be carried forward to your next invoice.': ['Baki kredit {amt} akan dikreditkan ke invois seterusnya.', '贷记余额 {amt} 将转入下一张发票。'],
   'Thank you — this invoice was paid in full on {d}.': ['Terima kasih — invois ini telah dibayar penuh pada {d}.', '谢谢！本发票已于 {d} 全额付清。'],
   'DuitNow / Maybank QR': ['DuitNow / Maybank QR', 'DuitNow / Maybank QR'], "Touch 'n Go": ["Touch 'n Go", "Touch 'n Go"], 'FPX / card': ['FPX / kad', 'FPX / 银行卡'],
   'Sports tax relief (LHDN): {name} is registered with the Commissioner of Sports Malaysia (Reg. No. {reg}). Training fees may qualify for the annual sports relief; keep this document and your receipt.': ['Pelepasan cukai sukan (LHDN): {name} berdaftar dengan Pesuruhjaya Sukan Malaysia (No. {reg}). Yuran latihan mungkin layak untuk pelepasan sukan tahunan; simpan dokumen ini dan resit anda.', '运动税务减免（LHDN）：{name} 已在马来西亚体育专员署注册（编号 {reg}）。训练费可能符合年度运动减免资格，请保留本文件及收据。'],
@@ -76,7 +79,7 @@ const unitTxt = (u, q) => { const d = UNITS[u] || UNITS.unit; return L === 'en' 
 const ID_LBL = { nric: 'NRIC', passport: 'Passport', army: 'Army/Police ID', brn: 'Business Reg. No.' };
 const METHOD = { duitnow: 'DuitNow QR', fpx: 'FPX', transfer: 'Bank transfer', cash: 'Cash', card: 'Card', other: 'Other' };
 const d8 = s => fmtDateIn(L, s);
-const money = n => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = n => (Number(n) < 0 ? '− RM ' : 'RM ') + Math.abs(Number(n || 0)).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const EN_ML = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], MS_ML = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const monthTxt = s => { const d = new Date(String(s).slice(0, 10) + 'T00:00:00'); return L === 'zh' ? `${d.getFullYear()}年${d.getMonth() + 1}月` : (L === 'ms' ? MS_ML : EN_ML)[d.getMonth()] + ' ' + d.getFullYear(); };
 const tl = s => (L === 'ms' || !s ? s : withLang(L, () => tr(s)));   // teks sistem BM (cth. "Pembaharuan pakej: …") ikut bahasa dokumen
@@ -170,8 +173,13 @@ function totals(inv) {
   const neg = its.filter(i => Number(i.amount) < 0).reduce((t, i) => t + Number(i.amount), 0), cr = creditOf(inv.id), total = Number(inv.amount) - cr, paid = paidOf(inv.id);
   return { pos, neg, cr, total, paid, due: Math.max(total - paid, 0) };
 }
-const statusOf = (inv, t) => inv.status === 'void' ? ['CANCELLED', 'p-void'] : t.due <= 0.004 ? ['PAID', 'p-paid'] : t.paid > 0 ? ['PARTIALLY PAID', 'p-part'] : inv.due_date < new Date().toISOString().slice(0, 10) ? ['OVERDUE', 'p-over'] : ['UNPAID', 'p-unpaid'];
+const statusOf = (inv, t) => inv.status === 'void' ? ['CANCELLED', 'p-void'] : t.total < -0.004 ? ['CREDITED', 'p-paid'] : t.due <= 0.004 ? ['PAID', 'p-paid'] : t.paid > 0 ? ['PARTIALLY PAID', 'p-part'] : inv.due_date < new Date().toISOString().slice(0, 10) ? ['OVERDUE', 'p-over'] : ['UNPAID', 'p-unpaid'];
 
+function creditNote(inv, t) {
+  const no = (String(inv.description || '').match(/\d{2}\/\d{4}-\d+(?![\s\S]*\d{2}\/\d{4}-\d+)/) || [])[0];
+  const amt = money(Math.abs(t.total));
+  return `<div class="paidnote">${no && no !== inv.number ? x('Credit balance of {amt} has been carried forward to invoice {no}.', { amt, no: esc(no) }) : x('Credit balance of {amt} will be carried forward to your next invoice.', { amt })}</div>`;
+}
 function payBlock(a, inv, t) {
   const qrs = [];
   if (a.qr_duitnow) qrs.push(`<div class="qr"><img src="${asset('qr-maybank.png')}" alt="QR DuitNow / Maybank" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'QR — lihat portal ibu bapa',style:'font-size:11px;color:#888'}))"><b>${x('DuitNow / Maybank QR')}</b></div>`, `<div class="qr"><img src="${asset('qr-tng.png')}" alt="QR Touch 'n Go" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'QR — lihat portal ibu bapa',style:'font-size:11px;color:#888'}))"><b>${x("Touch 'n Go")}</b></div>`);
@@ -195,8 +203,8 @@ export function invoiceHtml(invId) {
   <div class="sum"><div class="notes">${notes.length ? `<h5>${x('Notes')}</h5>${notes.map(n => `<div>${esc(n)}</div>`).join('')}` : ''}</div>
    <div class="tot">${t.neg || t.cr ? `<div><span>${x('Subtotal')}</span><span>${money(t.pos)}</span></div>` : ''}${t.neg ? `<div class="neg"><span>${x('Discounts & credits')}</span><span>− ${money(Math.abs(t.neg))}</span></div>` : ''}${t.cr ? `<div class="neg"><span>${x('Credit note(s)')}</span><span>− ${money(t.cr)}</span></div>` : ''}
     <div class="band"><span>${x('INVOICE TOTAL')}</span><span>${money(t.total)}</span></div>
-    ${t.paid ? `<div><span>${x('Paid')}</span><span>− ${money(t.paid)}</span></div>` : ''}${inv.status !== 'void' && t.due > 0.004 ? `<div class="due"><span>${x('BALANCE DUE')}</span><span>${money(t.due)}</span></div>` : ''}</div></div>
-  ${inv.status === 'issued' && t.due > 0.004 ? payBlock(a, inv, t) : inv.status === 'void' ? `<div class="paidnote" style="background:#fef2f2;color:#b42318">${x('CANCELLED')}</div>` : `<div class="paidnote">${x('Thank you — this invoice was paid in full on {d}.', { d: d8(lastPaid) })}</div>`}
+    ${t.paid ? `<div><span>${x('Paid')}</span><span>− ${money(t.paid)}</span></div>` : ''}${inv.status !== 'void' && t.due > 0.004 ? `<div class="due"><span>${x('BALANCE DUE')}</span><span>${money(t.due)}</span></div>` : ''}${inv.status !== 'void' && t.total < -0.004 ? `<div class="due"><span>${x('CREDIT BALANCE')}</span><span>${money(t.total)}</span></div>` : ''}</div></div>
+  ${inv.status === 'issued' && t.due > 0.004 ? payBlock(a, inv, t) : inv.status !== 'void' && t.total < -0.004 ? creditNote(inv, t) : inv.status === 'void' ? `<div class="paidnote" style="background:#fef2f2;color:#b42318">${x('CANCELLED')}</div>` : `<div class="paidnote">${x('Thank you — this invoice was paid in full on {d}.', { d: d8(lastPaid) })}</div>`}
   <div class="foot">${policyBlock(inv, a)}${reliefBlock(a)}</div>
   <div class="ft"><span>${x('Thank you for choosing {name}.', { name: esc(a.name) })}</span><span>${esc(inv.number)}</span></div>`; });
 }
