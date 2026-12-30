@@ -123,7 +123,9 @@ async function load() {
   if (!slug) { $('#app').innerHTML = '<div class="empty">Pautan kejohanan tidak lengkap.</div>'; return; }
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   client = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const c = cred(); if (c?.ref && c?.phone) await login(c.ref, c.phone, true);
+  let c = cred();
+  if (!c) { try { const tk = localStorage.getItem('mx_pl_tok'); if (tk) { const me = await rpc('public_pl_me', { p_token: tk }); const e = (me?.entries || []).find(x => x.t?.slug === slug && x.status !== 'withdrawn'); if (e) c = { ref: e.ref, phone: me.player.phone }; } } catch { /* abaikan */ } }
+  if (c?.ref && c?.phone) await login(c.ref, c.phone, true);
   await load();
   setInterval(load, TV ? 5000 : 6000);
   if (TV) { try { await navigator.wakeLock?.request('screen'); } catch { /* abaikan */ } }

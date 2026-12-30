@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071637">
+<title>Akaun Pemain · Kejohanan</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="manifest" href="live.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body{background:#f4f6fb;color:#0f1b2d;font-family:'Plus Jakarta Sans',system-ui,sans-serif;margin:0}
+.hd{background:#071637;color:#fff}.hd .in{max-width:760px;margin:0 auto;padding:16px 16px 18px;display:flex;gap:10px;align-items:center}
+.hd h1{font-size:18px;margin:0;flex:1}.hd small{display:block;color:#b8c4e6;font-size:12px;font-weight:500}
+.lsw{display:flex;gap:2px;background:rgba(255,255,255,.1);border-radius:10px;padding:3px}.lsw button{border:0;background:transparent;color:#cbd5f5;font:inherit;font-weight:800;font-size:12px;padding:6px 9px;border-radius:8px;cursor:pointer}.lsw button.on{background:#fff;color:#071637}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+.box{background:#fff;border:1px solid #e3e8f3;border-radius:18px;padding:18px;margin-bottom:12px}
+.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;margin-bottom:10px}.f input{height:46px;border:1px solid #cbd5e1;border-radius:12px;padding:0 12px;font:inherit;font-size:15px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;background:#16357a;color:#fff;text-decoration:none}
+.b.lime{background:#c6f432;color:#071637}.b.out{background:#fff;border:1.5px solid #16357a;color:#16357a}.b.w{width:100%}.b.sm{padding:8px 11px;font-size:13px}
+.tabs{display:flex;gap:6px;background:#e9eefb;border-radius:14px;padding:5px;margin-bottom:14px}.tabs button{flex:1;border:0;background:transparent;border-radius:10px;padding:10px 6px;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;color:#334}.tabs button.on{background:#fff;color:#16357a;box-shadow:0 2px 8px rgba(15,27,45,.1)}
+.ev{border:1px solid #e3e8f3;border-radius:18px;background:#fff;margin-bottom:12px;overflow:hidden}
+.ev .eh{background:#0d2558;color:#fff;padding:12px 16px}.ev .eh b{font-size:15.5px}.ev .eh small{display:block;color:#b8c4e6;font-size:12px;margin-top:2px}
+.ev .eb{padding:14px 16px}
+.chs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.ch{border-radius:12px;padding:9px 11px;background:#f4f6fb;font-size:12.5px}.ch small{display:block;color:#64748b;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.ch b{font-size:13.5px}
+.ch.ok{background:#f0fdf4}.ch.warn{background:#fff7e0}.ch.bad{background:#fef2f2}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.medal{display:inline-block;background:#fff4c2;color:#7a5b00;border-radius:999px;padding:3px 10px;font-weight:800;font-size:12.5px;margin-left:6px}
+.muted{color:#64748b}
+.up{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit}.up img{width:64px;height:80px;object-fit:cover;border-radius:10px;background:#e3e8f3}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:#111827;color:#fff;padding:12px 16px;border-radius:12px;font-size:13.5px;transition:transform .25s;z-index:400;max-width:90vw}.toast.show{transform:translateX(-50%) translateY(0)}.toast.bad{background:#b91c1c}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap" style="text-align:center;padding:40px">…</div></div>
+<div class="toast" id="toast"></div>
+<script type="module" src="js/pemain.js"></script>
+</body>
+</html>

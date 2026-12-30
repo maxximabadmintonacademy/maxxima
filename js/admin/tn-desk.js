@@ -24,7 +24,7 @@ export function tabDesk(t, cats) {
       ${noDraw.length ? `<button class="btn" data-action="desk-drawall" data-id="${t.id}">${ic('shuttle', 'sm')} Jana cabutan ${noDraw.length} kategori</button>` : ''}
       <button class="btn" data-action="desk-sched" data-id="${t.id}">Susun semula jadual</button>
       <button class="btn ${t.live_ops ? 'danger-o' : 'primary'}" data-action="desk-live" data-id="${t.id}" data-key="${t.live_ops ? '0' : '1'}">${t.live_ops ? '⏸ Hentikan panggilan automatik' : '▶ Mula operasi langsung'}</button></div>
-    <div id="desk"><div class="card empty">Memuatkan…</div></div>`;
+    ${shirtCard(t)}<div id="desk"><div class="card empty">Memuatkan…</div></div>`;
 }
 
 function start() {
@@ -69,7 +69,21 @@ function view() {
   ${(D.done || []).length ? `<div class="card card-pad"><h3 style="font-size:14.5px;margin-bottom:8px">✅ Keputusan terkini</h3>${D.done.slice(0, 10).map(m => `<div style="font-size:13px;padding:3px 0"><b>${esc(m.winner === m.entry_a ? m.a : m.b)}</b> menang ${esc(m.score || '')} vs ${esc(m.winner === m.entry_a ? m.b : m.a)} <span class="muted">· ${esc(m.cat)} · C${esc(m.court || '')}</span></div>`).join('')}</div>` : ''}`;
 }
 
+let SHQ = '';
+function shirtCard(t) {
+  const cats = new Set(T('tournament_categories').filter(c => c.tournament_id === t.id).map(c => c.id));
+  const el = T('tournament_entries').filter(e => cats.has(e.category_id) && e.jersey_eligible && e.status !== 'withdrawn');
+  const given = el.filter(e => e.shirt_given_at).length, q = SHQ.trim().toLowerCase();
+  const list = q ? el.filter(e => [e.player_name, e.partner_name, e.ref_code, e.guardian_phone].some(x => String(x || '').toLowerCase().includes(q))).slice(0, 12) : [];
+  return `<div class="card card-pad mb"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h3 style="font-size:14.5px;flex:1">👕 Agihan jersi — ${given}/${el.length} sudah diambil</h3>
+    <input class="btn" style="min-width:220px;text-align:left" placeholder="Cari nama / no. rujukan / telefon" value="${esc(SHQ)}" data-on-input="shirt-q" id="shq"></div>
+    <div id="shl">${q ? (list.length ? list.map(e => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="flex:1"><b>${esc(e.player_name || '')}${e.partner_name ? ' / ' + esc(e.partner_name) : ''}</b><div class="muted" style="font-size:11.5px">${esc(e.ref_code || '')} · saiz <b>${esc(e.shirt_size || '-')}${e.partner_shirt_size ? ' / ' + esc(e.partner_shirt_size) : ''}</b></div></div>
+      <button class="btn sm ${e.shirt_given_at ? '' : 'primary'}" data-action="shirt-give" data-id="${e.id}" data-key="${e.shirt_given_at ? '0' : '1'}">${e.shirt_given_at ? '✓ Diberi — batal' : 'Tanda diberi'}</button></div>`).join('') : '<p class="muted" style="font-size:13px">Tiada pemain layak jersi yang sepadan.</p>') : '<p class="muted" style="font-size:12.5px">Taip nama atau no. rujukan pemain yang datang ambil jersi.</p>'}</div></div>`;
+}
+import('../registry.js').then(({ INPUTS }) => { INPUTS['shirt-q'] = v => { SHQ = v; const t = byId('tournaments', TID); const box = document.getElementById('shl'); if (box && t) { const tmp = document.createElement('div'); tmp.innerHTML = shirtCard(t); box.innerHTML = tmp.querySelector('#shl').innerHTML; } }; });
+
 Object.assign(ACTIONS, {
+  'shirt-give': async (id, el) => { const on = el.dataset.key === '1'; try { const at = await rpc('tn_shirt_give', { p_entry: id, p_on: on }); const e = byId('tournament_entries', id); if (e) e.shirt_given_at = at; toast(on ? 'Jersi ditanda sudah diberi ✓' : 'Tanda jersi dibatalkan'); app.render(); } catch (e) { toast(e.message, true); } },
   'desk-live': async (id, el) => { const on = el.dataset.key === '1';
     const go = async () => { const n = await rpc('tn_live', { p_t: id, p_on: on }); await update('tournaments', id, { live_ops: on }).catch(() => {}); toast(on ? `Operasi langsung dimulakan — ${n} court dipanggil` : 'Panggilan automatik dihentikan'); app.render(); };
     on ? confirmModal({ title: 'Mula operasi langsung?', message: 'Court kosong akan diisi automatik dan 1st Call dihantar ke telefon pemain. Pastikan cabutan semua kategori sudah dijana.', ok: 'Mula sekarang', onOk: go }) : go(); },
