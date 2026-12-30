@@ -359,7 +359,7 @@ async function plLogin(ref, phone, silent) {
   catch (err) { if (!silent) toast(err.message || String(err), true); }
 }
 
-const getStatus = async ref => { if (isGRef(ref)) { const g = await rpc('public_tn_group', { p_ref: ref }); return { ...(g || {}), isTeam: true, ref: String(ref).trim().toUpperCase() }; } return rpc('public_tn_status', { p_ref: ref }); };
+const getStatus = async ref => { if (isGRef(ref)) { const g = await rpc('public_tn_group', { p_ref: ref }); if (g?.ok) return { ...g, isTeam: true, ref: String(ref).trim().toUpperCase() }; } return rpc('public_tn_status', { p_ref: ref }); };
 function readForm() { const f = $('#tnf'); if (!f) return; const d = new FormData(f); for (const [k, v] of d.entries()) F[k] = k === 'birth_year' || k === 'partner_birth_year' ? (v ? Number(v) : '') : v; if (f.agree) F.agree = f.agree.checked; }
 function render() {
   $('#reg').innerHTML = page();
