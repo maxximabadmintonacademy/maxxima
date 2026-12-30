@@ -1,0 +1,15 @@
+{
+  "name": "Kejohanan — Skor Langsung & Panggilan",
+  "short_name": "Kejohanan",
+  "description": "Skor langsung, giliran perlawanan dan panggilan court",
+  "start_url": "./live.html",
+  "id": "./live.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071637",
+  "theme_color": "#071637",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

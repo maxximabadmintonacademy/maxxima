@@ -8,6 +8,7 @@ import { makeGroups, roundRobin, standings, GROUP_NAMES } from '../tn-core.js';
 import { uploadMedia, publicUrl } from '../media.js';
 import { rpc } from '../data.js';
 import { tabFlow, tabDocs, tabFinance, feeFor, feeSummary, seedProgram } from './tn-program.js';
+import { tabDesk } from './tn-desk.js';
 
 const STATUS_ORDER = ['draft', 'open', 'closed', 'ongoing', 'completed'];
 const catsOf = tid => T('tournament_categories').filter(c => c.tournament_id === tid);
@@ -61,6 +62,13 @@ const tnForm = t => `<div class="form-grid">
   ${F('Format', 'format', { value: t?.format || 'knockout', opts: [['rr_groups', 'Round robin berkumpulan + akhir round robin'], ['knockout', 'Kalah mati (knockout)']] })}
   ${F('Pemain setiap kumpulan', 'group_size', { type: 'number', min: 3, max: 8, value: t?.group_size ?? 4 })}
   ${F('Mata satu game', 'points_to', { type: 'number', min: 11, max: 31, value: t?.points_to ?? 21 })}
+  <div class="full"><b style="font-size:13px">Hari kejohanan (meja kawalan & panggilan)</b></div>
+  ${F('Bilangan court', 'courts', { type: 'number', min: 1, max: 40, value: t?.courts ?? 10 })}
+  ${F('Rehat minimum antara perlawanan (minit)', 'rest_min', { type: 'number', min: 0, max: 60, value: t?.rest_min ?? 10 })}
+  ${F('Anggaran masa satu perlawanan (minit)', 'slot_min', { type: 'number', min: 5, max: 90, value: t?.slot_min ?? 20 })}
+  ${F('2nd Call selepas (minit)', 'call2_min', { type: 'number', min: 1, max: 30, value: t?.call2_min ?? 3 })}
+  ${F('Last Call selepas (minit)', 'last_min', { type: 'number', min: 1, max: 30, value: t?.last_min ?? 6 })}
+  ${F('Walkover selepas (minit dari 1st Call)', 'wo_min', { type: 'number', min: 1, max: 60, value: t?.wo_min ?? 10 })}
   <div class="full"><b style="font-size:13px">Tarikh penting</b></div>
   ${F('Akhir early bird / daftar awal', 'early_deadline', { type: 'date', value: t?.early_deadline })}
   ${F('Tutup pendaftaran', 'registration_deadline', { type: 'date', value: t?.registration_deadline })}
@@ -107,7 +115,7 @@ function textToChart(txt) {
 }
 ACTIONS['tn-qd04'] = () => { const ta = document.querySelector('#modal [name=size_chart_txt]'); if (ta) { ta.value = QD04_TXT; ta.focus(); } };
 const tnPatch = d => ({ name: d.name.trim(), venue_id: val(d.venue_id), venue_note: val(d.venue_note), start_date: val(d.start_date), end_date: val(d.end_date), start_time: val(d.start_time), end_time: val(d.end_time),
-  registration_deadline: val(d.registration_deadline), entry_fee: num(d.entry_fee) || 0, status: d.status, description: val(d.description), format: d.format || 'knockout', group_size: num(d.group_size) || 4, points_to: num(d.points_to) || 21,
+  registration_deadline: val(d.registration_deadline), entry_fee: num(d.entry_fee) || 0, status: d.status, description: val(d.description), format: d.format || 'knockout', group_size: num(d.group_size) || 4, points_to: num(d.points_to) || 21, courts: num(d.courts) || 10, rest_min: num(d.rest_min) ?? 10, slot_min: num(d.slot_min) || 20, call2_min: num(d.call2_min) || 3, last_min: num(d.last_min) || 6, wo_min: num(d.wo_min) || 10,
   early_deadline: val(d.early_deadline), list_date: val(d.list_date), protest_end: val(d.protest_end), public_page: d.public_page === '1', slug: val(String(d.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '')),
   shirt_free: d.shirt_free === '1', shirt_sizes: String(d.shirt_sizes || '').split(',').map(x => x.trim()).filter(Boolean), prizes: val(d.prizes), rules: val(d.rules), pay_note: val(d.pay_note), contact_phone: val(d.contact_phone), contact_email: val(d.contact_email),
   size_chart: textToChart(d.size_chart_txt), notice: val(d.notice), eligibility_note: val(d.eligibility_note), scoring_note: val(d.scoring_note), group_link: val(d.group_link), live_feed: d.live_feed === '1', draw_public: d.draw_public === '1', cert_ready: d.cert_ready === '1',
@@ -132,7 +140,7 @@ function detail(id) {
   const cats = catsOf(id), tab = UI.tnTab || 'ringkasan';
   if (!cats.find(c => c.id === UI.tnCat)) UI.tnCat = cats[0]?.id;
   const cat = byId('tournament_categories', UI.tnCat);
-  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan']];
+  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan'], ...(t.format !== 'rr_groups' ? [['kawalan', '🔴 Hari Kejohanan']] : [])];
   const catPicker = cats.length ? `<label class="field" style="max-width:340px">${ic('list', 'sm') || ''}<select data-on-change="tn-cat">${cats.map(c => `<option value="${c.id}" ${c.id === UI.tnCat ? 'selected' : ''}>${esc(c.name)} (${entriesOf(c.id).filter(e => e.status !== 'withdrawn').length})</option>`).join('')}</select></label>` : '';
 
   return `
@@ -150,7 +158,7 @@ function detail(id) {
     </div>
   </div>
   <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="tn-tab" data-id="${k}">${l}</button>`).join('')}</div>
-  ${tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
+  ${tab === 'kawalan' ? tabDesk(t, cats) : tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
 }
 
 function tabCategories(t, cats) {
