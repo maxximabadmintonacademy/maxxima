@@ -705,6 +705,7 @@ const D = {
   "Terlalu banyak cubaan. Cuba lagi selepas 15 minit.": ["Too many attempts. Try again in 15 minutes.", "尝试次数过多。请15分钟后再试。"],
   "No. rujukan dan no. telefon tidak sepadan.": ["Reference no. and phone no. do not match.", "报名编号与电话号码不符。"],
   "Akaun belum dicipta untuk no. ini.": ["No account has been created for this no. yet.", "此号码尚未创建账户。"],
+  "No. telefon pemain (pilihan — untuk akaun pemain sendiri)": ["Player's own phone no. (optional — for their own player account)", "球员本人电话（可选 — 用于球员本人账户）"],
   "Individu": ["Individual", "个人"],
   "Pasukan / Akademi": ["Team / Academy", "团队 / 学院"],
   "Pendaftaran pasukan diterima!": ["Team registration received!", "团队报名已收到！"],

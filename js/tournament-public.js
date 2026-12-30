@@ -236,6 +236,7 @@ function form() {
   if (s === 2) body = `<div class="form-grid">
     <label class="f full">${t('Nama penjaga')}<input name="guardian_name" value="${esc(v.guardian_name || '')}" maxlength="120"></label>
     <label class="f">${t('No. WhatsApp penjaga')}<input name="guardian_phone" inputmode="tel" value="${esc(v.guardian_phone || '')}" placeholder="012-3456789"></label>
+    <label class="f">${t('No. telefon pemain (pilihan — untuk akaun pemain sendiri)')}<input name="player_phone" inputmode="tel" value="${esc(v.player_phone || '')}" placeholder="01x-xxxxxxx"></label>
     <label class="f">${t('E-mel (untuk sijil digital)')}<input name="guardian_email" type="email" value="${esc(v.guardian_email || '')}"></label></div>`;
   if (s === 3) body = (T.shirt_sizes || []).length ? `<p class="muted" style="font-size:13px;margin-bottom:10px">${T.shirt_free && T.early_deadline ? t('Jersi percuma untuk pendaftaran yang lengkap dan dibayar penuh sebelum {d}.', { d: fd(T.early_deadline) }) + ' ' : ''}${t('Saiz muktamad selepas dihantar.')}${T.size_chart_path ? ` <a href="${pubUrl(T.size_chart_path)}" target="_blank" rel="noopener">${t('Lihat carta saiz')}</a>` : ''}</p>${cats.find(x => x.id === v.category_id)?.kind === 'doubles' ? `<b style="display:block;margin-bottom:6px">${t('Saiz jersi pemain')}: ${esc(v.player_name || '')}</b>` : ''}<div class="sizes">${T.shirt_sizes.map(z => `<label><input type="radio" name="shirt_size" value="${esc(z)}" ${v.shirt_size === z ? 'checked' : ''}><span>${esc(z)}</span></label>`).join('')}</div>${cats.find(x => x.id === v.category_id)?.kind === 'doubles' ? `<b style="display:block;margin:12px 0 6px">${t('Saiz jersi pasangan')}: ${esc(v.partner_name || '')}</b><div class="sizes">${T.shirt_sizes.map(z => `<label><input type="radio" name="partner_shirt_size" value="${esc(z)}" ${v.partner_shirt_size === z ? 'checked' : ''}><span>${esc(z)}</span></label>`).join('')}</div>` : ''}${sizeChart(v.shirt_size)}` : `<p class="muted">${t('Tiada jersi untuk kejohanan ini.')}</p>`;
   if (s === 4) { const c = cats.find(x => x.id === v.category_id); body = `<div class="dates">
@@ -246,7 +247,7 @@ function form() {
   return `<form id="tnf" novalidate>${bar}${body}<div style="display:flex;gap:8px;margin-top:16px">${s > 1 ? `<button type="button" class="b out" data-back>${t('Kembali')}</button>` : ''}<button type="submit" class="b dark" style="flex:1;justify-content:center">${s < 4 ? t('Teruskan') : t('Hantar pendaftaran')}</button></div></form>`;
 }
 
-const TF = ['player_name', 'ic', 'gender', 'birth_year', 'category_id', 'partner_name', 'partner_gender', 'partner_birth_year', 'state_player', 'partner_state_player', 'shirt_size', 'partner_shirt_size'];
+const TF = ['player_name', 'player_phone', 'ic', 'gender', 'birth_year', 'category_id', 'partner_name', 'partner_gender', 'partner_birth_year', 'state_player', 'partner_state_player', 'shirt_size', 'partner_shirt_size'];
 function readTeam() {
   const f = $('#tmf'); if (!f) return; const d = new FormData(f);
   ['team_name', 'rep_name', 'rep_phone', 'rep_email'].forEach(k => { TM[k] = d.get('tm_' + k) || ''; }); TM.agree = !!f.agree?.checked;
@@ -271,6 +272,7 @@ function teamForm() {
     return `<div class="trow"><div class="trh"><b>${t('Penyertaan')} ${i + 1}</b>${c ? `<span>${esc(catName(c.name))} · ${RM(c.fee)}</span>` : ''}${TM.rows.length > 2 ? `<button type="button" class="b out sm" data-rm="${i}">✕</button>` : ''}</div><div class="form-grid">
       <label class="f full">${t('Nama penuh pemain (seperti dalam MyKid / IC)')}<input name="r${i}_player_name" value="${esc(r.player_name || '')}" maxlength="120"></label>
       <label class="f">${t('No. IC / MyKid (pilihan)')}<input name="r${i}_ic" inputmode="numeric" maxlength="14" value="${esc(r.ic || '')}"></label>
+      <label class="f">${t('No. telefon pemain (pilihan — untuk akaun pemain sendiri)')}<input name="r${i}_player_phone" inputmode="tel" value="${esc(r.player_phone || '')}" placeholder="01x-xxxxxxx"></label>
       <label class="f">${t('Jantina')}<select name="r${i}_gender" data-re>${gOpt(r.gender)}</select></label>
       <label class="f">${t('Tahun lahir')}<select name="r${i}_birth_year" data-re>${yOpt(r.birth_year)}</select></label>
       <label class="f">${t('Pemain negeri?')}<select name="r${i}_state_player">${spOpt(r.state_player)}</select></label>
@@ -439,7 +441,7 @@ function render() {
       if (!F.agree) return toast(t('Sila tanda pengesahan.'), true);
       const btn = f.querySelector('[type=submit]'); btn.disabled = true;
       try {
-        const r = await rpc('public_tn_register', { p_slug: slug, p: { player_name: F.player_name, ic: F.ic, birth_year: F.birth_year, gender: F.gender, category_id: F.category_id, club: F.club, guardian_name: F.guardian_name, guardian_phone: F.guardian_phone, guardian_email: F.guardian_email, shirt_size: F.shirt_size, partner_shirt_size: F.partner_shirt_size, partner_name: F.partner_name, partner_gender: F.partner_gender, partner_birth_year: F.partner_birth_year, partner_ic: F.partner_ic, state_player: F.state_player, bam_id: F.bam_id, partner_state_player: F.partner_state_player, partner_bam_id: F.partner_bam_id, achievements: F.achievements } });
+        const r = await rpc('public_tn_register', { p_slug: slug, p: { player_name: F.player_name, ic: F.ic, birth_year: F.birth_year, gender: F.gender, category_id: F.category_id, club: F.club, guardian_name: F.guardian_name, guardian_phone: F.guardian_phone, player_phone: F.player_phone, guardian_email: F.guardian_email, shirt_size: F.shirt_size, partner_shirt_size: F.partner_shirt_size, partner_name: F.partner_name, partner_gender: F.partner_gender, partner_birth_year: F.partner_birth_year, partner_ic: F.partner_ic, state_player: F.state_player, bam_id: F.bam_id, partner_state_player: F.partner_state_player, partner_bam_id: F.partner_bam_id, achievements: F.achievements } });
         F = { step: 1, done: { ...r, phone: F.guardian_phone, name: F.guardian_name, group_link: r.group_link || INFO.t.group_link } }; LOOK = null; INFO = await rpc('public_tn_info', { p_slug: slug }); render(); $('#daftar').scrollIntoView();
       } catch (err) { toast(err.message || String(err), true); btn.disabled = false; }
     });
