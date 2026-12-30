@@ -72,6 +72,8 @@ const addDaysISO = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDat
 const refEx = () => (String(INFO?.t?.slug || 'TN').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'TN') + '-7K2Q9M';
 /* Penapis kategori: Semua / Perseorangan / Beregu / Open */
 let CF = 'all';
+let MODE = 'one', TM = { rows: [{}, {}] };
+const isGRef = r => /-G[A-Z0-9]{5}$/i.test(String(r || '').trim());
 const PREVIEW = (() => { try { return new URLSearchParams(location.search).get('preview') === '1'; } catch { return false; } })();
 const isOpenCat = c => !c.birth_from && !c.birth_to;
 const catGroup = c => isOpenCat(c) ? 'open' : c.kind === 'doubles' ? 'doubles' : 'singles';
@@ -151,7 +153,7 @@ function page() {
     <div class="cards steps3" style="margin-bottom:16px"><div class="box"><span class="step-n">1</span><div><h3>${t('Isi borang')}</h3><p>${t('Butiran pemain, No. IC / MyKid, kategori, WhatsApp & e-mel penjaga.')}</p></div></div>
       <div class="box"><span class="step-n">2</span><div><h3>${t('Sertai kumpulan')}</h3><p>${t('Kumpulan WhatsApp kejohanan untuk cabutan, jadual & pengumuman.')}</p></div></div>
       <div class="box"><span class="step-n">3</span><div><h3>${t('Bayar & sahkan')}</h3><p>${t('Tempat disahkan selepas penganjur menyemak borang dan bayaran.')}</p></div></div></div>
-    ${open || PREVIEW ? `${PREVIEW && !open ? `<div class="box" style="margin-bottom:10px;background:#fff7e0;border-color:#f5d48a">${t('Pratonton: borang ini belum menerima pendaftaran.')}</div>` : ''}<div class="regbox">${form()}</div>` : `<div class="box"><p><b>${T.status === 'draft' ? t('Pendaftaran akan dibuka tidak lama lagi.') : t('Pendaftaran ditutup.')}</b></p>${T.contact_phone && T.status === 'draft' ? `<p class="muted" style="margin-top:6px">${t('Tanya penganjur melalui WhatsApp')}: <a href="${wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: tx(T, 'name') }))}" target="_blank" rel="noopener">${esc(T.contact_phone)}</a></p>` : ''}</div>`}</section>
+    ${open || PREVIEW ? `${PREVIEW && !open ? `<div class="box" style="margin-bottom:10px;background:#fff7e0;border-color:#f5d48a">${t('Pratonton: borang ini belum menerima pendaftaran.')}</div>` : ''}<div class="mtabs"><button type="button" class="${MODE === 'one' ? 'on' : ''}" data-mode="one">${t('Individu')}</button><button type="button" class="${MODE === 'team' ? 'on' : ''}" data-mode="team">${t('Pasukan / Akademi')}</button></div><div class="regbox">${MODE === 'team' ? teamForm() : form()}</div>` : `<div class="box"><p><b>${T.status === 'draft' ? t('Pendaftaran akan dibuka tidak lama lagi.') : t('Pendaftaran ditutup.')}</b></p>${T.contact_phone && T.status === 'draft' ? `<p class="muted" style="margin-top:6px">${t('Tanya penganjur melalui WhatsApp')}: <a href="${wa(T.contact_phone, t('Hi, saya ingin bertanya tentang {n}', { n: tx(T, 'name') }))}" target="_blank" rel="noopener">${esc(T.contact_phone)}</a></p>` : ''}</div>`}</section>
 
   <section class="sec wrap" id="peserta"><h2>${t('Portal peserta')}</h2><p class="sub">${t('Log masuk dengan No. rujukan dan No. WhatsApp penjaga untuk lihat kumpulan, jadual & keputusan, dan muat turun sijil.')}</p><div class="regbox">${playerBox()}</div></section>
   <section class="sec wrap" id="semak"><h2>${t('Semak status & bayaran')}</h2><div class="regbox">${lookup()}</div></section>
@@ -225,8 +227,59 @@ function form() {
   return `<form id="tnf" novalidate>${bar}${body}<div style="display:flex;gap:8px;margin-top:16px">${s > 1 ? `<button type="button" class="b out" data-back>${t('Kembali')}</button>` : ''}<button type="submit" class="b dark" style="flex:1;justify-content:center">${s < 4 ? t('Teruskan') : t('Hantar pendaftaran')}</button></div></form>`;
 }
 
+const TF = ['player_name', 'ic', 'gender', 'birth_year', 'category_id', 'partner_name', 'partner_gender', 'partner_birth_year', 'state_player', 'partner_state_player', 'shirt_size', 'partner_shirt_size'];
+function readTeam() {
+  const f = $('#tmf'); if (!f) return; const d = new FormData(f);
+  ['team_name', 'rep_name', 'rep_phone', 'rep_email'].forEach(k => { TM[k] = d.get('tm_' + k) || ''; }); TM.agree = !!f.agree?.checked;
+  TM.rows = TM.rows.map((r, i) => { const o = { ...r }; TF.forEach(k => { const v = d.get(`r${i}_${k}`); if (v != null) o[k] = /birth_year$/.test(k) ? (v ? Number(v) : '') : v; }); return o; });
+}
+function teamForm() {
+  const T = INFO.t, cats = INFO.cats || [], sizes = T.shirt_sizes || [];
+  if (TM.done) { const d = TM.done; return `<div style="text-align:center"><div style="font-size:44px">🎉</div><h3>${t('Pendaftaran pasukan diterima!')}</h3>
+    <p>${t('No. rujukan pasukan')}: <b style="font-size:22px">${esc(d.group_ref)}</b></p><p class="muted" style="font-size:13px">${t('Satu bayaran untuk semua pemain. Guna no. rujukan pasukan sebagai rujukan bayaran.')}</p></div>
+    <div class="dates" style="margin:12px 0">${(d.entries || []).map(e => `<div><b>${esc(e.ref)}</b><span>${esc(e.player)}${e.partner ? ' / ' + esc(e.partner) : ''} · ${esc(catName(e.category))} · ${RM(e.fee)}</span></div>`).join('')}<div><b>${t('Jumlah')}</b><span><b>${RM(d.total)}</b> · ${d.count} ${t('penyertaan')}</span></div></div>
+    ${payBox(d.group_ref, d.total)}
+    <div class="btns" style="justify-content:center;margin-top:14px">${d.group_link || T.group_link ? `<a class="b lime" href="${esc(d.group_link || T.group_link)}" target="_blank" rel="noopener">${t('Sertai kumpulan WhatsApp')}</a>` : ''}<a class="b dark" href="#semak" data-goref="${esc(d.group_ref)}">${t('Muat naik bukti bayaran')}</a><button class="b out" data-tnew>${t('Daftar pasukan lain')}</button></div>`; }
+  const years = []; for (let y = new Date().getFullYear(); y >= 1950; y--) years.push(y);
+  const yOpt = v => `<option value="">—</option>${years.map(y => `<option ${Number(v) === y ? 'selected' : ''}>${y}</option>`).join('')}`;
+  const gOpt = v => `<option value="">—</option><option value="boy" ${v === 'boy' ? 'selected' : ''}>${t('Lelaki')}</option><option value="girl" ${v === 'girl' ? 'selected' : ''}>${t('Perempuan')}</option>`;
+  const spOpt = v => `<option value="">—</option><option value="yes" ${v === 'yes' ? 'selected' : ''}>${t('Ya (semasa / bekas)')}</option><option value="no" ${v === 'no' ? 'selected' : ''}>${t('Tidak')}</option>`;
+  const szOpt = v => `<option value="">—</option>${sizes.map(z => `<option ${v === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}`;
+  let total = 0;
+  const rows = TM.rows.map((r, i) => {
+    const elig = cats.filter(c => eligible(c, Number(r.birth_year) || 0, r.gender) && (!c.max || c.taken < c.max));
+    const c = cats.find(x => x.id === r.category_id), dbl = c?.kind === 'doubles'; if (c) total += Number(c.fee) || 0;
+    return `<div class="trow"><div class="trh"><b>${t('Penyertaan')} ${i + 1}</b>${c ? `<span>${esc(catName(c.name))} · ${RM(c.fee)}</span>` : ''}${TM.rows.length > 2 ? `<button type="button" class="b out sm" data-rm="${i}">✕</button>` : ''}</div><div class="form-grid">
+      <label class="f full">${t('Nama penuh pemain (seperti dalam MyKid / IC)')}<input name="r${i}_player_name" value="${esc(r.player_name || '')}" maxlength="120"></label>
+      <label class="f">${t('No. IC / MyKid (pilihan)')}<input name="r${i}_ic" inputmode="numeric" maxlength="14" value="${esc(r.ic || '')}"></label>
+      <label class="f">${t('Jantina')}<select name="r${i}_gender" data-re>${gOpt(r.gender)}</select></label>
+      <label class="f">${t('Tahun lahir')}<select name="r${i}_birth_year" data-re>${yOpt(r.birth_year)}</select></label>
+      <label class="f">${t('Pemain negeri?')}<select name="r${i}_state_player">${spOpt(r.state_player)}</select></label>
+      <label class="f full">${t('Kategori')}<select name="r${i}_category_id" data-re><option value="">${r.birth_year && r.gender ? (elig.length ? t('Pilih kategori yang layak') : t('Tiada kategori yang layak / kosong')) : t('Pilih tahun lahir & jantina dahulu')}</option>${elig.map(x => `<option value="${x.id}" ${r.category_id === x.id ? 'selected' : ''}>${esc(catName(x.name))} · ${RM(x.fee)}</option>`).join('')}</select></label>
+      ${dbl ? `<label class="f full">${t('Nama penuh pasangan')}<input name="r${i}_partner_name" value="${esc(r.partner_name || '')}" maxlength="120"></label>
+      <label class="f">${t('Jantina pasangan')}<select name="r${i}_partner_gender">${gOpt(r.partner_gender)}</select></label>
+      <label class="f">${t('Tahun lahir pasangan')}<select name="r${i}_partner_birth_year">${yOpt(r.partner_birth_year)}</select></label>
+      <label class="f">${t('Pasangan pemain negeri?')}<select name="r${i}_partner_state_player">${spOpt(r.partner_state_player)}</select></label>` : ''}
+      ${sizes.length ? `<label class="f">${t('Saiz jersi pemain')}<select name="r${i}_shirt_size">${szOpt(r.shirt_size)}</select></label>${dbl ? `<label class="f">${t('Saiz jersi pasangan')}<select name="r${i}_partner_shirt_size">${szOpt(r.partner_shirt_size)}</select></label>` : ''}` : ''}</div></div>`;
+  }).join('');
+  return `<form id="tmf" novalidate><p class="muted" style="font-size:13px;margin-bottom:12px">${t('Untuk akademi, kelab atau sekolah: daftar ramai pemain dalam satu borang dan buat satu bayaran sahaja. Pemain beregu dikira satu penyertaan bagi setiap pasangan.')}</p>
+    <div class="form-grid"><label class="f full">${t('Nama pasukan / akademi / kelab')}<input name="tm_team_name" value="${esc(TM.team_name || '')}" maxlength="120"></label>
+    <label class="f full">${t('Nama wakil / jurulatih')}<input name="tm_rep_name" value="${esc(TM.rep_name || '')}" maxlength="120"></label>
+    <label class="f">${t('No. WhatsApp wakil')}<input name="tm_rep_phone" inputmode="tel" value="${esc(TM.rep_phone || '')}" placeholder="012-3456789"></label>
+    <label class="f">${t('E-mel wakil')}<input name="tm_rep_email" type="email" value="${esc(TM.rep_email || '')}"></label></div>
+    <div style="margin-top:14px">${rows}</div>
+    <button type="button" class="b out" data-add style="margin-top:4px">+ ${t('Tambah pemain')}</button>
+    <div class="ttot"><span>${TM.rows.length} ${t('penyertaan')}</span><b>${RM(total)}</b></div>
+    ${T.shirt_free && T.early_deadline ? `<p class="muted" style="font-size:12.5px">${t('Jersi percuma untuk pendaftaran yang lengkap dan dibayar penuh sebelum {d}.', { d: fd(T.early_deadline) })}</p>` : ''}
+    <label class="consent" style="display:flex;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${TM.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label>
+    <button type="submit" class="b dark" style="width:100%;justify-content:center;margin-top:14px">${t('Hantar pendaftaran pasukan')}</button></form>`;
+}
+
 function lookup() {
   const r = LOOK;
+  if (r?.group) return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}" style="flex:1;text-transform:uppercase" value="${esc(r.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
+    ${r.ok ? `<div class="dates" style="margin-top:12px"><div><b>${t('Pasukan')}</b><span>${esc(r.team || '')}</span></div>${(r.entries || []).map(e => `<div><b>${esc(e.ref)}</b><span>${esc(e.player)} · ${esc(catName(e.category))} · ${RM(e.amount)} · ${{ unpaid: t('Belum bayar'), pending: t('Menunggu pengesahan'), paid: t('Dibayar ✓'), waived: t('Percuma'), refunded: t('Dipulangkan') }[e.pay_status] || ''}</span></div>`).join('')}<div><b>${t('Jumlah')}</b><span><b>${RM(r.total)}</b></span></div></div>
+    ${Number(r.due) > 0 ? `<div style="margin-top:12px">${payBox(r.ref, r.due)}<label class="f" style="margin-top:10px">${t('Muat naik bukti bayaran (gambar / PDF)')}<input type="file" id="proof" accept="image/*,application/pdf"></label><button type="button" class="b dark" style="margin-top:8px" data-proof>${t('Hantar bukti')}</button></div>` : ''}` : `<p class="muted" style="margin-top:10px">${t('No. rujukan tidak dijumpai.')}</p>`}</form>`;
   return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}, ${t('cth.')} ${refEx()}" style="flex:1;text-transform:uppercase" value="${esc(r?.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
   ${r ? r.ok ? `<div class="dates" style="margin-top:12px"><div><b>${t('Pemain')}</b><span>${esc(r.player)}</span></div><div><b>${t('Kategori')}</b><span>${esc(r.category)}</span></div>
     <div><b>${t('Bayaran')}</b><span>${{ unpaid: t('Belum bayar'), pending: t('Bukti diterima — menunggu pengesahan'), paid: t('Dibayar ✓'), waived: t('Percuma'), refunded: t('Dipulangkan') }[r.pay_status]} · ${RM(r.amount)}</span></div>
@@ -306,6 +359,7 @@ async function plLogin(ref, phone, silent) {
   catch (err) { if (!silent) toast(err.message || String(err), true); }
 }
 
+const getStatus = async ref => { if (isGRef(ref)) { const g = await rpc('public_tn_group', { p_ref: ref }); return { ...(g || {}), group: true, ref: String(ref).trim().toUpperCase() }; } return rpc('public_tn_status', { p_ref: ref }); };
 function readForm() { const f = $('#tnf'); if (!f) return; const d = new FormData(f); for (const [k, v] of d.entries()) F[k] = k === 'birth_year' || k === 'partner_birth_year' ? (v ? Number(v) : '') : v; if (f.agree) F.agree = f.agree.checked; }
 function render() {
   $('#reg').innerHTML = page();
@@ -314,6 +368,33 @@ function render() {
   document.querySelectorAll('[data-cf]').forEach(b => b.addEventListener('click', () => { CF = b.dataset.cf; readForm(); render(); $('#kategori').scrollIntoView(); }));
   document.querySelectorAll('[data-reg]').forEach(b => b.addEventListener('click', () => track('register_click')));
   document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { F.category_id = b.dataset.pick; const c = INFO.cats.find(x => x.id === b.dataset.pick); if (c?.gender === 'boys') F.gender = 'boy'; if (c?.gender === 'girls') F.gender = 'girl'; F.step = 1; F.done = null; track('register_click'); render(); $('#daftar').scrollIntoView({ behavior: 'smooth' }); }));
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { readForm(); readTeam(); MODE = b.dataset.mode; render(); $('#daftar').scrollIntoView(); }));
+  const tf = $('#tmf');
+  if (tf) {
+    tf.querySelectorAll('[data-re]').forEach(x => x.addEventListener('change', () => { readTeam(); const y = window.scrollY; render(); window.scrollTo(0, y); }));
+    tf.querySelector('[data-add]')?.addEventListener('click', () => { readTeam(); const last = TM.rows[TM.rows.length - 1] || {}; TM.rows.push({ state_player: last.state_player || '' }); const y = window.scrollY; render(); window.scrollTo(0, y); });
+    tf.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { readTeam(); TM.rows.splice(Number(b.dataset.rm), 1); const y = window.scrollY; render(); window.scrollTo(0, y); }));
+    tf.addEventListener('submit', async e => {
+      e.preventDefault(); readTeam();
+      if (!String(TM.team_name || '').trim() || !String(TM.rep_name || '').trim() || String(TM.rep_phone || '').replace(/\D/g, '').length < 9) return toast(t('Lengkapkan nama pasukan, nama wakil dan no. WhatsApp wakil.'), true);
+      const sizes = (INFO.t.shirt_sizes || []).length;
+      for (let i = 0; i < TM.rows.length; i++) {
+        const r = TM.rows[i], c = INFO.cats.find(x => x.id === r.category_id), n = t('Penyertaan') + ' ' + (i + 1) + ': ';
+        if (!String(r.player_name || '').trim() || !r.birth_year || !r.gender || !c) return toast(n + t('Lengkapkan nama, tahun lahir, jantina dan kategori.'), true);
+        if (!r.state_player) return toast(n + t('Nyatakan sama ada pemain negeri atau tidak.'), true);
+        if (r.ic) { const d = String(r.ic).replace(/\D/g, ''); if (d.length !== 12 || Number(d.slice(0, 2)) !== Number(r.birth_year) % 100) return toast(n + t('Tahun lahir tidak sepadan dengan No. IC / MyKid.'), true); }
+        if (c.kind === 'doubles' && (!String(r.partner_name || '').trim() || !r.partner_birth_year || !r.partner_gender || !r.partner_state_player)) return toast(n + t('Lengkapkan nama, jantina dan tahun lahir pasangan.'), true);
+        if (sizes && (!r.shirt_size || (c.kind === 'doubles' && !r.partner_shirt_size))) return toast(n + t('Pilih saiz jersi.'), true);
+      }
+      if (!TM.agree) return toast(t('Sila tanda pengesahan.'), true);
+      const btn = tf.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        const r = await rpc('public_tn_register_group', { p_slug: slug, p: { team_name: TM.team_name, rep_name: TM.rep_name, rep_phone: TM.rep_phone, rep_email: TM.rep_email, entries: TM.rows.map(x => { const c = INFO.cats.find(y => y.id === x.category_id); const o = { ...x }; if (c?.kind !== 'doubles') TF.filter(k => k.startsWith('partner_')).forEach(k => delete o[k]); return o; }) } });
+        TM = { rows: [{}, {}], done: r }; LOOK = null; INFO = await rpc('public_tn_info', { p_slug: slug }); render(); $('#daftar').scrollIntoView();
+      } catch (err) { toast(err.message || String(err), true); btn.disabled = false; }
+    });
+  }
+  document.querySelector('[data-tnew]')?.addEventListener('click', () => { TM = { rows: [{}, {}] }; render(); $('#daftar').scrollIntoView(); });
   const f = $('#tnf');
   if (f) {
     f.querySelectorAll('input[name=shirt_size]').forEach(x => x.addEventListener('change', () => { readForm(); const c = f.querySelector('.szc'); if (c) c.outerHTML = sizeChart(F.shirt_size); }));
@@ -339,13 +420,13 @@ function render() {
     f.closest('section')?.querySelector('[data-new]');
   }
   document.querySelector('[data-new]')?.addEventListener('click', () => { F = { step: 1 }; render(); $('#daftar').scrollIntoView(); });
-  document.querySelector('[data-goref]')?.addEventListener('click', async e => { e.preventDefault(); try { LOOK = await rpc('public_tn_status', { p_ref: e.target.dataset.goref }); render(); $('#semak').scrollIntoView(); } catch (err) { toast(err.message, true); } });
+  document.querySelector('[data-goref]')?.addEventListener('click', async e => { e.preventDefault(); try { LOOK = await getStatus(e.target.dataset.goref); render(); $('#semak').scrollIntoView(); } catch (err) { toast(err.message, true); } });
   const pl = $('#pl');
   pl?.addEventListener('submit', async e => { e.preventDefault(); const d = new FormData(pl); await plLogin(String(d.get('ref')).trim(), String(d.get('phone')).trim()); render(); $('#peserta').scrollIntoView(); });
   document.querySelector('[data-plout]')?.addEventListener('click', () => { ME = null; try { sessionStorage.removeItem('tn_pl'); } catch { /* abaikan */ } render(); $('#peserta').scrollIntoView(); });
   document.querySelector('[data-cert]')?.addEventListener('click', () => openCert(ME));
   const lk = $('#lk');
-  lk?.addEventListener('submit', async e => { e.preventDefault(); const ref = new FormData(lk).get('ref'); if (!ref) return; try { LOOK = await rpc('public_tn_status', { p_ref: ref }); if (LOOK) LOOK.ref ||= String(ref).toUpperCase(); track('status_check'); render(); $('#semak').scrollIntoView(); } catch (err) { toast(err.message, true); } });
+  lk?.addEventListener('submit', async e => { e.preventDefault(); const ref = new FormData(lk).get('ref'); if (!ref) return; try { LOOK = await getStatus(ref); if (LOOK) LOOK.ref ||= String(ref).toUpperCase(); track('status_check'); render(); $('#semak').scrollIntoView(); } catch (err) { toast(err.message, true); } });
   lk?.querySelector('[data-proof]')?.addEventListener('click', async ev => {
     const file = $('#proof')?.files?.[0]; if (!file) return toast(t('Pilih fail bukti dahulu.'), true);
     if (file.size > 5 * 1024 * 1024) return toast(t('Fail terlalu besar (maksimum 5MB).'), true);
@@ -353,8 +434,8 @@ function render() {
     try {
       const path = `tournament/${LOOK.ref}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
       if (!demo) { const { error } = await client.storage.from('payment-proofs').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; }
-      await rpc('public_tn_proof', { p_ref: LOOK.ref, p_path: path });
-      LOOK = await rpc('public_tn_status', { p_ref: LOOK.ref }); toast(t('Bukti dihantar. Penganjur akan sahkan.')); render(); $('#semak').scrollIntoView();
+      await rpc(LOOK.group ? 'public_tn_group_proof' : 'public_tn_proof', { p_ref: LOOK.ref, p_path: path });
+      LOOK = await getStatus(LOOK.ref); toast(t('Bukti dihantar. Penganjur akan sahkan.')); render(); $('#semak').scrollIntoView();
     } catch (err) { toast(err.message || String(err), true); ev.target.disabled = false; }
   });
 }
