@@ -9,6 +9,7 @@ import { uploadMedia, publicUrl } from '../media.js';
 import { rpc } from '../data.js';
 import { tabFlow, tabDocs, tabFinance, feeFor, feeSummary, seedProgram } from './tn-program.js';
 import { tabDesk } from './tn-desk.js';
+import { tabResults, proofBadge } from './tn-extra.js';
 
 const STATUS_ORDER = ['draft', 'open', 'closed', 'ongoing', 'completed'];
 const catsOf = tid => T('tournament_categories').filter(c => c.tournament_id === tid);
@@ -140,7 +141,7 @@ function detail(id) {
   const cats = catsOf(id), tab = UI.tnTab || 'ringkasan';
   if (!cats.find(c => c.id === UI.tnCat)) UI.tnCat = cats[0]?.id;
   const cat = byId('tournament_categories', UI.tnCat);
-  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan'], ...(t.format !== 'rr_groups' ? [['kawalan', '🔴 Hari Kejohanan']] : [])];
+  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan'], ...(t.format !== 'rr_groups' ? [['kawalan', '🔴 Hari Kejohanan'], ['keputusan', '🏆 Keputusan & Hadiah']] : [])];
   const catPicker = cats.length ? `<label class="field" style="max-width:340px">${ic('list', 'sm') || ''}<select data-on-change="tn-cat">${cats.map(c => `<option value="${c.id}" ${c.id === UI.tnCat ? 'selected' : ''}>${esc(c.name)} (${entriesOf(c.id).filter(e => e.status !== 'withdrawn').length})</option>`).join('')}</select></label>` : '';
 
   return `
@@ -158,11 +159,11 @@ function detail(id) {
     </div>
   </div>
   <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="tn-tab" data-id="${k}">${l}</button>`).join('')}</div>
-  ${tab === 'kawalan' ? tabDesk(t, cats) : tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
+  ${tab === 'kawalan' ? tabDesk(t, cats) : tab === 'keputusan' ? tabResults(t) : tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
 }
 
 function tabCategories(t, cats) {
-  return `<div class="card"><div class="card-head"><h3>Kategori Pertandingan</h3><button class="btn sm primary" data-action="cat-add" data-id="${t.id}">${ic('plus', 'sm')} Tambah Kategori</button></div>
+  return `<div class="card"><div class="card-head"><h3>Kategori Pertandingan</h3><div class="actions"><button class="btn sm" data-action="tx-merge" data-id="${t.id}">Gabung kategori kecil</button><button class="btn sm primary" data-action="cat-add" data-id="${t.id}">${ic('plus', 'sm')} Tambah Kategori</button></div></div>
   <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Jenis</th><th>Jantina</th><th>Umur</th><th>Peserta</th>${t.prize_rules ? '<th>Status hadiah</th>' : ''}<th></th></tr></thead>
   <tbody>${cats.map(c => { const n = entriesOf(c.id).filter(e => e.status !== 'withdrawn').length; return `<tr><td><b>${esc(c.name)}</b></td><td>${LABEL[c.kind]}</td><td>${LABEL[c.gender]}</td><td>${esc(c.age_group || '—')}${c.birth_from || c.birth_to ? `<br><span class="muted" style="font-size:11.5px">lahir ${c.birth_from || '…'}–${c.birth_to || '…'}</span>` : ''}</td><td class="num">${n}${c.max_entries ? ' / ' + c.max_entries : ''}</td>${t.prize_rules ? `<td>${prizeBadge(t, c)}</td>` : ''}<td style="white-space:nowrap"><button class="btn sm" data-action="cat-edit" data-id="${c.id}">${ic('edit', 'sm')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">Belum ada kategori. Contoh: <i>Perseorangan Lelaki B12</i>, <i>Beregu Perempuan B14</i>.</td></tr>`}</tbody></table></div></div>`;
 }
@@ -180,7 +181,7 @@ function tabEntries(t, cat) {
     .sort((a, b) => (a.seed ?? 999) - (b.seed ?? 999) || entryLabel(a).localeCompare(entryLabel(b)));
   const locked = matchesOf(cat.id).length > 0, live = entriesOf(cat.id).filter(e => e.status !== 'withdrawn').length;
   return `<div class="card"><div class="card-head" style="flex-wrap:wrap;gap:8px"><div><h3>Peserta — ${esc(cat.name)} <span class="muted">(${live}${cat.max_entries ? '/' + cat.max_entries : ''})</span></h3><div class="sub">${locked ? 'Kumpulan/cabutan sudah dijana. Reset untuk menukar peserta.' : 'Sahkan bayaran — peserta disahkan automatik bila dibayar.'}</div></div>
-    <div class="actions"><button class="btn sm" data-action="tn-export" data-id="${t.id}">${ic('file', 'sm')} Eksport CSV (semua)</button><button class="btn sm" data-action="tn-cert" data-id="${cat.id}">${ic('award', 'sm')} Sijil kategori ini</button><button class="btn sm primary" data-action="ent-add" data-id="${cat.id}">${ic('plus', 'sm')} Tambah pelajar akademi</button></div></div>
+    <div class="actions"><button class="btn sm" data-action="tn-export" data-id="${t.id}">${ic('file', 'sm')} Eksport CSV (semua)</button><button class="btn sm" data-action="tn-cert" data-id="${cat.id}">${ic('award', 'sm')} Sijil kategori ini</button><button class="btn sm" data-action="tx-seed" data-id="${cat.id}">⭐ Cadang seed</button><button class="btn sm primary" data-action="ent-add" data-id="${cat.id}">${ic('plus', 'sm')} Tambah pelajar akademi</button></div></div>
   <div class="filters" style="padding:0 16px 10px"><label class="field grow">${ic('search', 'sm')}<input placeholder="Cari nama / no. rujukan / kelab / telefon" value="${esc(UI.tnQ || '')}" data-on-change="tn-q"></label>
     <label class="field"><select data-on-change="tn-pay"><option value="">Semua bayaran</option>${Object.entries(PAY).map(([k, [l]]) => `<option value="${k}" ${pf === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
   <div class="table-wrap"><table><thead><tr><th>Pemain</th><th>Penjaga</th><th>Seed</th><th>Status</th><th>Bayaran</th><th></th></tr></thead>
@@ -190,7 +191,7 @@ function tabEntries(t, cat) {
     <td><input class="seed-in" type="number" min="1" value="${e.seed ?? ''}" placeholder="—" data-on-change="ent-seed" data-key="${e.id}" ${locked ? 'disabled' : ''}></td>
     <td><select class="att-select" data-on-change="ent-status" data-key="${e.id}">${['registered', 'confirmed', 'withdrawn'].map(x => `<option value="${x}" ${e.status === x ? 'selected' : ''}>${LABEL[x]}</option>`).join('')}</select></td>
     <td>${e.student_id && inv ? badge(invStatus(inv)) : `<span class="badge ${pt}">${pl}</span>${e.amount ? ' <span class="muted" style="font-size:12px">' + RM(e.amount) + (e.fee_tier && e.fee_tier !== 'normal' ? ' · ' + (e.fee_tier === 'early' ? 'early bird' : 'lewat') : '') + '</span>' : ''}`}
-      ${e.proof_path ? `<br><button class="btn sm" data-action="ent-proof" data-id="${e.id}">Bukti</button>` : ''}${!e.student_id && !['paid', 'waived'].includes(e.pay_status) ? ` <button class="btn sm primary" data-action="ent-paid" data-id="${e.id}">Sahkan bayaran</button>` : ''}
+      ${e.proof_path ? `<br><button class="btn sm" data-action="ent-proof" data-id="${e.id}">Bukti</button> <button class="btn sm" data-action="tx-scan" data-id="${e.id}">🔍 Imbas resit</button>${e.proof_check ? '<br>' + proofBadge(e) : ''}` : ''}${!e.student_id && !['paid', 'waived'].includes(e.pay_status) ? ` <button class="btn sm primary" data-action="ent-paid" data-id="${e.id}">Sahkan bayaran</button>` : ''}
       ${e.status === 'withdrawn' && (e.refund_amount || e.withdraw_reason) ? `<div style="font-size:11.5px;color:var(--muted);margin-top:3px">${e.refund_amount ? `↩ ${RM(e.refund_amount)}${e.refund_method ? ' · ' + esc(e.refund_method) : ''}${e.refunded_at ? ' · ' + fmtShort(e.refunded_at) : ''}` : 'Tiada pulangan'}${e.withdraw_reason ? '<br>' + esc(e.withdraw_reason) : ''}</div>` : ''}
       ${e.student_id && !inv && (cat.fee ?? t.entry_fee) > 0 ? `<button class="btn sm" data-action="ent-invoice" data-id="${e.id}">Keluarkan invois</button>` : ''}</td>
     <td style="white-space:nowrap"><button class="btn sm" data-action="ent-refund" data-id="${e.id}" title="Tarik diri / pulangan bayaran">${e.status === 'withdrawn' ? 'Edit refund' : 'Tarik diri / refund'}</button> <button class="btn sm" data-action="ent-del" data-id="${e.id}" ${locked ? 'disabled' : ''} title="Buang">${ic('trash', 'sm')}</button></td></tr>`; }).join('') || `<tr><td colspan="6" class="empty">Tiada peserta.</td></tr>`}</tbody></table></div></div>`;

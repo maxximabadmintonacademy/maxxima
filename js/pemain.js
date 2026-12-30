@@ -64,7 +64,10 @@ function entryCard(e, i) {
       ${e.t.cert_ready && !wd ? `<button class="b sm" data-cert="${i}">🎖️ ${t('Sijil digital')}</button>` : ''}
       ${live || e.t.status === 'open' ? `<a class="b sm out" href="live.html?t=${encodeURIComponent(e.t.slug)}#saya">${live ? '🔴 ' + t('Perlawanan saya') : t('Jadual & panggilan')}</a>` : ''}
       ${e.t.group_link && !wd ? `<a class="b sm out" href="${esc(e.t.group_link)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-      <a class="b sm out" href="tournament.html?t=${encodeURIComponent(e.t.slug)}">${t('Halaman kejohanan')}</a></div></div></div>`;
+      <a class="b sm out" href="tournament.html?t=${encodeURIComponent(e.t.slug)}">${t('Halaman kejohanan')}</a>${['open', 'closed', 'ongoing'].includes(e.t.status) && !wd ? `<button class="b sm out" data-prot="${i}">⚖️ ${t('Bantahan')}</button>` : ''}</div>
+    <form class="pf" data-pform="${i}" hidden style="margin-top:12px;border-top:1px solid #e3e8f3;padding-top:12px"><label class="f">${t('Bantahan terhadap (pemain / perlawanan / keputusan)')}<input name="against" maxlength="200" required></label>
+      <label class="f">${t('Sebab & bukti (cth. tahun lahir, BAM ID, skor)')}<textarea name="reason" rows="4" maxlength="1500" required style="border:1px solid #cbd5e1;border-radius:12px;padding:10px;font:inherit"></textarea></label>
+      <p class="muted" style="font-size:12px;margin:0 0 8px">${t('Bantahan diputuskan oleh Pengarah Kejohanan. Keputusan adalah muktamad.')}</p><button class="b w">${t('Hantar bantahan')}</button></form></div></div>`;
 }
 function homeView() {
   const es = ME.entries || [], up = (ME.upcoming || []).filter(u => !es.some(e => e.t.slug === u.slug));
@@ -107,6 +110,9 @@ function render() {
     const r = await rpc('public_pl_signup', { p_ref: d.ref, p_phone: d.phone, p_pass: d.p1, p_name: null, p_optin: !!d.optin, p_lang: getLang() }); setTok(r.token); toast(t('Akaun dicipta ✓')); await load(); });
   sub('#fr', async d => { if (d.p1 !== d.p2) throw new Error(t('Kata laluan tidak sama.'));
     const r = await rpc('public_pl_reset', { p_ref: d.ref, p_phone: d.phone, p_pass: d.p1 }); setTok(r.token); toast(t('Kata laluan baharu disimpan ✓')); await load(); });
+  document.querySelectorAll('[data-prot]').forEach(b => b.addEventListener('click', () => { const f = document.querySelector(`[data-pform="${b.dataset.prot}"]`); f.hidden = !f.hidden; }));
+  document.querySelectorAll('[data-pform]').forEach(f => f.addEventListener('submit', async ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(f)), e = ME.entries[+f.dataset.pform], btn = f.querySelector('button'); btn.disabled = true;
+    try { await rpc('public_tn_protest', { p_ref: e.ref, p_phone: ME.player.phone, p_against: d.against, p_reason: d.reason }); toast(t('Bantahan dihantar ✓ — urus setia akan menghubungi anda.')); f.hidden = true; f.reset(); } catch (err) { toast(t(err.message || String(err)), true); } btn.disabled = false; }));
   document.querySelectorAll('[data-rcpt]').forEach(b => b.addEventListener('click', () => receipt(ME.entries[+b.dataset.rcpt])));
   document.querySelectorAll('[data-cert]').forEach(b => b.addEventListener('click', () => cert(ME.entries[+b.dataset.cert])));
   $('[data-optin]')?.addEventListener('change', async e => { try { await rpc('public_pl_pref', { p_token: tok(), p_optin: e.target.checked, p_lang: null }); ME.player.marketing_ok = e.target.checked; toast(t('Tetapan disimpan')); } catch (err) { toast(err.message, true); } });
