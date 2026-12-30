@@ -171,6 +171,14 @@ function payLines() {
   return String(T.pay_note || '').split('\n').map(x => x.trim()).filter(Boolean).map(l => { const n = (l.match(/\d[\d\s-]{6,}\d/) || [])[0];
     return `<div class="pl${n && n.replace(/\D/g, '').length >= 8 ? ' acc' : ''}"><span>${esc(l)}</span>${n && n.replace(/\D/g, '').length >= 8 ? copyBtn(n.replace(/\D/g, '')) : ''}</div>`; }).join('');
 }
+const nextSteps = (ref) => { const T = INFO.t, dd = T.start_date ? fd(addDaysISO(T.start_date, -1)) : '';
+  return `<div class="box" style="margin-top:14px;text-align:left"><b>📋 ${t('Apa seterusnya?')}</b><ol style="margin:8px 0 0 18px;padding:0;font-size:13.5px;line-height:1.55">
+    <li>${t('Simpan no. rujukan {r} — tangkap layar halaman ini.', { r: ref })}</li>
+    <li>${t('Bayar dan muat naik resit. Rujukan bayaran = no. rujukan.')}${T.shirt_free && T.early_deadline ? ' ' + t('Bayar penuh sebelum {d} untuk jersi percuma.', { d: fd(T.early_deadline) }) : ''}</li>
+    <li>${t('Sertai grup WhatsApp kejohanan untuk pengumuman.')}</li>
+    ${dd ? `<li>${t('Draw & jadual keluar {d}. Semak di halaman Skor Langsung.', { d: dd })}</li>` : ''}
+    <li>${t('Hidupkan notifikasi supaya telefon berbunyi bila anda dipanggil ke court.')} <a href="live.html?t=${encodeURIComponent(slug)}#saya">${t('Buka "Perlawanan Saya"')} →</a></li>
+    <li>${t('Hari kejohanan: tiba 45 minit lebih awal. 1st → 2nd → Last Call; tidak hadir 10 minit selepas 1st Call = walkover.')}</li></ol></div>`; };
 function payBox(ref, fee) {
   const T = INFO.t, pay = T.pay || {}, qr = T.pay_qr_path ? pubUrl(T.pay_qr_path) : pay.qr_url || '';
   return `<div class="paybox">${T.pay_note ? `<div class="pls">${payLines()}</div>` : ''}${qr ? `<img class="payqr" src="${esc(qr)}" alt="QR DuitNow">` : ''}
@@ -193,7 +201,7 @@ function form() {
   const bar = `<div class="steps">${[1, 2, 3, 4].map(i => `<span class="${i <= s ? 'on' : ''}"></span>`).join('')}</div><div class="stepl">${STEPS().map((x, i) => i + 1 === s ? `<b>${x}</b>` : `<span>${x}</span>`).join('')}</div>`;
   if (F.done) return `<div style="text-align:center"><div style="font-size:44px">🎉</div><h3>${t('Pendaftaran diterima!')}</h3><p>${t('No. rujukan anda')}: <b style="font-size:22px">${esc(F.done.ref)}</b></p>
     <p class="muted" style="font-size:13px">${t('Simpan nombor ini untuk semak status dan muat naik bukti bayaran.')}</p>
-    ${payBox(F.done.ref, F.done.fee)}
+    ${payBox(F.done.ref, F.done.fee)}${nextSteps(F.done.ref)}
     <div class="btns" style="justify-content:center;margin-top:14px">${F.done.group_link || T.group_link ? `<a class="b lime" href="${esc(F.done.group_link || T.group_link)}" target="_blank" rel="noopener">${t('Sertai kumpulan WhatsApp')}</a>` : ''}<a class="b dark" href="#semak" data-goref="${esc(F.done.ref)}">${t('Muat naik bukti bayaran')}</a><button class="b out" data-new>${t('Daftar pemain lain')}</button></div></div>`;
   const years = []; for (let y = new Date().getFullYear(); y >= 1950; y--) years.push(y);
   let body = '';
@@ -239,7 +247,7 @@ function teamForm() {
   if (TM.done) { const d = TM.done; return `<div style="text-align:center"><div style="font-size:44px">🎉</div><h3>${t('Pendaftaran pasukan diterima!')}</h3>
     <p>${t('No. rujukan pasukan')}: <b style="font-size:22px">${esc(d.group_ref)}</b></p><p class="muted" style="font-size:13px">${t('Satu bayaran untuk semua pemain. Guna no. rujukan pasukan sebagai rujukan bayaran.')}</p></div>
     <div class="dates" style="margin:12px 0">${(d.entries || []).map(e => `<div><b>${esc(e.ref)}</b><span>${esc(e.player)}${e.partner ? ' / ' + esc(e.partner) : ''} · ${esc(catName(e.category))} · ${RM(e.fee)}</span></div>`).join('')}<div><b>${t('Jumlah')}</b><span><b>${RM(d.total)}</b> · ${d.count} ${t('penyertaan')}</span></div></div>
-    ${payBox(d.group_ref, d.total)}
+    ${payBox(d.group_ref, d.total)}${nextSteps(d.group_ref)}
     <div class="btns" style="justify-content:center;margin-top:14px">${d.group_link || T.group_link ? `<a class="b lime" href="${esc(d.group_link || T.group_link)}" target="_blank" rel="noopener">${t('Sertai kumpulan WhatsApp')}</a>` : ''}<a class="b dark" href="#semak" data-goref="${esc(d.group_ref)}">${t('Muat naik bukti bayaran')}</a><button class="b out" data-tnew>${t('Daftar pasukan lain')}</button></div>`; }
   const years = []; for (let y = new Date().getFullYear(); y >= 1950; y--) years.push(y);
   const yOpt = v => `<option value="">—</option>${years.map(y => `<option ${Number(v) === y ? 'selected' : ''}>${y}</option>`).join('')}`;
