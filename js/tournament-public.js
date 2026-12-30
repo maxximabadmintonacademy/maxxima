@@ -277,7 +277,7 @@ function teamForm() {
 
 function lookup() {
   const r = LOOK;
-  if (r?.group) return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}" style="flex:1;text-transform:uppercase" value="${esc(r.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
+  if (r?.isTeam) return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}" style="flex:1;text-transform:uppercase" value="${esc(r.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
     ${r.ok ? `<div class="dates" style="margin-top:12px"><div><b>${t('Pasukan')}</b><span>${esc(r.team || '')}</span></div>${(r.entries || []).map(e => `<div><b>${esc(e.ref)}</b><span>${esc(e.player)} · ${esc(catName(e.category))} · ${RM(e.amount)} · ${{ unpaid: t('Belum bayar'), pending: t('Menunggu pengesahan'), paid: t('Dibayar ✓'), waived: t('Percuma'), refunded: t('Dipulangkan') }[e.pay_status] || ''}</span></div>`).join('')}<div><b>${t('Jumlah')}</b><span><b>${RM(r.total)}</b></span></div></div>
     ${Number(r.due) > 0 ? `<div style="margin-top:12px">${payBox(r.ref, r.due)}<label class="f" style="margin-top:10px">${t('Muat naik bukti bayaran (gambar / PDF)')}<input type="file" id="proof" accept="image/*,application/pdf"></label><button type="button" class="b dark" style="margin-top:8px" data-proof>${t('Hantar bukti')}</button></div>` : ''}` : `<p class="muted" style="margin-top:10px">${t('No. rujukan tidak dijumpai.')}</p>`}</form>`;
   return `<form id="lk"><div style="display:flex;gap:8px"><input name="ref" placeholder="${t('No. rujukan')}, ${t('cth.')} ${refEx()}" style="flex:1;text-transform:uppercase" value="${esc(r?.ref || '')}"><button class="b dark">${t('Semak')}</button></div>
@@ -359,7 +359,7 @@ async function plLogin(ref, phone, silent) {
   catch (err) { if (!silent) toast(err.message || String(err), true); }
 }
 
-const getStatus = async ref => { if (isGRef(ref)) { const g = await rpc('public_tn_group', { p_ref: ref }); return { ...(g || {}), group: true, ref: String(ref).trim().toUpperCase() }; } return rpc('public_tn_status', { p_ref: ref }); };
+const getStatus = async ref => { if (isGRef(ref)) { const g = await rpc('public_tn_group', { p_ref: ref }); return { ...(g || {}), isTeam: true, ref: String(ref).trim().toUpperCase() }; } return rpc('public_tn_status', { p_ref: ref }); };
 function readForm() { const f = $('#tnf'); if (!f) return; const d = new FormData(f); for (const [k, v] of d.entries()) F[k] = k === 'birth_year' || k === 'partner_birth_year' ? (v ? Number(v) : '') : v; if (f.agree) F.agree = f.agree.checked; }
 function render() {
   $('#reg').innerHTML = page();
@@ -434,7 +434,7 @@ function render() {
     try {
       const path = `tournament/${LOOK.ref}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
       if (!demo) { const { error } = await client.storage.from('payment-proofs').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; }
-      await rpc(LOOK.group ? 'public_tn_group_proof' : 'public_tn_proof', { p_ref: LOOK.ref, p_path: path });
+      await rpc(LOOK.isTeam ? 'public_tn_group_proof' : 'public_tn_proof', { p_ref: LOOK.ref, p_path: path });
       LOOK = await getStatus(LOOK.ref); toast(t('Bukti dihantar. Penganjur akan sahkan.')); render(); $('#semak').scrollIntoView();
     } catch (err) { toast(err.message || String(err), true); ev.target.disabled = false; }
   });
