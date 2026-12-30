@@ -2,6 +2,7 @@
 // Umpire tekan sebelah pemain untuk +1 mata. Skor terus ke papan langsung, meja kawalan & telefon pemain.
 // Bila perlawanan selesai → "Sahkan keputusan" → pemenang naik pusingan & court diisi perlawanan seterusnya (1st Call automatik).
 import { CONFIG } from './config.js';
+import { stOf, stTag, stCss } from './tn-status.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -44,9 +45,9 @@ function view() {
   const [L, R] = SWAP ? ['b', 'a'] : ['a', 'b'];
   const side = s => { const nm = s === 'a' ? m.a : m.b, cl = s === 'a' ? m.club_a : m.club_b, p = s === 'a' ? m.pts_a : m.pts_b, o = s === 'a' ? m.pts_b : m.pts_a, w = s === 'a' ? wa : wb;
     return `<button class="side ${s} ${p > o ? 'lead' : ''}" data-pt="${s}" ${m.decided ? 'disabled' : ''}><div class="nm">${esc(nm)}</div>${cl ? `<div class="cl">${esc(cl)}</div>` : ''}<div class="pt">${p}</div>${T.best_of > 1 ? `<div class="gw">Set dimenangi: ${w}</div>` : ''}<div class="plus">TEKAN +1</div></button>`; };
-  const [cl, cc] = live ? ['LIVE', '#dc2626'] : m.present_at ? ['Hadir ✓', '#16a34a'] : STG[m.call_stage] || STG[1];
+  const [cl, cc] = [stOf(m).label, stOf(m).color];
   const intv = T.interval, lead = Math.max(m.pts_a, m.pts_b);
-  if (!live) return `<div class="top"><div class="ct">C${esc(court)}</div><div class="meta"><span class="tag" style="background:${cc}">${cl}</span>Dipanggil ${ago(m.called_at)} lalu<br><b>${esc(m.cat)}</b> · ${esc(m.round || '')}</div><button class="btn sm out" data-guide>📘</button></div>
+  if (!live) return `<div class="top"><div class="ct">C${esc(court)}</div><div class="meta"><style>${stCss}</style>${stTag(stOf(m))} Dipanggil ${ago(m.called_at)} lalu<br><b>${esc(m.cat)}</b> · ${esc(m.round || '')}</div><button class="btn sm out" data-guide>📘</button></div>
     <div class="wait" style="justify-content:flex-start;gap:14px;padding-top:10px">
       <div class="card" style="text-align:left"><div style="font-size:12px;color:#b8c4e6;font-weight:800;letter-spacing:.06em">PERLAWANAN SETERUSNYA DI COURT INI</div>
         <div style="font-size:19px;font-weight:800;margin-top:8px">${esc(m.a)}</div>${m.club_a ? `<div style="font-size:12px;color:#b8c4e6">${esc(m.club_a)}</div>` : ''}
@@ -55,7 +56,7 @@ function view() {
       <div class="note ${m.call_stage >= 3 ? 'warn' : ''}" style="width:100%;margin:0">1. Tunggu kedua-dua pemain/pasangan di court (panggilan dibuat automatik).<br>2. Semak nama, buat toss & pemanasan 2 minit.<br>3. Tekan <b>▶ MULA PERLAWANAN</b>.${m.call_stage >= 3 ? '<br><b>Last Call sudah dibuat.</b> Jika pemain tidak hadir dalam ' + 10 + ' minit dari 1st Call, beri walkover.' : ''}</div>
       <button class="btn lime" style="width:100%;font-size:18px;padding:18px" data-start>▶ MULA PERLAWANAN</button>
       <button class="btn out" style="width:100%" data-wo>Walkover / tarik diri</button></div>`;
-  return `<div class="top"><div class="ct">C${esc(court)}</div><div class="meta"><span class="tag" style="background:${cc}">${cl}</span>${live ? 'Bermula ' + ago(m.started_at) + ' lalu' : 'Dipanggil ' + ago(m.called_at) + ' lalu'}<br><b>${esc(m.cat)}</b> · ${esc(m.round || '')} · ${T.points_to} mata, tiada setting</div>
+  return `<div class="top"><div class="ct">C${esc(court)}</div><div class="meta"><style>${stCss}</style>${stTag(stOf(m))} ${live ? 'Bermula ' + ago(m.started_at) + ' lalu' : 'Dipanggil ' + ago(m.called_at) + ' lalu'}<br><b>${esc(m.cat)}</b> · ${esc(m.round || '')} · ${T.points_to} mata, tiada setting</div>
       <button class="btn sm out" data-swap title="Tukar kedudukan di skrin">⇄</button><button class="btn sm out" data-guide>📘</button></div>
     ${lead === intv && LASTINT !== m.id + ':' + games.length ? `<div class="note ok">⏸ Rehat ${intv} mata — 60 saat. Jurulatih boleh memberi tunjuk ajar.</div>` : ''}
     <div class="board" style="margin-top:8px">${side(L)}${side(R)}</div>

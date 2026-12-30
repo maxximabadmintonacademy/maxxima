@@ -1,6 +1,7 @@
 // Papan langsung kejohanan: live.html?t=SLUG  (tambah &tv=1 untuk skrin TV dewan)
 // Tab: Court (skor langsung) · Giliran (perlawanan seterusnya + anggaran masa) · Keputusan · Saya (perlawanan saya + notifikasi panggilan)
 import { CONFIG } from './config.js';
+import { stOf, stTag, stCss, legend } from './tn-status.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,12 +18,12 @@ const cred = () => { try { return JSON.parse(localStorage.getItem('tn_me_' + slu
 const pName = (m, s) => esc(s === 'a' ? m.a : m.b);
 function courtCard(c, m, tv) {
   if (!m) return `<div class="ct free"><div class="h"><b>Court ${c}</b><span class="muted" style="font-size:12px">${tv ? '' : 'Kosong'}</span></div><div class="c">—</div></div>`;
-  const live = !!m.started_at, [l, col] = live ? ['LIVE', '#dc2626'] : m.present_at ? ['Bersedia', '#16a34a'] : STG[m.call_stage] || STG[1];
-  return `<div class="ct"><div class="h"><b>Court ${c}</b><span class="tag" style="background:${col}">${live ? '<span class="live-dot" style="background:#fff"></span>' : ''}${l}</span></div><div class="c">${esc(m.cat)} · ${esc(m.round || '')}</div>
+  const live = !!m.started_at, st = stOf(m);
+  return `<div class="ct" style="border-left:6px solid ${st.color}"><div class="h"><b>Court ${c}</b>${stTag(st)}</div><div class="c">${esc(m.cat)} · ${esc(m.round || '')}</div>
     <div class="pl ${m.pts_a > m.pts_b ? 'w' : ''}"><span>${pName(m, 'a')}</span><b>${live ? m.pts_a : ''}</b></div><div class="pl ${m.pts_b > m.pts_a ? 'w' : ''}"><span>${pName(m, 'b')}</span><b>${live ? m.pts_b : ''}</b></div></div>`;
 }
-const qRow = (m, i) => `<div class="row"><div class="n">${i + 1}</div><div class="m"><b>${esc(m.a)}</b> vs <b>${esc(m.b)}</b><small>${esc(m.cat)} · ${esc(m.round || '')}</small></div><div class="t">~${hm(m.play_time) || '—'}</div></div>`;
-const dRow = m => { const wA = m.winner === m.entry_a; return `<div class="row"><div class="m"><b>${esc(wA ? m.a : m.b)}</b> <span class="muted">menang</span> ${esc(m.score || '')}<small>vs ${esc(wA ? m.b : m.a)} · ${esc(m.cat)} · ${esc(m.round || '')} · C${esc(m.court || '')}</small></div></div>`; };
+const qRow = (m, i) => `<div class="row" style="border-left:5px solid ${stOf(m, i + 1, D?.t?.courts).color}"><div class="n">${i + 1}</div><div class="m"><b>${esc(m.a)}</b> vs <b>${esc(m.b)}</b><small>${esc(m.cat)} · ${esc(m.round || '')}</small><div style="margin-top:4px">${stTag(stOf(m, i + 1, D?.t?.courts))}${m.wait ? ` <small style="display:inline;color:#b45309">${esc(m.wait)}</small>` : ''}</div></div><div class="t">~${hm(m.play_time) || '—'}</div></div>`;
+const dRow = m => { const wA = m.winner === m.entry_a; return `<div class="row" style="border-left:5px solid ${stOf(m).color}"><div class="m">${stTag(stOf(m))} <b>${esc(wA ? m.a : m.b)}</b> <span class="muted">menang</span> ${esc(m.score || '')}<small>vs ${esc(wA ? m.b : m.a)} · ${esc(m.cat)} · ${esc(m.round || '')} · C${esc(m.court || '')}</small></div></div>`; };
 
 function mine() {
   const id = ME?.entry?.id; if (!id || !D) return null;
@@ -61,9 +62,9 @@ function view() {
   if (TV) return `${head}<div class="tvg"><div class="tvc" style="--cols:${courts.length > 8 ? 5 : 4}">${courts.map(c => courtCard(c, act.get(c), true)).join('')}</div>
     <div class="tvs"><h3>📣 PANGGILAN</h3>${calls.length ? calls.slice(0, 5).map(c => `<div class="row"><span class="tag" style="background:${(STG[c.stage] || STG[1])[1]}">${(STG[c.stage] || STG[1])[0]}</span><div class="m"><b>Court ${esc(c.court)}</b><small>${esc(String(c.msg).split(' · ')[0])}</small></div></div>`).join('') : '<div class="row"><div class="m"><small>—</small></div></div>'}
     <h3 style="margin-top:14px">⏭ SETERUSNYA</h3>${(D.queue || []).slice(0, 7).map(qRow).join('') || '<div class="row"><div class="m"><small>—</small></div></div>'}</div></div>`;
-  const body = TAB === 'court' ? `${calls.length ? `<div class="box" style="padding:12px 14px"><b style="font-size:13px">📣 Panggilan terkini</b>${calls.slice(0, 4).map(c => `<div style="font-size:13px;margin-top:6px"><span class="tag" style="background:${(STG[c.stage] || STG[1])[1]}">${(STG[c.stage] || STG[1])[0]}</span> <b>Court ${esc(c.court)}</b> — ${esc(String(c.msg).split(' · ')[0])} <span class="muted">· ${ago(c.at)} lalu</span></div>`).join('')}</div>` : ''}<div class="grid">${courts.map(c => courtCard(c, act.get(c))).join('')}</div>`
-    : TAB === 'giliran' ? ((D.queue || []).length ? `<p class="muted" style="font-size:12.5px;margin-top:0">Anggaran masa sahaja — perlawanan boleh dipanggil lebih awal. Berada dalam dewan 45 minit sebelum masa anggaran.</p>${D.queue.map(qRow).join('')}` : '<div class="empty">Tiada perlawanan dalam giliran.</div>')
-    : TAB === 'keputusan' ? ((D.done || []).length ? D.done.map(dRow).join('') : '<div class="empty">Belum ada keputusan.</div>')
+  const body = TAB === 'court' ? `<style>${stCss}</style><div class="box" style="padding:10px 12px">${legend(['call1', 'call2', 'call3', 'present', 'live', 'decided'])}</div>${calls.length ? `<div class="box" style="padding:12px 14px"><b style="font-size:13px">📣 Panggilan terkini</b>${calls.slice(0, 4).map(c => `<div style="font-size:13px;margin-top:6px"><span class="tag" style="background:${(STG[c.stage] || STG[1])[1]}">${(STG[c.stage] || STG[1])[0]}</span> <b>Court ${esc(c.court)}</b> — ${esc(String(c.msg).split(' · ')[0])} <span class="muted">· ${ago(c.at)} lalu</span></div>`).join('')}</div>` : ''}<div class="grid">${courts.map(c => courtCard(c, act.get(c))).join('')}</div>`
+    : TAB === 'giliran' ? ((D.queue || []).length ? `<style>${stCss}</style><div class="box" style="padding:10px 12px">${legend(['soon', 'waiting', 'hold'])}</div><p class="muted" style="font-size:12.5px;margin-top:0">Anggaran masa sahaja — perlawanan boleh dipanggil lebih awal. Berada dalam dewan 45 minit sebelum masa anggaran.</p>${D.queue.map(qRow).join('')}` : '<div class="empty">Tiada perlawanan dalam giliran.</div>')
+    : TAB === 'keputusan' ? ((D.done || []).length ? `<style>${stCss}</style>` + D.done.map(dRow).join('') : '<div class="empty">Belum ada keputusan.</div>')
     : sayaView();
   return `${head}<div class="wrap">${body}<p class="muted" style="font-size:11.5px;text-align:center;margin-top:16px"><a href="tournament.html?t=${encodeURIComponent(slug)}">← Halaman kejohanan</a></p></div>`;
 }
