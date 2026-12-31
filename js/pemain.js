@@ -5,6 +5,8 @@ import { CONFIG } from './config.js';
 import { t, setLang, getLang, LANGS, docShell } from './i18n.js';
 import { certDoc } from './cert.js';
 import { openDoc } from './docview.js';
+import { loadSponsors, sponsorStrip, trialCard } from './tn-promo.js';
+let SPONS = [];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -75,8 +77,10 @@ function homeView() {
     <h2 style="font-size:16px;margin:4px 0 10px">${t('Pendaftaran saya')} (${es.length})</h2>
     ${es.length ? es.map(entryCard).join('') : `<div class="box muted">${t('Belum ada pendaftaran dengan no. telefon ini.')}</div>`}
     ${up.length ? `<h2 style="font-size:16px;margin:18px 0 10px">${t('Kejohanan akan datang')}</h2>${up.map(u => `<div class="box"><a class="up" href="tournament.html?t=${encodeURIComponent(u.slug)}">${u.poster ? `<img src="${esc(pubUrl(u.poster))}" alt="">` : ''}<div style="flex:1"><b>${esc(tn(u))}</b><div class="muted" style="font-size:12.5px">${fd(u.start_date)}${u.venue ? ' · ' + esc(u.venue) : ''}</div><div style="font-size:12.5px;font-weight:800;color:#16357a;margin-top:4px">${u.status === 'open' ? t('Pendaftaran dibuka — daftar sekarang') + ' →' : t('Akan dibuka tidak lama lagi')}</div></div></a></div>`).join('')}` : ''}
+    ${trialCard(t, 'akaun')}
+    <div class="box" style="display:flex;gap:8px;flex-wrap:wrap"><a class="b sm out" href="ranking.html">🏅 ${t('Ranking siri')}</a>${es[0] ? `<a class="b sm out" href="galeri.html?t=${encodeURIComponent(es[0].t.slug)}">📸 ${t('Galeri gambar')}</a>` : ''}</div>
     <div class="box"><label style="display:flex;gap:10px;align-items:center;font-size:13.5px;cursor:pointer"><input type="checkbox" data-optin ${ME.player.marketing_ok ? 'checked' : ''} style="width:20px;height:20px"> ${t('Saya mahu terima info kejohanan seterusnya')}</label></div>
-    <button class="b out w" data-logout>${t('Log keluar')}</button></div>`;
+    <button class="b out w" data-logout>${t('Log keluar')}</button>${sponsorStrip(SPONS, t)}</div>`;
 }
 
 function receipt(e) {
@@ -129,5 +133,6 @@ async function load() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   client = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   if (new URLSearchParams(location.search).get('m') === 'signup') MODE = 'signup';
+  SPONS = await loadSponsors(client, '');
   await load();
 })();

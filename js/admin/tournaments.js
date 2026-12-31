@@ -10,6 +10,7 @@ import { rpc } from '../data.js';
 import { tabFlow, tabDocs, tabFinance, feeFor, feeSummary, seedProgram } from './tn-program.js';
 import { tabDesk } from './tn-desk.js';
 import { tabResults, proofBadge } from './tn-extra.js';
+import { tabMedia } from './tn-media.js';
 
 const STATUS_ORDER = ['draft', 'open', 'closed', 'ongoing', 'completed'];
 const catsOf = tid => T('tournament_categories').filter(c => c.tournament_id === tid);
@@ -141,7 +142,7 @@ function detail(id) {
   const cats = catsOf(id), tab = UI.tnTab || 'ringkasan';
   if (!cats.find(c => c.id === UI.tnCat)) UI.tnCat = cats[0]?.id;
   const cat = byId('tournament_categories', UI.tnCat);
-  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan'], ...(t.format !== 'rr_groups' ? [['kawalan', '🔴 Hari Kejohanan'], ['keputusan', '🏆 Keputusan & Hadiah']] : [])];
+  const tabs = [['ringkasan', 'Ringkasan & Analitik'], ['aliran', 'Aliran Kerja'], ['dokumen', 'Dokumen'], ['kewangan', 'Kewangan'], ['kategori', 'Kategori'], ['peserta', 'Peserta & Bayaran'], ['cabutan', t.format === 'rr_groups' ? 'Kumpulan, Jadual & Keputusan' : 'Cabutan & Keputusan'], ...(t.format !== 'rr_groups' ? [['kawalan', '🔴 Hari Kejohanan'], ['keputusan', '🏆 Keputusan & Hadiah']] : []), ['media', '🤝 Penaja & Galeri']];
   const catPicker = cats.length ? `<label class="field" style="max-width:340px">${ic('list', 'sm') || ''}<select data-on-change="tn-cat">${cats.map(c => `<option value="${c.id}" ${c.id === UI.tnCat ? 'selected' : ''}>${esc(c.name)} (${entriesOf(c.id).filter(e => e.status !== 'withdrawn').length})</option>`).join('')}</select></label>` : '';
 
   return `
@@ -159,7 +160,7 @@ function detail(id) {
     </div>
   </div>
   <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-action="tn-tab" data-id="${k}">${l}</button>`).join('')}</div>
-  ${tab === 'kawalan' ? tabDesk(t, cats) : tab === 'keputusan' ? tabResults(t) : tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
+  ${tab === 'media' ? tabMedia(t) : tab === 'kawalan' ? tabDesk(t, cats) : tab === 'keputusan' ? tabResults(t) : tab === 'ringkasan' ? tabSummary(t, cats) : tab === 'aliran' ? tabFlow(t) : tab === 'dokumen' ? tabDocs(t) : tab === 'kewangan' ? tabFinance(t) : tab === 'kategori' ? tabCategories(t, cats) : !cats.length ? `<div class="card empty">Tambah kategori dahulu di tab <b>Kategori</b>.</div>` : `<div style="margin-bottom:12px">${catPicker}</div>` + (tab === 'peserta' ? tabEntries(t, cat) : t.format === 'rr_groups' ? tabRR(t, cat) : tabDraw(t, cat))}`;
 }
 
 function tabCategories(t, cats) {

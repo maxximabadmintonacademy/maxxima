@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071637">
+<title>Ranking Siri · Kejohanan</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#0f1b2d;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.hd{background:#071637;color:#fff}.hd .in{max-width:860px;margin:0 auto;padding:16px;display:flex;gap:10px;align-items:center}.hd h1{font-size:18px;margin:0;flex:1}.hd small{display:block;color:#b8c4e6;font-size:12px;font-weight:500}
+.lsw{display:flex;gap:2px;background:rgba(255,255,255,.1);border-radius:10px;padding:3px}.lsw button{border:0;background:transparent;color:#cbd5f5;font:inherit;font-weight:800;font-size:12px;padding:6px 9px;border-radius:8px;cursor:pointer}.lsw button.on{background:#fff;color:#071637}
+.wrap{max-width:860px;margin:0 auto;padding:16px}.box{background:#fff;border:1px solid #e3e8f3;border-radius:16px;padding:16px;margin-bottom:12px}
+select{height:44px;border:1px solid #cbd5e1;border-radius:12px;padding:0 12px;font:inherit;font-size:14.5px;width:100%;background:#fff}
+.r{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #e3e8f3;border-radius:14px;padding:10px 14px;margin-bottom:8px;cursor:pointer}
+.r .n{font-family:Oswald,sans-serif;font-size:22px;width:34px;text-align:center;color:#16357a}.r .p{flex:1;min-width:0}.r .p small{display:block;color:#64748b;font-size:12px}
+.r .pts{font-family:Oswald,sans-serif;font-size:24px;color:#071637}.r .pts small{display:block;font-family:'Plus Jakarta Sans';font-size:10.5px;color:#64748b;text-align:right}
+.r.top1{background:linear-gradient(90deg,#fff8d6,#fff)}.r.top2{background:linear-gradient(90deg,#eef1f6,#fff)}.r.top3{background:linear-gradient(90deg,#fbe9dc,#fff)}
+.h{font-size:12.5px;color:#334;background:#f8fafc;border-radius:10px;padding:8px 12px;margin:-4px 0 8px 46px}
+.muted{color:#64748b}
+</style>
+</head>
+<body><div id="app"><div class="wrap">…</div></div>
+<script type="module">
+import { CONFIG } from './js/config.js';
+import { t, setLang, getLang, LANGS } from './js/i18n.js';
+import { loadSponsors, sponsorStrip, trialCard } from './js/tn-promo.js';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const Q = new URLSearchParams(location.search), code = Q.get('s') || 'MBC2027';
+let D = null, CAT = Q.get('c') || '', OPEN = null, SP = [];
+const PL = { 1: '🥇', 2: '🥈', 3: '🥉' };
+function render() {
+  const app = document.getElementById('app');
+  const head = `<div class="hd"><div class="in"><h1>🏅 ${t('Ranking Siri')}<small>${esc(D?.series?.name || '')}</small></h1><div class="lsw">${LANGS.map(([c, l]) => `<button class="${c === getLang() ? 'on' : ''}" data-lang="${c}">${l}</button>`).join('')}</div></div></div>`;
+  if (!D?.series) { app.innerHTML = head + `<div class="wrap"><div class="box muted">${t('Siri tidak dijumpai.')}</div></div>`; bind(); return; }
+  const cats = Object.keys(D.cats || {}).sort(); if (!CAT || !D.cats[CAT]) CAT = cats[0] || '';
+  const rows = D.cats[CAT] || [];
+  app.innerHTML = head + `<div class="wrap">
+    <div class="box"><b>${t('Cara mata dikira')}</b><div class="muted" style="font-size:13px;white-space:pre-line;margin-top:6px">${esc(D.series.prizes || '')}</div>
+      <div style="font-size:12.5px;margin-top:8px">${(D.events || []).map(e => `<a href="tournament.html?t=${encodeURIComponent(e.slug)}" style="margin-right:10px">${esc(e.name)}</a>`).join('')}</div></div>
+    ${cats.length ? `<div class="box"><select id="cat">${cats.map(c => `<option ${c === CAT ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      ${rows.map((r, i) => `<div class="r ${i < 3 ? 'top' + (i + 1) : ''}" data-i="${i}"><div class="n">${i + 1}</div><div class="p"><b>${esc(r.name)}</b><small>${esc(r.club || '')} · ${r.events} ${t('kejohanan')}${r.best ? ' · ' + t('terbaik') + ' ' + (PL[r.best] || '') : ''}</small></div><div class="pts">${r.total}<small>${t('mata')}</small></div></div>
+        ${OPEN === i ? `<div class="h">${(r.hist || []).map(h => `${esc(h.t)}: <b>${h.pts}</b> ${PL[h.place] || ''}`).join('<br>')}</div>` : ''}`).join('')}`
+      : `<div class="box muted">${t('Ranking akan dipaparkan selepas kejohanan pertama siri ini tamat.')}</div>`}
+    ${trialCard(t, 'ranking')}${sponsorStrip(SP, t)}</div>`;
+  bind();
+}
+function bind() {
+  document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { setLang(b.dataset.lang); render(); }));
+  document.getElementById('cat')?.addEventListener('change', e => { CAT = e.target.value; OPEN = null; render(); });
+  document.querySelectorAll('[data-i]').forEach(r => r.addEventListener('click', () => { OPEN = OPEN === +r.dataset.i ? null : +r.dataset.i; render(); }));
+}
+const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+const client = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+try { const { data, error } = await client.rpc('public_tn_ranking', { p_series: code }); if (error) throw error; D = data; } catch (e) { D = null; }
+SP = await loadSponsors(client, D?.events?.at(-1)?.slug || '');
+document.title = (D?.series?.name || 'Ranking') + ' · Ranking';
+render();
+</script>
+</body>
+</html>

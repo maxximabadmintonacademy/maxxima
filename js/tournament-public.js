@@ -8,6 +8,8 @@ import { standings, GROUP_NAMES } from './tn-core.js';
 import { certDoc } from './cert.js';
 import { openDoc } from './docview.js';
 import './theme.js';
+import { loadSponsors, sponsorStrip, trialCard } from './tn-promo.js';
+let SPONS = [];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -158,6 +160,7 @@ function page() {
 
   <section class="sec wrap" id="peserta"><h2>${t('Portal peserta')}</h2><a class="box" href="pemain.html" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit;margin-bottom:12px"><span style="font-size:22px">🔐</span><span style="flex:1"><b>${t('Akaun Pemain')}</b><br><small class="muted">${t('Log masuk dengan no. telefon & kata laluan — semua kejohanan anda di satu tempat.')}</small></span><b>→</b></a><p class="sub">${t('Log masuk dengan No. rujukan dan No. WhatsApp penjaga untuk lihat kumpulan, jadual & keputusan, dan muat turun sijil.')}</p><div class="regbox">${playerBox()}</div></section>
   <section class="sec wrap" id="semak"><h2>${t('Semak status & bayaran')}</h2><div class="regbox">${lookup()}</div></section>
+  <section class="wrap">${sponsorStrip(SPONS, t)}${trialCard(t, 'kejohanan-' + slug)}<p style="text-align:center;font-size:13px;margin:8px 0 20px"><a href="ranking.html">🏅 ${t('Ranking siri')}</a> · <a href="galeri.html?t=${encodeURIComponent(slug)}">📸 ${t('Galeri gambar')}</a> · <a href="pemain.html">🔐 ${t('Akaun Pemain')}</a></p></section>
   <footer><div class="wrap" style="display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#fff">${esc(TN)}</b><br>${fd(T.start_date)} · ${esc(T.venue || '')}</div>
     <div>${T.contact_phone ? `WhatsApp: <a href="${contact}" target="_blank" rel="noopener">${esc(T.contact_phone)}</a><br>` : ''}${T.contact_email ? `${t('E-mel')}: <a href="mailto:${esc(T.contact_email)}">${esc(T.contact_email)}</a>` : ''}</div>
     <div style="flex-basis:100%;font-size:11.5px;opacity:.7">${t('Halaman ini hanya mengira lawatan tanpa maklumat peribadi.')} ${t('No. IC penuh tidak disimpan — hanya 4 digit terakhir untuk semakan.')}</div></div></footer>`;
@@ -243,7 +246,7 @@ function form() {
     <div><b>${t('Pemain')}</b><span>${esc(v.player_name)} · ${v.birth_year} · ${v.gender === 'boy' ? t('Lelaki') : t('Perempuan')}${v.ic ? ' · IC ******-**-' + esc(String(v.ic).replace(/\D/g, '').slice(-4)) : ''}</span></div>${c?.kind === 'doubles' ? `<div><b>${t('Pasangan')}</b><span>${esc(v.partner_name || '')} · ${v.partner_birth_year || ''}</span></div>` : ''}<div><b>${t('Kategori')}</b><span>${esc(catName(c?.name || ''))} · ${RM(c?.fee)}${c?.fee_tier && (c.fee_early != null || c.fee_late != null) ? ' (' + TIERL()[c.fee_tier] + ')' : ''}</span></div>
     <div><b>${t('Tahap')}</b><span>${v.state_player === 'yes' ? t('Pemain negeri') : t('Bukan pemain negeri')}${v.bam_id ? ' · BAM ID ' + esc(v.bam_id) : ''}${v.achievements ? ' · ' + esc(v.achievements) : ''}</span></div><div><b>${t('Penjaga')}</b><span>${esc(v.guardian_name || '')} · ${esc(v.guardian_phone)}${v.guardian_email ? ' · ' + esc(v.guardian_email) : ''}</span></div>${v.shirt_size ? `<div><b>${t('Jersi')}</b><span>${esc(v.shirt_size)}${v.partner_shirt_size && c?.kind === 'doubles' ? ' · ' + t('Pasangan') + ' ' + esc(v.partner_shirt_size) : ''}</span></div>` : ''}</div>
     ${T.pay_note || T.pay_qr_path ? `<h4 style="margin:16px 0 4px;font-size:14px">${t('Bayaran selepas hantar')}</h4>${payBox('', c?.fee)}` : ''}
-    <label class="consent" style="display:flex;gap:8px;margin-top:14px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${v.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label>`; }
+    <label class="consent" style="display:flex;gap:8px;margin-top:14px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${v.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label><p class="muted" style="font-size:11.5px;margin:6px 0 0 26px">📸 ${t('Gambar & video diambil semasa acara untuk galeri dan media sosial. Pemain boleh cari gambar sendiri dengan selfie (diproses dalam telefon sahaja). Penjaga boleh minta mana-mana gambar dibuang.')}</p>`; }
   return `<form id="tnf" novalidate>${bar}${body}<div style="display:flex;gap:8px;margin-top:16px">${s > 1 ? `<button type="button" class="b out" data-back>${t('Kembali')}</button>` : ''}<button type="submit" class="b dark" style="flex:1;justify-content:center">${s < 4 ? t('Teruskan') : t('Hantar pendaftaran')}</button></div></form>`;
 }
 
@@ -292,7 +295,7 @@ function teamForm() {
     <button type="button" class="b out" data-add style="margin-top:4px">+ ${t('Tambah pemain')}</button>
     <div class="ttot"><span>${TM.rows.length} ${t('penyertaan')}</span><b>${RM(total)}</b></div>
     ${T.shirt_free && T.early_deadline ? `<p class="muted" style="font-size:12.5px">${t('Jersi percuma untuk pendaftaran yang lengkap dan dibayar penuh sebelum {d}.', { d: fd(T.early_deadline) })}</p>` : ''}
-    <label class="consent" style="display:flex;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${TM.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label>
+    <label class="consent" style="display:flex;gap:8px;margin-top:12px;font-size:13px"><input type="checkbox" name="agree" style="width:auto;height:auto" ${TM.agree ? 'checked' : ''}> <span>${t('Saya mengesahkan maklumat adalah benar, pemain layak mengikut peraturan, dan bersetuju dengan peraturan kejohanan. Yuran tidak dikembalikan selepas pendaftaran lengkap.')}</span></label><p class="muted" style="font-size:11.5px;margin:6px 0 0 26px">📸 ${t('Gambar & video diambil semasa acara untuk galeri dan media sosial. Pemain boleh cari gambar sendiri dengan selfie (diproses dalam telefon sahaja). Penjaga boleh minta mana-mana gambar dibuang.')}</p>
     <button type="submit" class="b dark" style="width:100%;justify-content:center;margin-top:14px">${t('Hantar pendaftaran pasukan')}</button></form>`;
 }
 
@@ -497,6 +500,7 @@ function demoRpc(fn, a) {
       if (!chosen && INFO.t.default_lang) { setLang(INFO.t.default_lang); try { localStorage.removeItem('mx_lang'); } catch { /* abaikan */ } }
       document.title = tx(INFO.t, 'name'); track('view'); try { RES = await rpc('public_tn_results', { p_slug: slug }); } catch { RES = null; }
       try { FEED = (await rpc('public_tn_recent', { p_slug: slug })) || []; } catch { FEED = []; }
+      if (client) SPONS = await loadSponsors(client, slug);
       try { const sv = JSON.parse(sessionStorage.getItem('tn_pl') || 'null'); if (sv) await plLogin(sv.ref, sv.phone, true); } catch { /* abaikan */ } }
     render(); startFeed();
   } catch (e) { console.error(e); $('#reg').innerHTML = `<div class="done"><h1>${t('Ralat')}</h1><p class="muted">${esc(e.message || e)}</p></div>`; }
