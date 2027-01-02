@@ -34,7 +34,6 @@ ACTIONS['sq-pkg'] = async id => {
       <div class="pkc-b">${p.status === 'active' || n ? `<button type="button" class="btn sm primary" data-action="pkg-usage" data-id="${p.id}">Lihat sesi (${n})</button>` : ''}${p.status === 'active' && left > 0 ? `<button type="button" class="btn sm" data-action="sq-pk-done" data-id="${p.id}" title="Baki sebenar sudah habis (cth. sesi lama sebelum sistem)">Tandakan habis</button>` : ''}<button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}" title="Padam pakej (cth. pakej berganda)">Padam</button></div></div>`; };
   const line = p => `<li class="pkl"><div class="pkl-t" data-action="pkg-usage" data-id="${p.id}" title="Lihat sesi pakej ini"><b data-noi18n>${esc(profilePackageName(p.name))}</b> ${pkgBadge(p)}<div class="pkc-s">${pkgStateHtml(p)} · ${RM(p.price)}</div></div>
       <div class="pkl-b"><button type="button" class="btn sm" data-action="pkg-usage" data-id="${p.id}">Sesi (${usedN(p.id)})</button><button type="button" class="btn sm" data-action="sp-edit" data-id="${p.id}">Laras</button><button type="button" class="btn sm ghost pk-del" data-action="pkg-del" data-id="${p.id}">Padam</button></div></li>`;
-  const forfeit = hist.filter(p => p.status === 'expired').reduce((a, p) => a + pkgRemaining(p), 0);
   openModal({ title: `Pakej — ${esc(s.full_name)}`, wide: true, cancel: 'Tutup',
     body: `<div class="pk-wrap">
       <h4 class="pk-h">Pakej semasa</h4>
@@ -42,7 +41,7 @@ ACTIONS['sq-pkg'] = async id => {
       <div class="actions" style="margin:12px 0"><button type="button" class="btn primary" data-action="sell" data-id="${id}">Jual Pakej</button>
       <button type="button" class="btn" data-action="sq-att" data-id="${id}">Kehadiran</button>
       <button type="button" class="btn" data-action="student-view" data-id="${id}">Profil penuh</button></div>
-      ${hist.length ? `<details class="pk-hist"><summary>Sejarah pakej (${hist.length})${forfeit ? ` · ${forfeit} sesi hangus` : ''}</summary><ul class="pkl-list">${hist.map(line).join('')}</ul></details>` : ''}
+      ${hist.length ? `<details class="pk-hist"><summary>Sejarah pakej (${hist.length})</summary><ul class="pkl-list">${hist.map(line).join('')}</ul></details>` : ''}
       <p class="muted" style="font-size:12.5px;margin-top:10px">"Laras" untuk tambah sesi, lanjut tarikh tamat atau tukar status. Baki dikira automatik daripada kehadiran.</p></div>` });
 };
 
