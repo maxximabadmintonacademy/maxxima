@@ -44,7 +44,7 @@ export const pkgStateParts = p => {
   if (p.status === 'pending') return ['Belum aktif', 'aktif selepas bayaran disahkan'];
   if (p.status === 'active') return [`${left} sesi berbaki (${used}/${tot})`, ...ex];
   if (p.status === 'completed') return [`Semua sesi digunakan (${used}/${tot})`, ...ex];
-  if (p.status === 'expired') return [...(ex.length ? ex : ['Tamat tempoh']), ...(left > 0 ? [`${left} sesi hangus`] : [])];
+  if (p.status === 'expired') return [...(ex.length ? ex : ['Tamat tempoh']), `${used}/${tot} sesi digunakan`];
   return [`${used}/${tot}`];
 };
 export const pkgStateText = p => pkgStateParts(p).join(' · ');
