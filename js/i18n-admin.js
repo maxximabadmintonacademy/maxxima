@@ -1569,6 +1569,7 @@ Object.assign(AD, {
 PATTERNS.push(
   [/^Semua sesi digunakan \((\d+)\/(\d+)\)$/, (m, l) => (en(l) ? `All sessions used (${m[1]}/${m[2]})` : `课时已全部使用 (${m[1]}/${m[2]})`)],
   [/^(\d+) sesi hangus$/, (m, l) => (en(l) ? `${m[1]} session${m[1] === '1' ? '' : 's'} forfeited` : `${m[1]} 节课作废`)],
+  [/^(\d+)\/(\d+) sesi digunakan$/, (m, l) => (en(l) ? `${m[1]}/${m[2]} sessions used` : `已用 ${m[1]}/${m[2]} 节课`)],
   [/^Sejarah pakej \((\d+)\)$/, (m, l) => (en(l) ? `Package history (${m[1]})` : `配套记录 (${m[1]})`)],
   [/^(\d+) sesi sudah hadir tetapi belum dibayar$/, (m, l) => (en(l) ? `${m[1]} session${m[1] === '1' ? '' : 's'} attended but not paid` : `${m[1]} 节已出勤但未付款`)],
   [/^Tiada pakej \((\d+)\)$/, (m, l) => (en(l) ? `No package (${m[1]})` : `无配套 (${m[1]})`)],
